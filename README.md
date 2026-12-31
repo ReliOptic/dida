@@ -11,3 +11,5 @@
 macOS 12 이상 · 임시 서명 빌드로 Apple 공증 미적용
 
 [릴리즈](https://github.com/ReliOptic/dida/releases/latest) · [3D 에셋 바로 다운로드](https://github.com/ReliOptic/dida/releases/latest/download/Dida-2-assets.zip) · [캐릭터와 모션](art/CHARACTER.md)
+
+[제품 방향과 와이어프레임](docs/ROADMAP.md)
