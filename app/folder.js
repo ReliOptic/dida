@@ -1,5 +1,7 @@
 import {copyTree,destination,join,nextName,plan,valid} from './files.js'
 
+import {datedPath,ensurePath} from './archive.js'
+
 const writeAccess={mode:'readwrite'}
 export async function permitted(root){
   return !root.queryPermission||await root.queryPermission(writeAccess)==='granted'
@@ -42,7 +44,7 @@ export async function bindFolder(picked,known,save,entries){
   const store=new DiskFolder(binding,save)
   await store.ensure()
   if(entries?.length)await copyTree(entries,store.items,store.mkdir.bind(store),
-    f=>store.write(f.parent,f.blob,f.name))
+    f=>store.write(f.parent,f.blob,f.name,f))
   return store
 }
 
@@ -80,7 +82,7 @@ export class DiskFolder {
     this.items.push({id:crypto.randomUUID(),folder:true,parent,name})
     await this.save()
   }
-  async write(parent,blob,original){
+  async write(parent,blob,original,info={}){
     if(!valid(original))throw Error('파일 이름을 확인해 주세요.')
     const dir=await this.dir(parent)
     const reserved=new Set(this.items.filter(e=>e.parent===parent).map(e=>e.name))
@@ -97,14 +99,16 @@ export class DiskFolder {
     }
     const disk=await handle.getFile()
     if(disk.size!==blob.size)throw Error('저장된 파일 크기가 달라요. 연결을 확인해 주세요.')
-    this.items.push({id:crypto.randomUUID(),parent,name,size:disk.size,modified:disk.lastModified,folder:false})
+    const {day,source,group,collectedAt,digest,url}=info
+    this.items.push({id:crypto.randomUUID(),parent,name,size:disk.size,modified:disk.lastModified,folder:false,
+      day,source,group,collectedAt,digest,url})
     await this.save()
   }
   async file(entry){
     if(!entry||entry.folder)throw Error('파일을 찾을 수 없어요.')
     return (await (await this.dir(entry.parent)).getFileHandle(entry.name)).getFile()
   }
-  async command(name,{parent='',files,id,auto,name:folderName},download){
+  async command(name,{parent='',files,id,auto,name:folderName,batch,daily},download){
     if(name==='status')return this.status()
     if(name==='authorize'){
       if(await this.root.requestPermission(writeAccess)!=='granted')throw Error('폴더에 저장하려면 읽기와 쓰기 권한이 필요해요.')
@@ -113,10 +117,24 @@ export class DiskFolder {
     if(name==='mkdir')await this.mkdir(parent,folderName)
     if(name==='file')download(await this.file(this.items.find(f=>f.id===id)))
     if(name==='add'){
-      for(const file of files){
-        const dest=await destination(this.items,parent,file.name,auto,this.mkdir.bind(this))
-        await this.write(dest,file,file.name)
+      let skipped=0
+      for(const [i,file] of files.entries()){
+        const info=batch[i]
+        const previous=info.digest&&this.items.find(x=>x.digest===info.digest)
+        if(previous){
+          const blob=await this.file(previous)
+          if(blob.lastModified===previous.modified&&blob.size===previous.size){
+            skipped++
+            continue
+          }
+          delete previous.digest
+        }
+        const make=this.mkdir.bind(this)
+        const dest=daily?await ensurePath(this.items,datedPath(info),make):
+          await destination(this.items,parent,file.name,auto,make)
+        await this.write(dest,file,file.name,info)
       }
+      return {...await this.status(),skipped}
     }
     if(name==='organize'){
       for(const job of plan(this.items,parent)){
@@ -128,7 +146,7 @@ export class DiskFolder {
         }
         const blob=await original()
         const dest=await destination(this.items,parent,job.name,true,this.mkdir.bind(this))
-        await this.write(dest,blob,job.name)
+        await this.write(dest,blob,job.name,job)
         // Only retire Dida's managed copy after the destination was closed,
         // its byte count verified and its record committed.
         await original()

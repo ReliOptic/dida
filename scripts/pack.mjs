@@ -8,8 +8,8 @@ for(const arch of ['arm64','x64']){
     appBundleId:'com.relioptic.dida',appCategoryType:'public.app-category.productivity',
     extendInfo:{LSUIElement:true,NSDocumentsFolderUsageDescription:'선택한 파일을 Dida에 보관합니다.'},
     asar:true,icon:'art/Dida.icns',electronZipDir:process.env.ELECTRON_ZIP_DIR,
-    ignore:[/^\/(?:test|scripts|art|release|node_modules|test-results|\.git)(?:\/|$)/,
-      /^\/app\/(?!files\.js$)/,/^\/(README.md|package-lock.json|\.gitignore)$/],
+    ignore:[/^\/(?:test|scripts|art|docs|ios|release|node_modules|test-results|\.git)(?:\/|$)/,
+      /^\/app\/(?!(?:files|archive)\.js$)/,/^\/\.github/,/^\/(README.md|package-lock.json|\.gitignore)$/],
     prune:false
   })
   if(process.platform==='darwin'){

@@ -17,6 +17,8 @@ async function bundle(){
 await mkdir('dist/assets',{recursive:true})
 for(const name of ['dida.png','grip.png'])await copyFile('app/assets/'+name,'dist/assets/'+name)
 await copyFile('node_modules/three/LICENSE','dist/THREE-LICENSE.txt')
+await copyFile('node_modules/exifr/LICENSE','dist/EXIFR-LICENSE.txt')
+await copyFile('node_modules/@noble/hashes/LICENSE','dist/HASHES-LICENSE.txt')
 await bundle()
 if(process.argv.includes('--serve')){
   let timer

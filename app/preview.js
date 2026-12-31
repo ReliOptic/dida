@@ -1,6 +1,9 @@
 import {plan,join,nextName,valid,destination} from './files.js'
 import {DiskFolder,bindFolder} from './folder.js'
 
+import {datedPath,ensurePath,sharedNote,briefFor,markdown} from './archive.js'
+import {prepareBatch} from './prepare.js'
+
 // Preserve existing local blobs when upgrading from the first release.
 const result=req=>new Promise((ok,no)=>{
   req.onsuccess=()=>ok(req.result)
@@ -44,11 +47,19 @@ async function local(name,payload={}){
     put({id:crypto.randomUUID(),folder:true,name:n,parent:dir})
   }
   if(name==='mkdir')folder(payload.name)
+  let skipped=0
   if(name==='add'){
     if(payload.files.some(f=>!valid(f.name)))throw Error('파일 이름을 확인해 주세요.')
-    for(const blob of payload.files){
-      const dest=await destination(items,parent,blob.name,payload.auto,(dir,n)=>folder(n,dir))
-      put({id:crypto.randomUUID(),name:available(dest,blob.name),parent:dest,folder:false,blob,size:blob.size})
+    for(const [i,blob] of payload.files.entries()){
+      const info=payload.batch[i]
+      if(info.digest&&items.some(f=>f.digest===info.digest)){
+        skipped++
+        continue
+      }
+      const make=(dir,n)=>folder(n,dir)
+      const dest=payload.daily?await ensurePath(items,datedPath(info),make):
+        await destination(items,parent,blob.name,payload.auto,make)
+      put({id:crypto.randomUUID(),name:available(dest,blob.name),parent:dest,folder:false,blob,size:blob.size,...info})
     }
   }
   if(name==='organize'){
@@ -70,7 +81,7 @@ async function local(name,payload={}){
     const entry=items.find(f=>f.id===payload.id)
     download(entry.blob,entry.name)
   }
-  return {items:items.map(({blob,...entry})=>entry),label:'이 브라우저',id:'local'}
+  return {items:items.map(({blob,...entry})=>entry),label:'이 브라우저',id:'local',skipped}
 }
 
 // A deliberate one-time export. No background write access is retained.
@@ -120,6 +131,13 @@ export async function preview(name,payload={}){
   // This call needs the original click's user activation. Do not wait for
   // IndexedDB or the cross-tab lock before opening the native picker.
   let chosen
+  if(name==='share'){
+    const share=sharedNote(payload)
+    payload={...payload,files:[new File([share.content],share.name,{type:'text/markdown'})],share}
+    name='add'
+  }
+  // Read metadata before opening the IndexedDB write transaction.
+  if(name==='add')payload.batch=await prepareBatch(payload.files,payload.daily,payload.share)
   async function execute(){
     const db=await database()
     const get=()=>db.transaction('destinations').objectStore('destinations')
@@ -137,6 +155,12 @@ export async function preview(name,payload={}){
       const store=await bindFolder(chosen,known,saveRecord,entries)
       const state=await store.status()
       await saveRecord({id:'active',value:state.id})
+      return state
+    }
+    if(name==='report'){
+      const state=active==='local'?await local('status'):await new DiskFolder(await result(get().get(active)),saveRecord).status()
+      const brief=briefFor(state.items,payload.day)
+      download(new Blob([markdown(brief)],{type:'text/markdown'}),brief.day+' 브리프.md')
       return state
     }
     if(active==='local')return local(name,payload)

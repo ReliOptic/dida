@@ -1,8 +1,18 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
-const {constants} = require('node:fs')
-const {randomUUID} = require('node:crypto')
+const {constants,createReadStream} = require('node:fs')
+const {randomUUID,createHash} = require('node:crypto')
 const {valid, nextName, join, plan, destination, copyTree} = require('../app/files.js')
+
+const {datedPath,dayPath,ensurePath,recordInfo,markdown}=require('../app/archive.js')
+
+async function hashFile(file){
+  const hash=createHash('sha256')
+  for await(const chunk of createReadStream(file,{flags:constants.O_RDONLY|constants.O_NOFOLLOW})){
+    hash.update(chunk)
+  }
+  return hash.digest('hex')
+}
 
 async function statOrNull(file){
   try{return await fs.lstat(file)}
@@ -22,14 +32,36 @@ class Library {
     const local=path.join(this.home,'Dida')
     await fs.mkdir(local,{recursive:true})
     this.data.collections[local]??=[]
+    this.data.preferences??={}
+    this.data.accounts??={}
     this.local=local
     if(!this.data.root)this.data.root=local
     return this
   }
   get root(){return this.data.root}
   get items(){return this.data.collections[this.root]}
+  get account(){return this.data.accounts[this.root]}
+  get prefs(){
+    return this.data.preferences[this.root]??={
+      daily:!!this.account,notify:true,at:'22:00',sources:[],notified:''
+    }
+  }
   status(){
-    return {items:this.items, label:this.root===this.local?'이 Mac':this.root,external:this.root!==this.local}
+    const account=this.account
+    const label=account?'Google Drive / Dida':this.root===this.local?'이 Mac':this.root
+    const {daily,notify,at,sources}=this.prefs
+    return {items:this.items,label,id:this.root,external:this.root!==this.local,
+      cloud:account?{email:account.email,rootId:account.rootId,error:account.error}:null,
+      options:{daily,notify,at},sources:sources.map(({id,kind,label,error,lastRun})=>({id,kind,label,error,lastRun}))}
+  }
+  async useDrive({id,email}){
+    const root=path.join(this.home,'Drive',createHash('sha256').update(id).digest('hex'))
+    await fs.mkdir(root,{recursive:true})
+    this.data.accounts[root]??={id}
+    this.data.accounts[root].email=email
+    this.data.collections[root]??=[]
+    this.data.root=root
+    return this.commit()
   }
   async commit(){
     const tmp=this.file+'.'+randomUUID()
@@ -39,7 +71,7 @@ class Library {
   }
   async switchTo(parent,include=false){
     const previous=this.root
-    const entries=this.items.slice()
+    const entries=this.items.filter(f=>!f.report)
     let target=this.local
     if(parent){
       parent=await fs.realpath(parent)
@@ -63,7 +95,7 @@ class Library {
     this.data.root=target
     if(migrate){
       try{
-        await copyTree(entries,this.items,this.mkdir.bind(this),f=>this.copy(sources.get(f.id),f.parent,f.name))
+        await copyTree(entries,this.items,this.mkdir.bind(this),f=>this.copy(sources.get(f.id),f.parent,f.name,f))
       }catch(e){
         this.data.root=previous
         await this.commit()
@@ -95,7 +127,7 @@ class Library {
     this.items.push({id:randomUUID(),parent,name,folder:true})
     return this.commit()
   }
-  async copy(source,parent,original){
+  async copy(source,parent,original,info={}){
     const dir=await this.directory(parent)
     const basename=original||path.basename(source)
     const originalStat=await fs.lstat(source)
@@ -108,19 +140,85 @@ class Library {
       catch(e){if(e.code==='EEXIST')continue;throw e}
       const stat=await fs.lstat(target)
       if(!stat.isFile()||stat.size!==originalStat.size)throw Error('저장된 파일 크기가 달라요. 연결을 확인해 주세요.')
-      const record={id:randomUUID(),name,parent,size:stat.size,modified:stat.mtimeMs,folder:false}
+      const {day,source:origin,group,collectedAt,digest,url,remoteId,uploadId}=info
+      if(digest&&await hashFile(target)!==digest){
+        throw Error('복사하는 동안 파일이 변경됐어요. 원본을 다시 확인하세요.')
+      }
+      const record={id:randomUUID(),name,parent,size:stat.size,modified:stat.mtimeMs,folder:false,
+        day,source:origin,group,collectedAt,digest,url,remoteId,uploadId}
       this.items.push(record)
       await this.commit()
       return record
     }
     throw Error('같은 이름의 파일이 너무 많아요.')
   }
-  async add(parent,sources,auto=false){
-    for(const source of sources){
-      const dest=await destination(this.items,parent,path.basename(source),auto,this.mkdir.bind(this))
-      await this.copy(source,dest)
+  async ingest(parent,source,auto,options={}){
+    const name=options.name||path.basename(source)
+    const stat=await fs.lstat(source)
+    if(!stat.isFile()||!valid(name))throw Error('파일과 이름을 확인해 주세요.')
+    const info=recordInfo(name,options.photoDay,options.source,options.now)
+    if(options.url)info.url=options.url
+    if(this.prefs.daily||options.source||this.account){
+      info.digest=await hashFile(source)
+      for(const old of this.items.filter(f=>f.digest===info.digest&&!f.report)){
+        const file=path.join(await this.directory(old.parent),old.name)
+        const existing=await statOrNull(file)
+        if(existing?.isFile()&&existing.size===stat.size&&await hashFile(file)===info.digest)return false
+      }
     }
-    return this.status()
+    const make=this.mkdir.bind(this)
+    const dest=this.prefs.daily?await ensurePath(this.items,datedPath(info),make):
+      await destination(this.items,parent,name,auto,make)
+    await this.copy(source,dest,name,info)
+    return true
+  }
+  async add(parent,sources,auto=false,photoDays=[]){
+    let skipped=0
+    for(const [i,source] of sources.entries()){
+      if(!await this.ingest(parent,source,auto,{photoDay:photoDays[i]}))skipped++
+    }
+    return {...this.status(),skipped}
+  }
+  async note({content,...info},parent='',auto=false){
+    const tmp=path.join(this.home,randomUUID()+'.md')
+    await fs.writeFile(tmp,content,{flag:'wx',mode:0o600})
+    try{return await this.ingest(parent,tmp,auto,info)}
+    finally{await fs.unlink(tmp)}
+  }
+  async writeReport(brief){
+    const parent=await ensurePath(this.items,dayPath(brief.day),this.mkdir.bind(this))
+    const dir=await this.directory(parent)
+    const body=markdown(brief)
+    let record=this.items.findLast(f=>f.report&&f.day===brief.day)
+    if(record){
+      const file=path.join(dir,record.name)
+      const stat=await statOrNull(file)
+      if(!stat?.isFile()||await hashFile(file)!==record.digest){
+        // Preserve manually edited reports. New versions receive a fresh name.
+        record=null
+      }else if(record.digest===createHash('sha256').update(body).digest('hex'))return record
+    }
+    if(!record){
+      let name
+      for(let i=0;;i++){
+        name=nextName('브리프.md',i)
+        if(this.items.some(x=>x.parent===parent&&x.name===name))continue
+        try{await fs.writeFile(path.join(dir,name),body,{flag:'wx',mode:0o600});break}
+        catch(e){if(e.code!=='EEXIST')throw e}
+      }
+      record={name,id:randomUUID(),folder:false,report:true,parent,day:brief.day}
+      this.items.push(record)
+    }else{
+      const tmp=path.join(dir,'.'+randomUUID())
+      await fs.writeFile(tmp,body,{flag:'wx',mode:0o600})
+      await fs.rename(tmp,path.join(dir,record.name))
+    }
+    const stat=await fs.lstat(path.join(dir,record.name))
+    record.digest=createHash('sha256').update(body).digest('hex')
+    record.size=stat.size
+    record.modified=stat.mtimeMs
+    await this.commit()
+    return record
   }
   async location(id){
     const entry=this.items.find(x=>x.id===id)
@@ -140,7 +238,7 @@ class Library {
       await unmodified()
       if(!this.items.some(x=>x.parent===parent&&x.folder&&x.name===job.to))
         await this.mkdir(parent,job.to)
-      await this.copy(source,join(parent,job.to),job.name)
+      await this.copy(source,join(parent,job.to),job.name,job)
       // Only retire the managed copy after the new file and its record exist.
       await unmodified()
       await fs.unlink(source)
@@ -150,4 +248,4 @@ class Library {
     return this.status()
   }
 }
-module.exports={Library}
+module.exports={Library,hashFile}

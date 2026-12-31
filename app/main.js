@@ -1,5 +1,6 @@
 import {connectDrop} from './drop.js'
 import {inside,plan,join,category} from './files.js'
+import {captureDay} from './prepare.js'
 import {player} from './player.js'
 import {preview,exportPreview} from './preview.js'
 import {signs,paintSign} from './sign.js'
@@ -22,17 +23,17 @@ const dida=player($('character'),$('still'))
 mac?.onNearby((x,y)=>{if(!holding&&!pet.hasAttribute('data-receiving'))dida.point(x,y)})
 let state={items:[],label:''}, parent='', page='home', busy=false
 let toastTimer,holding=false,driveFrom='home',demoTimer
-const preferences={track:true,frequency:'normal',auto:false}
+const preferences={track:true,frequency:'normal',auto:false,daily:false}
 const rates=[...document.querySelectorAll('[data-rate]')]
 const demos=[...document.querySelectorAll('[data-play]')]
 try{
   const saved=JSON.parse(localStorage.getItem('dida-preferences'))||{}
   if(rates.some(button=>button.dataset.rate===saved.frequency))preferences.frequency=saved.frequency
-  for(const id of ['track','auto'])if(typeof saved[id]==='boolean')preferences[id]=saved[id]
+  for(const id of ['track','auto','daily'])if(typeof saved[id]==='boolean')preferences[id]=saved[id]
 }catch{}
 function applySettings(save=false){
   for(const b of rates)b.setAttribute('aria-pressed',String(preferences.frequency===b.dataset.rate))
-  for(const id of ['track','auto'])$(id).checked=preferences[id]
+  for(const id of ['track','auto','daily'])$(id).checked=preferences[id]
   dida.configure?.(preferences)
   if(save)try{localStorage.setItem('dida-preferences',JSON.stringify(preferences))}
   catch{message('이번 실행에만 적용돼요')}
@@ -42,9 +43,11 @@ for(const b of rates)b.onclick=()=>{
   preferences.frequency=b.dataset.rate
   applySettings(true)
 }
-for(const id of ['track','auto'])$(id).onchange=()=>{
+for(const id of ['track','auto','daily'])$(id).onchange=()=>{
+  if(mac&&id==='daily')return run('options',{daily:$(id).checked})
   preferences[id]=$(id).checked
   applySettings(true)
+  if(id==='daily')render('drive')
 }
 function endDemo(){
   clearTimeout(demoTimer)
@@ -59,6 +62,13 @@ for(const b of demos)b.onclick=()=>{
   const name=b.dataset.play
   dida.act(name,true)
   demoTimer=setTimeout(endDemo,1000*durationOf[name])
+}
+function isDaily(){return mac?!!state.options?.daily:preferences.daily}
+function cloudStatus(){
+  if(state.cloud.error)return 'Google Drive · 연결 확인'
+  const pending=state.items.filter(f=>!f.folder&&!f.remoteId).length
+  if(pending)return 'Google Drive · '+pending+'개 대기'
+  return state.cloud.rootId?'Google Drive · 연결됨':'Google Drive · 연결 중'
 }
 function shortLocation(){
   return state.external?state.label.split('/').slice(-2).map(x=>x.trim()).join(' / '):state.label
@@ -102,13 +112,16 @@ function render(next='home'){
   $('prefsStorage').title=state.label
   $('issue').hidden=true
   $('make').hidden=page!=='folder'
+  $('driveOptions').hidden=page!=='drive'
+  $('daily').checked=isDaily()
+  $('daily').disabled=!!state.cloud
   $('confirm').hidden=true
   for(const id of ['local','migrate','authorize','export','topwindow'])$(id).hidden=true
   $('review').replaceChildren()
   if(home){
     const count=children.filter(f=>!f.folder).length
     $('amount').textContent='폴더 '+(children.length-count)+'개 · 파일 '+count+'개'
-    $('location').textContent=state.locked?'폴더 권한 다시 허용':state.external?shortLocation():'Google Drive에 모으기'
+    $('location').textContent=state.cloud?cloudStatus():state.locked?'폴더 권한 다시 허용':state.external?shortLocation():'Google Drive에 모으기'
     $('drive').title=state.external?'저장 위치 변경 · '+state.label:'저장 위치 선택'
     $('files').replaceChildren()
     if(!children.length){
@@ -120,7 +133,13 @@ function render(next='home'){
       row.title=child.name+(child.folder?'':' · '+fileAction)
       row.append(icon(child.folder?'folder':'file'),item('span',child.name),
         icon(child.folder||mac?'next':'down'))
+      if(state.cloud&&!child.folder){
+        const badge=item('small',child.error?'재시도':child.remoteId?'Drive 확인':'대기 중')
+        badge.className=child.error?'failed':''
+        row.insertBefore(badge,row.lastChild)
+      }
       row.onclick=()=>{
+        if(state.cloud&&child.error)return run('sync')
         if(child.folder){parent=join(parent,child.name);render()}
         else run('file',{id:child.id})
       }
@@ -147,7 +166,20 @@ function render(next='home'){
   }
   if(page==='drive'){
     const canPick=mac||window.showDirectoryPicker&&window.self===window.top
-    const intro='현재 위치 · '+state.label+'\n\n'
+    const intro=''
+    $('currentStorage').textContent=shortLocation()
+    $('driveState').textContent=state.cloud?(state.cloud.email+' · '+(state.cloud.error||cloudStatus())):
+      (isDaily()?'촬영일 또는 수집일 기준으로 보관합니다.':'열어 둔 폴더에 저장합니다.')
+    $('cloudSettings').hidden=!mac
+    $('googleLogin').textContent=state.cloud?'Google 계정 다시 연결':'Google Drive 직접 연결'
+    $('syncDrive').hidden=$('disconnect').hidden=!state.cloud
+    $('driveFolder').hidden=!state.cloud?.rootId
+    $('oauthSetup').hidden=true
+    $('description').hidden=!!state.cloud
+    if(state.cloud){
+      $('local').hidden=false
+      return
+    }
     $('local').hidden=!state.external
     $('local').textContent=(mac?'이 Mac':'브라우저')+' 보관함으로 돌아가기'
     $('authorize').hidden=!state.locked
@@ -194,6 +226,7 @@ async function run(cmd,args={}){
   busy=true
   stage.dataset.busy=''
   try{
+    if(cmd==='add'&&mac)args.photoDays=await Promise.all(args.files.map(captureDay))
     const result=await command(cmd,{parent,libraryId:state.id,...args})
     if(!result)return
     if(result.error)throw Error(result.error)
@@ -203,7 +236,7 @@ async function run(cmd,args={}){
       parent=join(parent,args.name)
       dida.act('happy')
     }
-    if(['connect','local','authorize'].includes(cmd)){
+    if(['connect','local','authorize','google','disconnect'].includes(cmd)){
       parent=''
       message('저장 위치 · '+shortLocation())
     }
@@ -211,9 +244,12 @@ async function run(cmd,args={}){
     if(cmd==='add'){
       const types=new Set(args.files.map(file=>category(file.name)))
       const where=args.auto&&types.size===1?[...types][0]:parent?parent.split('/').at(-1):shortLocation()
-      message(where+' · '+args.files.length+'개 저장')
+      const count=args.files.length-(result.skipped||0)
+      if(!count)message('이미 보관한 파일이에요')
+      else if(state.cloud)message('기기 저장 · '+count+'개 전송 대기')
+      else message((isDaily()?'날짜별 보관':where)+' · '+count+'개 저장'+(result.skipped?' · 중복 '+result.skipped+'개 제외':''))
     }
-    render(['status','add','file','reveal'].includes(cmd)?page:'home')
+    render(['status','add','file','reveal','options','sync','driveFolder'].includes(cmd)?page:'home')
     return true
   }catch(e){
     if(cmd==='add')message('')
@@ -251,6 +287,20 @@ $('quit').onclick=()=>mac.widget('exit')
 $('folder').onclick=()=>render('folder')
 $('sort').onclick=()=>render('sort')
 $('drive').onclick=()=>render('drive')
+$('googleLogin').onclick=()=>$('oauthSetup').hidden=!$('oauthSetup').hidden
+$('oauthHelp').onclick=()=>mac.command('oauthHelp',{})
+$('oauthFile').onclick=()=>run('google')
+$('syncDrive').onclick=()=>run('sync')
+$('driveFolder').onclick=()=>run('driveFolder')
+$('disconnect').onclick=()=>run('disconnect')
+mac?.onError(error)
+mac?.onUpdate(next=>{
+  if(busy||state.id!==next.id)return
+  const lastPending=state.cloud&&state.items.some(f=>!f.folder&&!f.remoteId)
+  state=next
+  if(lastPending&&next.cloud&&!next.items.some(f=>!f.folder&&!f.remoteId))message('Drive에서 확인했어요')
+  if(page==='home'||(page==='drive'&&$('oauthSetup').hidden))render(page)
+})
 $('reveal').onclick=()=>run('reveal')
 $('local').onclick=()=>run('local')
 $('make').onsubmit=e=>{
@@ -356,7 +406,7 @@ async function accept(files){
   message(files.length+'개 저장 중…',60000)
   // Keep the whole batch together for storage. Only the placards are grouped.
   const [saved]=await Promise.all([
-    run('add',{files,auto:preferences.auto}),displaySigns(signs(files),id)
+    run('add',{files,auto:preferences.auto,daily:isDaily()}),displaySigns(signs(files),id)
   ])
   if(id===lastDrop)releaseSigns(saved?'stash':'look')
 }

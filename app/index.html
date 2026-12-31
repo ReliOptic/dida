@@ -61,6 +61,24 @@
         <button class="setting" id="prefsStorage"><span>저장 위치</span><small id="dest"></small><i data-icon="next"></i></button>
       </div>
       <div id="detail" hidden>
+        <div id="driveOptions" hidden>
+          <div id="destinationCard">
+            <div class="between"><span data-icon="drive"></span><strong id="currentStorage"></strong></div>
+            <small id="driveState"></small>
+          </div>
+          <label class="setting"><span>날짜별 보관 · 중복 제외</span><input type="checkbox" role="switch" id="daily"></label>
+          <div id="cloudSettings" hidden>
+            <button id="googleLogin" class="primary">Google Drive 직접 연결</button>
+            <div id="oauthSetup" hidden>
+              <p>Google Cloud에서 Drive API를 켜고 데스크톱 앱용 OAuth 클라이언트 JSON을 선택하세요. 브라우저에서 동의하면 디다가 만든 자료에 접근합니다.</p>
+              <button id="oauthHelp">Google Cloud 열기 ↗</button>
+              <button id="oauthFile" class="primary">JSON 선택 후 Google 로그인</button>
+            </div>
+            <button id="syncDrive" hidden>다시 동기화</button>
+            <button id="driveFolder" hidden>Drive 폴더 열기 ↗</button>
+            <button id="disconnect" hidden>이 기기에서 계정 연결 해제</button>
+          </div>
+        </div>
         <p id="description"></p>
         <form id="make" hidden>
           <input id="name" required autocomplete="off" maxlength="100" placeholder="폴더 이름" aria-label="폴더 이름">

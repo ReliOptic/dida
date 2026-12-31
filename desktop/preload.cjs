@@ -4,11 +4,13 @@ contextBridge.exposeInMainWorld('mac',{
     if(name==='add'){
       const sources=payload.files.map(file=>webUtils.getPathForFile(file))
       if(sources.some(path=>!path))throw Error('Finder에서 파일을 선택해 주세요.')
-      payload={parent:payload.parent,sources,auto:payload.auto===true}
+      payload={parent:payload.parent,libraryId:payload.libraryId,sources,auto:payload.auto===true,photoDays:payload.photoDays}
     }
     return ipcRenderer.invoke('library',name,payload)
   },
   widget:(name,value)=>ipcRenderer.send('widget',name,value),
   onPosition:f=>ipcRenderer.on('panel-position',(_,pos)=>f(pos)),
+  onUpdate:f=>ipcRenderer.on('library-updated',(_,state)=>f(state)),
+  onError:f=>ipcRenderer.on('library-error',(_,message)=>f(new Error(message))),
   onNearby:f=>ipcRenderer.on('nearby',(_,x,y)=>f(x,y))
 })

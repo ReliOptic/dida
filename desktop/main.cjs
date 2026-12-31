@@ -2,9 +2,10 @@ const {app,BrowserWindow,dialog,ipcMain,screen,shell,Menu}=require('electron')
 const fs=require('node:fs')
 const path=require('node:path')
 const {Library}=require('./store.cjs')
+const {Service}=require('./service.cjs')
 
 const size=238, panel=356, tall=462, headroom=31
-let win, library, anchor, panelOpen=false, dragging
+let win, library, service, anchor, panelOpen=false, dragging
 let queue=Promise.resolve()
 if(!app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance',()=>win?.show())
@@ -35,11 +36,23 @@ function showPanel(open){
 
 async function run(command,payload){
   const parent=payload?.parent||''
+  if(payload?.libraryId&&payload.libraryId!==library.root&&command!=='status')
+    throw Error('보관함이 바뀌었어요. 저장 위치를 확인하세요.')
   switch(command){
+    case 'google':return service.login(win)
+    case 'disconnect':return service.disconnect()
+    case 'options':return service.configure(payload)
+    case 'sync':await service.tick();break
+    case 'driveFolder':{
+      const id=library.account?.rootId
+      if(id)await shell.openExternal('https://drive.google.com/drive/folders/'+encodeURIComponent(id))
+      break
+    }
+    case 'oauthHelp':await shell.openExternal('https://console.cloud.google.com/auth/clients');break
     case 'status':return library.status()
     case 'mkdir':return library.mkdir(parent,payload.name)
     case 'organize':return library.organize(parent)
-    case 'add':return library.add(parent,payload.sources,payload.auto===true)
+    case 'add':return library.add(parent,payload.sources,payload.auto===true,payload.photoDays)
     case 'local':return library.switchTo()
     case 'reveal':{
       const err=await shell.openPath(await library.directory(parent))
@@ -78,10 +91,24 @@ function initWindow(){
   win.once('ready-to-show',()=>win.showInactive())
   win.loadFile(path.join(__dirname,'../dist/index.html'))
   const trusted=e=>e.sender===win.webContents && e.senderFrame===win.webContents.mainFrame
+  let pending=false
+  function schedule(){
+    if(pending)return
+    pending=true
+    queue=queue.then(()=>service.tick()).catch(()=>{
+      if(!win.isDestroyed())win.webContents.send('library-error','자동 저장을 완료하지 못했어요. 저장 위치와 권한을 확인하세요.')
+    }).finally(()=>{
+      pending=false
+      if(!win.isDestroyed())win.webContents.send('library-updated',library.status())
+    })
+  }
+  setInterval(schedule,60000).unref()
+  win.webContents.once('did-finish-load',schedule)
   ipcMain.handle('library',(e,cmd,payload)=>{
     if(!trusted(e))throw Error('접근할 수 없어요.')
     const task=queue.then(()=>run(cmd,payload))
     queue=task.catch(()=>{})
+    if(['add','google','local','connect','organize','options'].includes(cmd))schedule()
     return task.catch(error=>({error:error.code==='EEXIST'?'같은 이름이 이미 있어요.':
       error.code?'저장 폴더의 연결과 권한을 확인해 주세요.':error.message}))
   })
@@ -119,6 +146,7 @@ function initWindow(){
 }
 app.whenReady().then(async()=>{
   library=await new Library(app.getPath('userData')).init()
+  service=new Service(library,require('electron'))
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {label:'Dida',submenu:[{role:'quit',label:'Dida 종료'}]},
     {label:'편집',submenu:[{role:'undo'},{role:'redo'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]}

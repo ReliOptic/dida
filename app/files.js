@@ -25,7 +25,8 @@ export function inside(items,path){
     Number(b.folder)-Number(a.folder)||a.name.localeCompare(b.name,'ko'))
 }
 export function plan(items,path){
-  const files=inside(items,path).filter(x=>!x.folder)
+  const files=inside(items,path).filter(x=>!x.folder&&!x.report)
+  if(/^\d{4}\/\d\d\/\d\d\/(사진|파일|노트와 링크)$/.test(path))return []
   const leaf=path.split('/').pop()
   return files.filter(f=>category(f.name)!==leaf).map(f=>({...f,to:category(f.name)}))
 }
