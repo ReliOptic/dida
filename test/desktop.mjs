@@ -41,7 +41,9 @@ try{
   await page.getByText('상수리.pdf').waitFor()
   await page.locator('#sort').click()
   await page.locator('#confirm').click()
-  await page.getByText('문서',{exact:true}).waitFor()
+  // The review panel also says 문서 while the disk operation is pending.
+  // Wait for the destination folder in the refreshed library, not its preview.
+  await page.locator('#files').getByText('문서',{exact:true}).waitFor()
   assert.equal(await readFile(resolve(testHome,'Dida/디다/문서/상수리.pdf'),'utf8'),'a small acorn')
   assert.equal(await readFile(input,'utf8'),'a small acorn')
   await page.locator('#close').click()
