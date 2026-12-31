@@ -5,3 +5,8 @@ release/
 .env*
 *.log
 test-results/
+ios/Local.xcconfig
+**/xcuserdata/
+*.xcuserstate
+client_secret*.json
+GoogleService-Info.plist
