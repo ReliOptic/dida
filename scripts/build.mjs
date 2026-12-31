@@ -1,0 +1,33 @@
+import {build} from 'esbuild'
+import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises'
+import {createServer} from 'node:http'
+import {watch} from 'node:fs'
+import {join} from 'node:path'
+
+async function bundle(){
+  await mkdir('dist',{recursive:true})
+  const result = await build({
+    entryPoints:['app/main.js'], bundle:true, target:'es2022', format:'iife',
+    minify:true, write:false, legalComments:'inline'
+  })
+  await copyFile('app/index.html','dist/index.html')
+  await copyFile('app/style.css','dist/style.css')
+  await writeFile('dist/bundle.js',result.outputFiles[0].contents)
+}
+await mkdir('dist/assets',{recursive:true})
+for(const name of ['dida.png','grip.png'])await copyFile('app/assets/'+name,'dist/assets/'+name)
+await copyFile('node_modules/three/LICENSE','dist/THREE-LICENSE.txt')
+await bundle()
+if(process.argv.includes('--serve')){
+  let timer
+  watch('app',()=>{clearTimeout(timer);timer=setTimeout(()=>bundle().catch(console.error),150)})
+  const types={'index.html':'text/html','style.css':'text/css','bundle.js':'text/javascript'}
+  types['assets/dida.png']=types['assets/grip.png']='image/png'
+  createServer(async(req,res)=>{
+    const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html'
+    if(!Object.hasOwn(types,path))return res.writeHead(404).end()
+    res.setHeader('Content-Type',types[path]+'; charset=utf-8')
+    res.setHeader('Cache-Control','no-store')
+    res.end(await readFile(join('dist',path)))
+  }).listen(3000,'0.0.0.0')
+}

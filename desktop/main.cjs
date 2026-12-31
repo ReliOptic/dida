@@ -1,0 +1,145 @@
+const {app,BrowserWindow,dialog,ipcMain,screen,shell,Menu}=require('electron')
+const fs=require('node:fs')
+const path=require('node:path')
+const {Library}=require('./store.cjs')
+
+const size=238, panel=356, tall=462, headroom=31
+let win, library, anchor, panelOpen=false, dragging
+let queue=Promise.resolve()
+if(!app.requestSingleInstanceLock()) app.quit()
+app.on('second-instance',()=>win?.show())
+
+function fit(rect,area){
+  return {
+    ...rect,
+    x:Math.max(area.x,Math.min(rect.x,area.x+area.width-rect.width)),
+    y:Math.max(area.y,Math.min(rect.y,area.y+area.height-rect.height))
+  }
+}
+function showPanel(open){
+  if(panelOpen===open)return
+  panelOpen=open
+  if(!open){
+    win.setBounds(anchor)
+    return
+  }
+  anchor=win.getBounds()
+  const area=screen.getDisplayMatching(anchor).workArea
+  const left=anchor.x-area.x>=panel
+  const bounds=fit({x:anchor.x-(left?panel:0),y:anchor.y+headroom+size-tall,width:size+panel,height:tall},area)
+  win.setBounds(bounds)
+  win.webContents.send('panel-position',{
+    x:anchor.x-bounds.x,y:anchor.y+headroom-bounds.y,left
+  })
+}
+
+async function run(command,payload){
+  const parent=payload?.parent||''
+  switch(command){
+    case 'status':return library.status()
+    case 'mkdir':return library.mkdir(parent,payload.name)
+    case 'organize':return library.organize(parent)
+    case 'add':return library.add(parent,payload.sources,payload.auto===true)
+    case 'local':return library.switchTo()
+    case 'reveal':{
+      const err=await shell.openPath(await library.directory(parent))
+      if(err)throw Error('폴더를 열 수 없어요.')
+      break
+    }
+    case 'file':shell.showItemInFolder(await library.location(payload.id)); break
+    case 'connect':{
+      const location=path.join(app.getPath('home'),'Library','CloudStorage')
+      const answer=await dialog.showOpenDialog(win,{
+        title:'Google Drive 안의 저장 위치를 선택하세요',
+        message:'Google Drive에서 Dida 폴더를 만들 위치를 선택하세요. 원본은 그대로 남아요.',
+        defaultPath:await driveStart(location),
+        properties:['openDirectory','createDirectory'],buttonLabel:'여기에 보관'
+      })
+      if(!answer.canceled)return library.switchTo(answer.filePaths[0],payload.include===true)
+      return null
+    }
+    default: throw Error('지원하지 않는 작업이에요.')
+  }
+  return library.status()
+}
+
+function initWindow(){
+  const area=screen.getPrimaryDisplay().workArea
+  anchor={width:size,height:size+headroom,x:area.x+area.width-size-36,y:area.y+area.height-size-headroom-32}
+  win=new BrowserWindow({
+    ...anchor,show:false,frame:false,transparent:true,backgroundColor:'#00000000',
+    hasShadow:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,fullscreenable:false,
+    webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true}
+  })
+  win.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:false})
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+  win.webContents.on('will-navigate',e=>e.preventDefault())
+  win.webContents.on('will-attach-webview',e=>e.preventDefault())
+  win.once('ready-to-show',()=>win.showInactive())
+  win.loadFile(path.join(__dirname,'../dist/index.html'))
+  const trusted=e=>e.sender===win.webContents && e.senderFrame===win.webContents.mainFrame
+  ipcMain.handle('library',(e,cmd,payload)=>{
+    if(!trusted(e))throw Error('접근할 수 없어요.')
+    const task=queue.then(()=>run(cmd,payload))
+    queue=task.catch(()=>{})
+    return task.catch(error=>({error:error.code==='EEXIST'?'같은 이름이 이미 있어요.':
+      error.code?'저장 폴더의 연결과 권한을 확인해 주세요.':error.message}))
+  })
+  ipcMain.on('widget',(e,cmd,data)=>{
+    if(!trusted(e))return
+    switch(cmd){
+      case 'menu':showPanel(!!data);break
+      case 'exit':app.quit();break
+      case 'start':
+        dragging={pointer:screen.getCursorScreenPoint(),rect:win.getBounds()};break
+      case 'move':{
+        if(!dragging||panelOpen)break
+        const p=screen.getCursorScreenPoint(), {pointer,rect}=dragging
+        win.setBounds(fit({...rect,x:rect.x+p.x-pointer.x,y:rect.y+p.y-pointer.y},screen.getDisplayNearestPoint(p).workArea))
+        break
+      }
+      case 'end':dragging=null;break
+    }
+  })
+  // Keep the drop destination registered while Finder crosses the window.
+  // The renderer tests the visible figure before accepting a drag.
+  if(process.platform==='darwin'){
+    let previous=''
+    const watch=setInterval(()=>{
+      if(win.isDestroyed())return clearInterval(watch)
+      if(panelOpen||dragging)return
+      const p=screen.getCursorScreenPoint(), b=win.getBounds()
+      const x=(p.x-b.x)/size, y=(p.y-b.y-headroom)/size, key=p.x+' '+p.y
+      if(previous!==key&&x>-.6&&x<1.6&&y>-.6&&y<1.6){
+        win.webContents.send('nearby',(x-.41)*1.5,(.5-y)*1.5)
+      }
+      previous=key
+    },100)
+  }
+}
+app.whenReady().then(async()=>{
+  library=await new Library(app.getPath('userData')).init()
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {label:'Dida',submenu:[{role:'quit',label:'Dida 종료'}]},
+    {label:'편집',submenu:[{role:'undo'},{role:'redo'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]}
+  ]))
+  initWindow()
+}).catch(err=>{dialog.showErrorBox('Dida',err.message);app.quit()})
+app.on('window-all-closed',()=>app.quit())
+
+// Drive for desktop mounts one account per directory on modern macOS.
+// Only suggest a starting location. Finder confirms the actual destination.
+async function driveStart(location){
+  try{
+    const mounts=(await fs.promises.readdir(location)).filter(n=>/^GoogleDrive(-|$)/i.test(n))
+    if(mounts.length===1){
+      const drive=path.join(location,mounts[0])
+      for(const name of ['My Drive','내 드라이브']){
+        const root=path.join(drive,name)
+        if(fs.existsSync(root))return root
+      }
+      return drive
+    }
+    return location
+  }catch{return app.getPath('home')}
+}

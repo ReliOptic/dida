@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Dida · 다람쥐 파일 도우미</title>
+  <link rel="icon" href="assets/dida.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="bundle.js"></script>
+</head>
+<body>
+  <main id="stage">
+    <button id="squirrel" aria-label="디다 보관함 열기" aria-description="파일을 디다 위에 놓으세요. 우클릭하면 설정이 열려요. Shift 키를 누르고 드래그하면 회전합니다." aria-haspopup="dialog" aria-expanded="false">
+      <img id="still" draggable="false" alt="" src="assets/dida.png">
+      <canvas id="character" hidden></canvas>
+      <canvas id="fallbackSign" width="512" height="512" hidden></canvas>
+      <img id="grip" draggable="false" alt="" src="assets/grip.png" hidden>
+      <span id="notice" role="status" hidden></span>
+    </button>
+    <section id="box" role="dialog" aria-labelledby="heading" hidden>
+      <header>
+        <button id="back" aria-label="한 단계 위로" hidden data-icon="back"></button>
+        <div class="brand" data-icon="acorn"></div>
+        <h1 id="heading">Dida</h1>
+        <button id="settings" title="디다 설정" aria-label="디다 설정" data-icon="settings"></button>
+        <button id="quit" aria-label="Dida 종료" title="Dida 종료" data-icon="quit" hidden></button>
+        <button id="close" aria-label="닫기" data-icon="close"></button>
+      </header>
+      <div id="home">
+        <div class="tools">
+          <button id="folder" data-icon="new">새 폴더</button>
+          <button id="pick" data-icon="add">파일 추가</button>
+          <button id="sort" data-icon="sort">자동 정리</button>
+        </div>
+        <div class="rowtitle"><span id="amount"></span><button id="reveal" hidden>Finder에서 열기</button></div>
+        <div id="files"></div>
+        <button id="drive"><span data-icon="drive"></span><span id="location"></span><span data-icon="next"></span></button>
+      </div>
+      <div id="preferences" hidden>
+        <div class="rhythm">
+          <div class="pretitle"><span data-icon="leaf"></span>평소 움직임</div>
+          <div id="frequency" role="group" aria-label="평소 움직임 빈도">
+            <button data-rate="off">쉬기</button>
+            <button data-rate="normal">보통</button>
+            <button data-rate="often">활발하게</button>
+          </div>
+        </div>
+        <div class="behavior">
+          <div class="explain">동작 미리보기</div>
+          <div class="play">
+            <button data-play="scout" data-icon="search">탐색</button>
+            <button data-play="wash" data-icon="drop">세수</button>
+            <button data-play="cache" data-icon="stash">숨기기</button>
+            <button data-play="snack" data-icon="acorn">간식</button>
+            <button data-play="sleep" data-icon="moon">낮잠</button>
+          </div>
+        </div>
+        <label class="setting"><span>마우스 따라보기</span><input type="checkbox" role="switch" id="track"></label>
+        <label class="setting"><span>놓은 파일 바로 분류</span><input type="checkbox" role="switch" id="auto"></label>
+        <button class="setting" id="prefsStorage"><span>저장 위치</span><small id="dest"></small><i data-icon="next"></i></button>
+      </div>
+      <div id="detail" hidden>
+        <p id="description"></p>
+        <form id="make" hidden>
+          <input id="name" required autocomplete="off" maxlength="100" placeholder="폴더 이름" aria-label="폴더 이름">
+          <button type="submit" class="primary">만들고 열기</button>
+        </form>
+        <div id="review"></div>
+        <label id="migrate" hidden><input type="checkbox" id="include">기존 보관함도 함께 복사</label>
+        <button id="authorize" hidden>폴더 권한 다시 허용</button>
+        <button id="confirm" class="primary" hidden></button>
+        <button id="export" hidden>보관함 사본만 내보내기</button>
+        <a id="topwindow" target="_blank" rel="noopener" hidden>새 창에서 폴더 연결</a>
+        <button id="local" hidden>이 Mac 보관함으로 돌아가기</button>
+      </div>
+      <div id="issue" role="alert" hidden></div>
+    </section>
+    <input id="input" type="file" multiple hidden>
+  </main>
+</body>
+</html>
