@@ -9,16 +9,11 @@ permissions:
 jobs:
   simulator:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - name: Compile for iOS Simulator
-        run: |
-          xcodebuild -project ios/Dida.xcodeproj -scheme Dida -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Dida" \
-            CODE_SIGNING_ALLOWED=NO -quiet build
-      - name: Install and launch on an iPhone simulator
-        timeout-minutes: 8
+      - name: Start a clean iPhone simulator
+        timeout-minutes: 10
         run: |
           # Use the same iOS major version as the default Xcode SDK.
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
@@ -31,29 +26,22 @@ jobs:
           print(next(d["udid"] for r in names for d in devices[r] if d["name"].startswith("iPhone")))
           ' "$sdk")
           echo "Using iOS SDK $sdk with simulator $device"
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
-          app="$RUNNER_TEMP/Dida/Build/Products/Debug-iphonesimulator/Dida.app"
-          test -s "$app/Assets.car"
-          for attempt in {1..12}; do
-            if xcrun simctl install "$device" "$app"; then break; fi
-            sleep 5
-          done
-          result=$(xcrun simctl launch "$device" com.relioptic.dida.ios)
-          echo "$result"
-          sleep 8
-          kill -0 "$(echo "$result" | awk '{print $NF}')"
-          mkdir "$RUNNER_TEMP/dida-ui"
-          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/dida-ui/first-launch.png"
-          xcrun simctl terminate "$device" com.relioptic.dida.ios
-          xcrun simctl privacy "$device" grant photos com.relioptic.dida.ios
           xcrun simctl addmedia "$device" app/assets/dida.png art/concepts/Dida-B.png
-          sleep 3
-          result=$(xcrun simctl launch "$device" com.relioptic.dida.ios)
-          sleep 8
-          kill -0 "$(echo "$result" | awk '{print $NF}')"
-          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/dida-ui/today.png"
+      - name: Exercise permission, review and daily brief
+        run: |
+          xcodebuild -project ios/Dida.xcodeproj -scheme Dida -configuration Debug \
+            -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/Dida" \
+            -resultBundlePath "$RUNNER_TEMP/Dida.xcresult" -parallel-testing-enabled NO \
+            -quiet test
+      - name: Export UI screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Dida.xcresult" --output-path "$RUNNER_TEMP/dida-ui"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
-          name: iPhone-first-launch
+          name: iPhone-review
           path: ${{ runner.temp }}/dida-ui/
           retention-days: 5
