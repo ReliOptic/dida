@@ -51,7 +51,9 @@ struct LibraryScreen: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                Image("Dida").resizable().scaledToFit().frame(height: 76)
+                if authorized || showingBrief {
+                    Image("DidaPortrait").resizable().scaledToFit().frame(width: 56, height: 56).accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Dida").font(.system(size: 31, weight: .bold, design: .serif))
                     Text(user?.profile?.email ?? "Google Drive 연결 전").font(.caption).lineLimit(1)
@@ -113,8 +115,12 @@ struct LibraryScreen: View {
     @ViewBuilder private var photoView: some View {
         if !authorized {
             Spacer()
-            Text("오늘 찍은 사진을 모아 볼까요?").font(.headline)
-            Text("허용한 사진만 이 기기에서 확인해요.\n직접 저장을 눌러야 Drive로 보냅니다.")
+            Image("DidaPortrait")
+                .resizable().scaledToFit()
+                .frame(maxHeight: 242)
+                .accessibilityLabel("도토리를 든 디다")
+            Text("오늘 찍은 사진을 모아 볼까요?").font(.title3.bold()).foregroundStyle(Color.pine)
+            Text("허용한 사진을 이 기기에서 보여 드려요.\n보관을 누르면 고른 사진만 Drive로 보냅니다.")
                 .multilineTextAlignment(.center).font(.subheadline).foregroundStyle(.secondary)
             action("사진 접근 허용") {
                 start {

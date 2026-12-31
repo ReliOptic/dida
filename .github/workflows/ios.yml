@@ -1,6 +1,7 @@
 name: iPhone build
 on:
   push:
+    branches: ['**']
     paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
@@ -10,7 +11,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - name: Compile for iOS Simulator
         run: |
           xcodebuild -project ios/Dida.xcodeproj -scheme Dida -configuration Debug \
@@ -32,6 +33,7 @@ jobs:
           echo "Using iOS SDK $sdk with simulator $device"
           xcrun simctl boot "$device"
           app="$RUNNER_TEMP/Dida/Build/Products/Debug-iphonesimulator/Dida.app"
+          test -s "$app/Assets.car"
           for attempt in {1..12}; do
             if xcrun simctl install "$device" "$app"; then break; fi
             sleep 5
@@ -40,9 +42,18 @@ jobs:
           echo "$result"
           sleep 8
           kill -0 "$(echo "$result" | awk '{print $NF}')"
-          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/first-launch.png"
+          mkdir "$RUNNER_TEMP/dida-ui"
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/dida-ui/first-launch.png"
+          xcrun simctl terminate "$device" com.relioptic.dida.ios
+          xcrun simctl privacy "$device" grant photos com.relioptic.dida.ios
+          xcrun simctl addmedia "$device" app/assets/dida.png art/concepts/Dida-B.png
+          sleep 3
+          result=$(xcrun simctl launch "$device" com.relioptic.dida.ios)
+          sleep 8
+          kill -0 "$(echo "$result" | awk '{print $NF}')"
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/dida-ui/today.png"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: iPhone-first-launch
-          path: ${{ runner.temp }}/first-launch.png
+          path: ${{ runner.temp }}/dida-ui/
           retention-days: 5
