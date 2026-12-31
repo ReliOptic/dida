@@ -59,7 +59,11 @@ class Service {
     account.rootId??=await drive.folder()
     for(const entry of library.items){
       if(entry.folder||entry.report||entry.syncedDigest===entry.digest)continue
-      try{await drive.put(library,entry)}
+      try{
+        await drive.put(library,entry)
+        // An offline copy may be older than an already published brief.
+        entry.confirmedAt=Date.now()
+      }
       catch(e){
         entry.error=friendly(e)
         if(e instanceof TypeError||e.name==='TimeoutError')throw e
@@ -106,7 +110,7 @@ class Service {
     for(const entry of library.items){
       if(!entry.day||entry.folder||entry.report||entry.day>=today||(account&&!entry.remoteId))continue
       const report=reports.get(entry.day)
-      if(!report||report.error||report.modified<=entry.modified)dates.add(entry.day)
+      if(!report||report.error||report.modified<(entry.confirmedAt||entry.modified))dates.add(entry.day)
     }
     const refresh=force||!prefs.checkedAt||+now-prefs.checkedAt>=15*60000
     if(account){
@@ -120,7 +124,7 @@ class Service {
       }
       if(refresh)dates.add(yesterday)
       if(refresh||due&&prefs.completed!==today||reports.get(today)?.error||
-        library.items.some(x=>x.day===today&&!x.report&&x.remoteId&&x.modified>=prefs.checkedAt)){
+        library.items.some(x=>x.day===today&&!x.report&&x.remoteId&&(x.confirmedAt||x.modified)>=prefs.checkedAt)){
         const result=await this.brief(today,due,drive)
         if(due)this.alert(result)
         prefs.checkedAt=+now
@@ -133,7 +137,7 @@ class Service {
       if(due&&library.items.some(x=>x.day===today&&!x.report)){
         const report=reports.get(today)
         if(!report||prefs.notified!==today&&prefs.notify||
-          library.items.some(x=>x.day===today&&!x.report&&x.modified>=report.modified)){
+          library.items.some(x=>x.day===today&&!x.report&&x.modified>report.modified)){
           this.alert(await this.brief(today,true))
         }
       }

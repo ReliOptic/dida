@@ -97,3 +97,39 @@ test('Daily archive, duplicate skip, checksum verification and interrupted respo
   assert.equal(puts,1)
   assert.equal(await fs.readFile(png,'utf8'),'a photo')
 })
+
+test('Drive day searches page through verified items and collapse duplicates across devices',async()=>{
+  const date='2026-05-01'
+  const file={id:'phone',name:'sunset.HEIC',sha256Checksum:'sample',
+    properties:{didaSource:'iPhone',didaKey:'sample',didaRole:'item',didaDay:date}}
+  let calls=0
+  const drive=new Drive(async url=>{
+    const params=new URL(url).searchParams
+    assert.match(params.get('q'),/trashed = false/)
+    assert.match(params.get('q'),/didaDay.*2026-05-01/)
+    assert.match(params.get('q'),/didaRole.*item/)
+    calls++
+    return params.has('pageToken')?
+      Response.json({files:[{...file,id:'second'},{...file,id:'edited',sha256Checksum:'changed'}]}):
+      Response.json({files:[file],nextPageToken:'second-page'})
+  })
+  const entries=await drive.day(date)
+  assert.equal(calls,2)
+  assert.equal(entries.length,1)
+  assert.equal(entries[0].source,'iPhone')
+  assert.equal(entries[0].group,'사진')
+  await assert.rejects(drive.day("broken' or trashed = true"))
+  assert.equal(calls,2)
+})
+
+test('Drive brief updates preserve a manual edit on the server',async t=>{
+  const home=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'dida-edited-'))
+  t.after(()=>fs.rm(home,{recursive:true,force:true}))
+  const library=await new Library(home).init()
+  const report=await library.writeReport({day:'2026-05-11',summary:'new',sections:[]})
+  const drive=new Drive(async(url,init={})=>{
+    assert.equal(init.method,undefined)
+    return Response.json({files:[{id:'old',sha256Checksum:'manual',properties:{didaRole:'brief',didaKey:'previous'}}]})
+  })
+  await assert.rejects(drive.put(library,report),/변경/)
+})

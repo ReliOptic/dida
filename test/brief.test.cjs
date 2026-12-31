@@ -92,3 +92,33 @@ test('Missed Drive days are backfilled without notifying for old reports',async 
   assert.equal(library.items.find(x=>x.report).day,'2026-08-04')
   assert.equal(library.prefs.cursor,'2026-08-06')
 })
+
+test('An offline Mac file verified days later updates an existing Drive report immediately',async t=>{
+  const library=await setup(t)
+  await library.useDrive({id:'one'})
+  const service=new Service(library,{})
+  const old='2026-04-05'
+  const sample={day:old,id:'photo',name:'Sun.jpg',source:'iPhone',remoteId:'photo',digest:'photo'}
+  const pushes=[]
+  const drive={
+    folder:async()=>'folder',
+    day:async date=>date===old?[sample]:[],
+    async put(lib,item){
+      item.remoteId=item.id
+      item.syncedDigest=item.digest
+      if(item.report)pushes.push(await fs.readFile(await lib.location(item.id),'utf8'))
+    }
+  }
+  service.drive=()=>drive
+  await service.brief(old,true)
+  const report=library.items.find(x=>x.report)
+  // The local copy predates the first report but was still waiting for Drive.
+  report.modified-=5000
+  library.items.push({id:'pending',name:'늦은 문서.pdf',day:old,source:'Mac',
+    digest:'local',modified:report.modified-5000})
+  await service.tick(new Date(2026,3,12,13))
+  assert.equal(pushes.length,2)
+  assert.doesNotMatch(pushes[0],/늦은 문서/)
+  assert.match(pushes[1],/늦은 문서/)
+  assert.match(pushes[1],/Sun.jpg/)
+})
