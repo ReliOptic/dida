@@ -3,7 +3,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const {Library}=require('./store.cjs')
 const {Service,friendly}=require('./service.cjs')
-const {linkInfo}=require('../app/archive.js')
+const {linkInfo,sharedNote}=require('../app/archive.js')
 
 const size=238, panel=356, tall=462, headroom=31
 let win, library, service, anchor, panelOpen=false, dragging
@@ -66,6 +66,26 @@ async function run(command,payload){
       break
     }
     case 'oauthHelp':await shell.openExternal('https://console.cloud.google.com/auth/clients');break
+    case 'share':{
+      const saved=await library.note(sharedNote(payload),parent,payload.auto===true)
+      return {...library.status(),skipped:saved?0:1}
+    }
+    case 'sourceAdd':{
+      const {kind,token,url}=payload
+      let dir
+      if(kind==='Obsidian'){
+        const answer=await dialog.showOpenDialog(win,{
+          title:'Obsidian 보관함 또는 하위 폴더 선택',
+          message:'선택한 폴더 아래의 모든 Markdown 노트를 현재 저장 위치로 복사합니다. 변경된 노트는 새 사본으로 보관해요.',
+          buttonLabel:'이 폴더 연결',properties:['openDirectory']
+        })
+        if(answer.canceled)return null
+        dir=answer.filePaths[0]
+      }
+      return service.sources.add({kind,url,token,dir})
+    }
+    case 'sourceRemove':return service.sources.remove(payload.id)
+    case 'sourceSync':return service.sources.collect(true)
     case 'status':return library.status()
     case 'mkdir':return library.mkdir(parent,payload.name)
     case 'organize':return library.organize(parent)
@@ -125,7 +145,7 @@ function initWindow(){
     if(!trusted(e))throw Error('접근할 수 없어요.')
     const task=queue.then(()=>run(cmd,payload))
     queue=task.catch(()=>{})
-    if(['add','google','local','connect','organize','options'].includes(cmd))schedule()
+    if(['add','share','sourceAdd','sourceSync','google','local','connect','organize','options'].includes(cmd))schedule()
     return task.catch(error=>({error:error.code==='EEXIST'?'같은 이름이 이미 있어요.':
       error.code?'저장 폴더의 연결과 권한을 확인해 주세요.':error.message}))
   })

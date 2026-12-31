@@ -1,6 +1,6 @@
 import {connectDrop} from './drop.js'
 import {inside,plan,join,category} from './files.js'
-import {dayOf,briefFor,validDay} from './archive.js'
+import {dayOf,briefFor,validDay,linkInfo} from './archive.js'
 import {captureDay} from './prepare.js'
 import {player} from './player.js'
 import {preview,exportPreview} from './preview.js'
@@ -101,7 +101,7 @@ function render(next='home'){
   const children=inside(state.items,parent)
   const jobs=plan(state.items.filter(x=>!x.report),parent)
   const home=page==='home'
-  const titles={home:current,sort:'자동 정리',folder:'새 폴더',drive:'저장 위치',settings:'디다 설정',brief:'데일리 브리프'}
+  const titles={home:current,sort:'자동 정리',folder:'새 폴더',drive:'저장 위치',settings:'디다 설정',brief:'데일리 브리프',sources:'자료 연결'}
   $('heading').textContent=titles[page]
   $('back').hidden=home&&!parent
   document.querySelector('.brand').hidden=!$('back').hidden
@@ -110,6 +110,9 @@ function render(next='home'){
   $('preferences').hidden=page!=='settings'
   $('detail').hidden=!['drive','sort','folder'].includes(page)
   $('description').hidden=false
+  $('sources').hidden=page!=='sources'
+  if(page==='sources')renderSources()
+  else $('sourceToken').value=''
   $('brief').hidden=page!=='brief'
   if(page==='brief')renderBrief()
   $('dest').textContent=shortLocation()
@@ -204,6 +207,59 @@ function render(next='home'){
     }
   }
 }
+let watching=false
+function renderSources(){
+  $('sourceTabs').hidden=!mac
+  $('shareForm').hidden=watching
+  $('connections').hidden=!watching
+  $('oneLink').setAttribute('aria-pressed',String(!watching))
+  $('watchLinks').setAttribute('aria-pressed',String(watching))
+  if(!watching){
+    $('sourceToken').value=''
+    return
+  }
+  $('sourceSync').hidden=!state.sources?.length
+  $('connectionsList').replaceChildren()
+  for(const source of state.sources||[]){
+    const group=item('div','','connection')
+    const title=item('strong',source.kind+' · '+source.label)
+    const remove=item('button','해제')
+    remove.title=source.label+' 연결 해제'
+    remove.onclick=()=>run('sourceRemove',{id:source.id})
+    const last=source.lastRun?new Date(source.lastRun).toLocaleString('ko',{dateStyle:'short',timeStyle:'short'})+' 확인':'수집 대기'
+    group.append(title,remove,item('small',source.error||last,source.error?'failed':''))
+    $('connectionsList').append(group)
+  }
+  const kind=$('sourceKind').value
+  const local=kind==='Obsidian'
+  for(const id of ['sourceUrl','sourceToken'])$(id).hidden=$(id).disabled=local
+  $('scopeText').textContent={
+    Obsidian:'선택한 폴더 안의 .md 노트를 모두 복사해요. 숨김 폴더는 건너뜁니다.',
+    Notion:'연결에 공유한 페이지 한 건을 Markdown으로 가져와요. 하위 페이지는 별도로 연결하세요.',
+    Slack:'링크에 해당하는 메시지 한 건의 본문과 첨부 링크를 가져와요.',
+    Channel:'메시지 링크로 채널을 지정하세요. 지금부터 새로 올라오는 채널 본문과 첨부 링크를 수집해요.'
+  }[kind]+' 15분마다 '+shortLocation()+'에 저장합니다.'
+  $('addConnection').textContent=local?'Obsidian 폴더 선택':'연결하고 수집'
+}
+$('openSources').onclick=()=>{watching=!!state.sources?.length;render('sources')}
+$('oneLink').onclick=()=>{watching=false;render('sources')}
+$('watchLinks').onclick=()=>{watching=true;render('sources')}
+$('shareForm').onsubmit=e=>{
+  e.preventDefault()
+  run('share',{url:$('url').value,title:$('linkName').value,note:$('memo').value,auto:preferences.auto,daily:isDaily()})
+}
+$('sourceKind').onchange=()=>{
+  $('sourceToken').value=$('sourceUrl').value=''
+  renderSources()
+}
+$('sourceForm').onsubmit=e=>{
+  e.preventDefault()
+  const token=$('sourceToken').value
+  $('sourceToken').value=''
+  run('sourceAdd',{kind:$('sourceKind').value,url:$('sourceUrl').value,token})
+}
+$('sourceSync').onclick=()=>run('sourceSync')
+
 let selectedDay=dayOf()
 function currentBrief(day){
   return briefFor([...state.items,...(state.remoteItems||[])],day,!!state.cloud)
@@ -280,6 +336,7 @@ function toggle(open){
     render()
     $('close').focus({preventScroll:true})
   }else{
+    $('sourceToken').value=''
     stage.style.removeProperty('--x')
     stage.style.removeProperty('--y')
     pet.focus({preventScroll:true})
@@ -315,10 +372,19 @@ async function run(cmd,args={}){
       else message((isDaily()?'날짜별 보관':where)+' · '+count+'개 저장'+(result.skipped?' · 중복 '+result.skipped+'개 제외':''))
     }
     if(cmd==='report')message(mac?(state.cloud?'Drive에 브리프 저장 완료':'브리프 저장 완료'):'브리프 내려받기')
-    render(['brief','report','openEntry','status','add','file','reveal','options','sync','driveFolder'].includes(cmd)?page:'home')
+    if(cmd==='share'){
+      message(result.skipped?'이미 보관한 링크예요':state.cloud?'링크 저장 · Drive 전송 대기':'링크를 보관했어요')
+      $('shareForm').reset()
+    }
+    if(cmd==='sourceRemove')message('연결을 해제했어요')
+    if(['sourceAdd','sourceSync'].includes(cmd)){
+      if(cmd==='sourceAdd')$('sourceUrl').value=''
+      message(result.failures?'연결 상태를 확인하세요':result.added?'새 자료 '+result.added+'개 보관':'새 자료가 없어요')
+    }
+    render(['sourceAdd','sourceRemove','sourceSync','brief','report','openEntry','status','add','file','reveal','options','sync','driveFolder'].includes(cmd)?page:'home')
     return true
   }catch(e){
-    if(cmd==='add')message('')
+    if(['add','share','sourceAdd','sourceSync'].includes(cmd))message('')
     try{
       const current=await command('status')
       if(current.id!==state.id)parent=''
@@ -365,6 +431,7 @@ mac?.onUpdate(next=>{
   const lastPending=state.cloud&&state.items.some(f=>!f.folder&&!f.remoteId)
   state=next
   if(lastPending&&next.cloud&&!next.items.some(f=>!f.folder&&!f.remoteId))message('Drive에서 확인했어요')
+  if(page==='sources'&&!$('connections').hidden)renderSources()
   if(page==='home'||page==='brief'&&!$('brief').contains(document.activeElement)||(page==='drive'&&$('oauthSetup').hidden))render(page)
 })
 $('reveal').onclick=()=>run('reveal')
@@ -436,7 +503,18 @@ pet.addEventListener('keydown',e=>{
     dida.turnBy((e.key==='ArrowRight'?1:-1)*Math.PI/12)
   }
 })
-connectDrop(pet,dida,accept,error,()=>!busy)
+connectDrop(pet,dida,accept,error,()=>!busy,async url=>{
+  let source
+  try{source=linkInfo(url).source}catch(e){return error(e)}
+  const id=++lastDrop
+  holding=true
+  endDemo()
+  const file=new File([],source+'.md',{type:'text/markdown'})
+  const [ok]=await Promise.all([
+    run('share',{url,auto:preferences.auto,daily:isDaily()}),displaySigns(signs([file]),id)
+  ])
+  if(id===lastDrop)releaseSigns(ok?'stash':'look')
+})
 $('input').onchange=e=>{accept([...e.target.files]);e.target.value=''}
 
 let lastDrop=0

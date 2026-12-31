@@ -1,5 +1,6 @@
 const fs=require('node:fs/promises')
 const {briefFor,dayOf,validDay}=require('../app/archive.js')
+const {Sources}=require('./sources.cjs')
 const {Drive}=require('./drive.cjs')
 const {Vault,GoogleAuth}=require('./auth.cjs')
 
@@ -15,6 +16,7 @@ class Service {
     this.electron=electron
     this.vault=new Vault(library.home,electron.safeStorage)
     this.auth=new GoogleAuth(this.vault)
+    this.sources=new Sources(library,this.vault)
     this.syncing=false
   }
   drive(){
@@ -145,6 +147,7 @@ class Service {
     if(this.syncing)return
     this.syncing=true
     try{
+      if(library.prefs.sources.length)await this.sources.collect()
       const drive=library.account?this.drive():null
       await this.sync(drive)
       await this.automatic(now,drive,force)

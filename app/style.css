@@ -132,3 +132,20 @@ h2{color:#84674a;font-size:12px;margin:10px 4px 3px;font-weight:600}
 #schedule .setting{border:none}
 #at{background:#f4eee4;border-radius:7px;padding:4px 6px}
 .solid{width:100%;margin-top:6px}
+
+#openSources,#sourceSync{color:var(--green);background:#e6ede3;padding:0 12px}
+#openSources:hover,#sourceSync:hover{background:#d7e6d5}
+#sources{font-size:13px}
+#sources input,#sources textarea,#sources select{display:block;width:100%;padding:9px 10px;background:#fffefa;border:1px solid #d7caba;border-radius:10px;resize:none;margin:8px 0;line-height:1.42;color:inherit;font:inherit}
+#sources textarea:focus-visible,#sources select:focus-visible{outline:2px solid var(--green)}
+#sources select{margin-top:12px;font-weight:600}
+#sources p{font-size:12px;color:#6c5b4b;line-height:1.6;word-break:keep-all;margin:9px 3px}
+#sourceTabs{background:#efe8db;padding:3px;border-radius:12px;gap:2px}
+#sourceTabs button{flex:1;height:30px;color:#655646;font-size:12px}
+#sourceTabs button[aria-pressed=true]{background:#fffefb;box-shadow:0 1px 4px #533a2817;color:var(--green);font-weight:650}
+#connectionsList{overflow:auto;max-height:126px;scrollbar-width:thin}
+.connection{display:grid;grid-template-columns:1fr 42px;align-items:center;padding:8px 3px;border-bottom:1px solid #efe6da}
+.connection strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.connection small{color:#6d6355;line-height:1.5;grid-column:1/-1}
+.connection button{color:#9b421e;height:24px;font-size:12px}
+#sourceSync{width:100%;height:30px;margin-top:6px;font-size:12px}

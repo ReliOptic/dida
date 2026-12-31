@@ -1,6 +1,6 @@
 // Finder hands us the files only during "drop". Capture them synchronously,
 // before waiting for a frame or doing any library / filesystem work.
-export function connectDrop(pet, actor, accept, reject, available){
+export function connectDrop(pet, actor, accept, reject, available, share){
   let active=false, timeout, origin
   function position(event){
     const rect=pet.getBoundingClientRect()
@@ -9,7 +9,8 @@ export function connectDrop(pet, actor, accept, reject, available){
   function onActor(event){
     if(!pet.contains(event.target)||!event.dataTransfer||!available())return false
     const transfer=event.dataTransfer
-    if(!transfer.types.includes('Files')&&!transfer.files.length)return false
+    if(!transfer.types.includes('Files')&&!transfer.files.length&&
+      !(share&&transfer.types.some(t=>t==='text/uri-list'||t==='text/plain')))return false
     const [x,y]=position(event)
     // Retain the acquired point if the paw moves beneath a stationary pointer.
     return actor.hit(x,y)||(active&&Math.hypot(x-origin[0],y-origin[1])<.048)
@@ -53,6 +54,9 @@ export function connectDrop(pet, actor, accept, reject, available){
       return reject(Error('폴더 안에서 파일을 선택해 주세요.'))
     }
     const files=Array.from(transfer.files)
-    if(files.length)accept(files,position(event))
+    if(files.length)return accept(files,position(event))
+    const url=transfer.getData('text/uri-list').split(/\r?\n/).find(line=>line&&!line.startsWith('#'))||
+      transfer.getData('text/plain').trim()
+    if(url&&share)share(url)
   })
 }
