@@ -1,3 +1,4 @@
 DIDA_CLIENT = configure-in-local-xcconfig
+PRODUCT_NAME = Dida
 PRODUCT_BUNDLE_IDENTIFIER = com.relioptic.dida.ios
 #include? "Local.xcconfig"

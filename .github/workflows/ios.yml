@@ -16,3 +16,12 @@ jobs:
           xcodebuild -project ios/Dida.xcodeproj -scheme Dida -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Dida" \
             CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Install and launch on an iPhone simulator
+        run: |
+          device=$(xcrun simctl list -j devices available | python3 -c 'import json,sys;print(next(d["udid"] for runtime,devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$RUNNER_TEMP/Dida/Build/Products/Debug-iphonesimulator/Dida.app"
+          result=$(xcrun simctl launch "$device" com.relioptic.dida.ios)
+          echo "$result"
+          sleep 5
+          kill -0 "$(echo "$result" | awk '{print $NF}')"
