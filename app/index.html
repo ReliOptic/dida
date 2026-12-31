@@ -35,6 +35,9 @@
         </div>
         <div class="rowtitle"><span id="amount"></span><button id="reveal" hidden>Finder에서 열기</button></div>
         <div id="files"></div>
+        <div class="dailyTools">
+          <button id="readBrief" data-icon="brief">데일리 브리프<small id="todayCount"></small></button>
+        </div>
         <button id="drive"><span data-icon="drive"></span><span id="location"></span><span data-icon="next"></span></button>
       </div>
       <div id="preferences" hidden>
@@ -60,6 +63,22 @@
         <label class="setting"><span>놓은 파일 바로 분류</span><input type="checkbox" role="switch" id="auto"></label>
         <button class="setting" id="prefsStorage"><span>저장 위치</span><small id="dest"></small><i data-icon="next"></i></button>
       </div>
+      <section id="brief" hidden>
+        <div class="rhythm">
+          <div class="between">
+            <button id="earlier" data-icon="back" aria-label="전날"></button>
+            <input id="briefDay" type="date" aria-label="브리프 날짜">
+            <button id="later" data-icon="next" aria-label="다음 날"></button>
+          </div>
+          <div id="briefSummary"></div>
+        </div>
+        <div id="briefRows"></div>
+        <div id="schedule" hidden>
+          <label for="at">매일 자동 저장</label><input id="at" type="time" aria-label="브리프 저장 시각">
+          <label class="setting"><span>알림</span><input id="notify" role="switch" type="checkbox"></label>
+        </div>
+        <button id="saveReport" class="solid"></button>
+      </section>
       <div id="detail" hidden>
         <div id="driveOptions" hidden>
           <div id="destinationCard">

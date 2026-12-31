@@ -1,5 +1,6 @@
 import {connectDrop} from './drop.js'
 import {inside,plan,join,category} from './files.js'
+import {dayOf,briefFor,validDay} from './archive.js'
 import {captureDay} from './prepare.js'
 import {player} from './player.js'
 import {preview,exportPreview} from './preview.js'
@@ -98,16 +99,19 @@ function render(next='home'){
   page=next
   const current=parent?parent.split('/').at(-1):'Dida'
   const children=inside(state.items,parent)
-  const jobs=plan(state.items,parent)
+  const jobs=plan(state.items.filter(x=>!x.report),parent)
   const home=page==='home'
-  const titles={home:current,sort:'자동 정리',folder:'새 폴더',drive:'저장 위치',settings:'디다 설정'}
+  const titles={home:current,sort:'자동 정리',folder:'새 폴더',drive:'저장 위치',settings:'디다 설정',brief:'데일리 브리프'}
   $('heading').textContent=titles[page]
   $('back').hidden=home&&!parent
   document.querySelector('.brand').hidden=!$('back').hidden
   $('home').hidden=!home
   $('settings').hidden=!home
   $('preferences').hidden=page!=='settings'
-  $('detail').hidden=home||page==='settings'
+  $('detail').hidden=!['drive','sort','folder'].includes(page)
+  $('description').hidden=false
+  $('brief').hidden=page!=='brief'
+  if(page==='brief')renderBrief()
   $('dest').textContent=shortLocation()
   $('prefsStorage').title=state.label
   $('issue').hidden=true
@@ -119,6 +123,7 @@ function render(next='home'){
   for(const id of ['local','migrate','authorize','export','topwindow'])$(id).hidden=true
   $('review').replaceChildren()
   if(home){
+    $('todayCount').textContent=currentBrief(dayOf()).entries.length+'개'
     const count=children.filter(f=>!f.folder).length
     $('amount').textContent='폴더 '+(children.length-count)+'개 · 파일 '+count+'개'
     $('location').textContent=state.cloud?cloudStatus():state.locked?'폴더 권한 다시 허용':state.external?shortLocation():'Google Drive에 모으기'
@@ -199,6 +204,66 @@ function render(next='home'){
     }
   }
 }
+let selectedDay=dayOf()
+function currentBrief(day){
+  return briefFor([...state.items,...(state.remoteItems||[])],day,!!state.cloud)
+}
+function renderBrief(){
+  const {entries,summary,pending,sections}=currentBrief(selectedDay)
+  $('briefDay').value=selectedDay
+  $('briefDay').max=dayOf()
+  $('later').disabled=selectedDay>=dayOf()
+  $('briefSummary').textContent=(summary||'보관한 자료가 없어요')+(pending?' · '+pending+'개 대기':'')
+  const list=$('briefRows')
+  list.replaceChildren()
+  for(const section of sections){
+    list.append(item('h2',section.group+' · '+section.items.length))
+    for(const entry of section.items){
+      const row=item('div','','between')
+      const button=item('button','','file')
+      button.append(icon(entry.url?'link':'file'),item('span',entry.name),item('small',entry.source||'Dida'))
+      button.title=entry.name+(mac?entry.remoteId?' · Drive에서 열기':' · Finder에서 보기':' · 내려받기')
+      button.onclick=()=>run(mac?'openEntry':'file',{id:entry.id})
+      row.append(button)
+      if(entry.url){
+        const open=item('button','↗','origin')
+        open.title=entry.name+' 원본 열기'
+        open.onclick=()=>mac?run('openEntry',{id:entry.id,origin:true}):window.open(entry.url,'_blank','noopener,noreferrer')
+        row.append(open)
+      }
+      list.append(row)
+    }
+  }
+  if(!entries.length)list.append(item('p',pending?'Drive 확인 후 여기에 표시돼요.':'다른 날짜를 고르거나 자료를 놓아 보세요.','empty'))
+  $('schedule').hidden=!mac
+  if(state.options){
+    $('at').value=state.options.at
+    $('notify').checked=state.options.notify
+  }
+  $('saveReport').disabled=!entries.length
+  $('saveReport').textContent=mac?(state.cloud?'Drive에 브리프 저장':'날짜 폴더에 브리프 저장'):'브리프 내려받기 · MD'
+}
+function openBrief(day){
+  if(!validDay(day)||day>dayOf())return
+  if(box.hidden)toggle(true)
+  selectedDay=day
+  render('brief')
+  if(state.cloud)run('brief',{day})
+}
+function moveDay(shift){
+  const date=new Date(selectedDay+'T12:00:00')
+  date.setDate(date.getDate()+shift)
+  openBrief(dayOf(date))
+}
+$('readBrief').onclick=()=>openBrief(dayOf())
+$('earlier').onclick=()=>moveDay(-1)
+$('later').onclick=()=>moveDay(1)
+$('briefDay').onchange=()=>openBrief($('briefDay').value)
+$('at').onchange=()=>run('options',{at:$('at').value})
+$('notify').onchange=()=>run('options',{notify:$('notify').checked})
+$('saveReport').onclick=()=>run('report',{day:selectedDay})
+mac?.onBrief(openBrief)
+
 function confirmButton(label,fn){
   $('confirm').textContent=label
   $('confirm').hidden=false
@@ -249,7 +314,8 @@ async function run(cmd,args={}){
       else if(state.cloud)message('기기 저장 · '+count+'개 전송 대기')
       else message((isDaily()?'날짜별 보관':where)+' · '+count+'개 저장'+(result.skipped?' · 중복 '+result.skipped+'개 제외':''))
     }
-    render(['status','add','file','reveal','options','sync','driveFolder'].includes(cmd)?page:'home')
+    if(cmd==='report')message(mac?(state.cloud?'Drive에 브리프 저장 완료':'브리프 저장 완료'):'브리프 내려받기')
+    render(['brief','report','openEntry','status','add','file','reveal','options','sync','driveFolder'].includes(cmd)?page:'home')
     return true
   }catch(e){
     if(cmd==='add')message('')
@@ -299,7 +365,7 @@ mac?.onUpdate(next=>{
   const lastPending=state.cloud&&state.items.some(f=>!f.folder&&!f.remoteId)
   state=next
   if(lastPending&&next.cloud&&!next.items.some(f=>!f.folder&&!f.remoteId))message('Drive에서 확인했어요')
-  if(page==='home'||(page==='drive'&&$('oauthSetup').hidden))render(page)
+  if(page==='home'||page==='brief'&&!$('brief').contains(document.activeElement)||(page==='drive'&&$('oauthSetup').hidden))render(page)
 })
 $('reveal').onclick=()=>run('reveal')
 $('local').onclick=()=>run('local')

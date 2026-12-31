@@ -1,4 +1,5 @@
 const fs=require('node:fs/promises')
+const {briefFor,dayOf,validDay}=require('../app/archive.js')
 const {Drive}=require('./drive.cjs')
 const {Vault,GoogleAuth}=require('./auth.cjs')
 
@@ -49,12 +50,11 @@ class Service {
     if(typeof at==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(at))prefs.at=at
     return this.library.commit()
   }
-  async sync(){
+  async sync(drive){
     const {library}=this
     const {account}=library
     if(!account)return
-    const drive=this.drive()
-    account.rootId=await drive.folder()
+    account.rootId??=await drive.folder()
     for(const entry of library.items){
       if(entry.folder||entry.report||entry.syncedDigest===entry.digest)continue
       try{await drive.put(library,entry)}
@@ -63,15 +63,91 @@ class Service {
         if(e instanceof TypeError||e.name==='TimeoutError')throw e
       }
     }
-    const failed=library.items.filter(x=>x.error)
+    const failed=library.items.filter(x=>!x.report&&x.error)
     account.error=failed.length?failed.length+'개 전송 실패 · '+failed[0].error:''
   }
-  async tick(){
+  async brief(day,save=false,drive){
+    if(!validDay(day))throw Error('날짜를 확인하세요.')
+    const {library}=this
+    const {account,items}=library
+    if(account){
+      drive??=this.drive()
+      account.byDay??={}
+      account.byDay[day]=await drive.day(day)
+    }
+    const result=briefFor([...items,...library.remoteItems],day,!!account)
+    if(save&&result.entries.length){
+      const report=await library.writeReport(result)
+      if(account&&report.syncedDigest!==report.digest){
+        try{await drive.put(library,report)}
+        catch(e){report.error=friendly(e);throw e}
+      }
+    }
+    await library.commit()
+    return result
+  }
+  async automatic(now,drive,force){
+    const {library}=this
+    const {prefs,account}=library
+    const today=dayOf(now)
+    const minute=now.toTimeString().slice(0,5)
+    const due=minute>=prefs.at
+    const previous=new Date(now)
+    previous.setDate(previous.getDate()-1)
+    const yesterday=dayOf(previous)
+    // Gather dates with new copies, including late imports and interrupted runs.
+    const dates=new Set()
+    const reports=new Map(library.items.filter(x=>x.report).map(x=>[x.day,x]))
+    for(const entry of library.items){
+      if(!entry.day||entry.folder||entry.report||entry.day>=today||(account&&!entry.remoteId))continue
+      const report=reports.get(entry.day)
+      if(!report||report.error||report.modified<=entry.modified)dates.add(entry.day)
+    }
+    const refresh=force||!prefs.checkedAt||+now-prefs.checkedAt>=15*60000
+    if(account){
+      // Backfill at most a week per tick after sleep. Always check today first.
+      let date=prefs.cursor||yesterday
+      for(let i=0;date<today&&i<7;i++){
+        dates.add(date)
+        const next=new Date(date+'T12:00:00')
+        next.setDate(next.getDate()+1)
+        date=dayOf(next)
+      }
+      if(refresh)dates.add(yesterday)
+      if(refresh||due&&prefs.completed!==today||reports.get(today)?.error||
+        library.items.some(x=>x.day===today&&!x.report&&x.remoteId&&x.modified>=prefs.checkedAt)){
+        const result=await this.brief(today,due,drive)
+        if(due)this.alert(result)
+        prefs.checkedAt=+now
+        if(due)prefs.completed=today
+      }
+      for(const day of dates)await this.brief(day,true,drive)
+      prefs.cursor=date
+    }else{
+      for(const day of dates)await this.brief(day,true)
+      if(due&&library.items.some(x=>x.day===today&&!x.report)){
+        const report=reports.get(today)
+        if(!report||prefs.notified!==today&&prefs.notify||
+          library.items.some(x=>x.day===today&&!x.report&&x.modified>=report.modified)){
+          this.alert(await this.brief(today,true))
+        }
+      }
+    }
+  }
+  alert(result){
+    const {prefs}=this.library
+    if(!prefs.notify||prefs.notified===result.day||!result.entries.length)return
+    this.notify?.(result)
+    prefs.notified=result.day
+  }
+  async tick(now=new Date(),force=false){
     const {library}=this
     if(this.syncing)return
     this.syncing=true
     try{
-      await this.sync()
+      const drive=library.account?this.drive():null
+      await this.sync(drive)
+      await this.automatic(now,drive,force)
     }catch(e){
       if(library.account)library.account.error=friendly(e)
       else throw e

@@ -2,7 +2,8 @@ const {app,BrowserWindow,dialog,ipcMain,screen,shell,Menu}=require('electron')
 const fs=require('node:fs')
 const path=require('node:path')
 const {Library}=require('./store.cjs')
-const {Service}=require('./service.cjs')
+const {Service,friendly}=require('./service.cjs')
+const {linkInfo}=require('../app/archive.js')
 
 const size=238, panel=356, tall=462, headroom=31
 let win, library, service, anchor, panelOpen=false, dragging
@@ -42,7 +43,23 @@ async function run(command,payload){
     case 'google':return service.login(win)
     case 'disconnect':return service.disconnect()
     case 'options':return service.configure(payload)
-    case 'sync':await service.tick();break
+    case 'sync':await service.tick(new Date(),true);break
+    case 'brief':
+    case 'report':{
+      try{
+        const brief=await service.brief(payload.day,command==='report')
+        if(command==='report'&&!brief.entries.length)throw Error('이 날짜에 저장이 확인된 자료가 없어요.')
+      }catch(e){throw Error(friendly(e))}
+      break
+    }
+    case 'openEntry':{
+      const entry=[...library.items,...library.remoteItems].find(x=>x.id===payload.id&&!x.folder)
+      if(!entry)throw Error('이 항목을 찾을 수 없어요.')
+      if(payload.origin&&entry.url)await shell.openExternal(linkInfo(entry.url).url)
+      else if(entry.remoteId)await shell.openExternal('https://drive.google.com/open?id='+encodeURIComponent(entry.remoteId))
+      else shell.showItemInFolder(await library.location(entry.id))
+      break
+    }
     case 'driveFolder':{
       const id=library.account?.rootId
       if(id)await shell.openExternal('https://drive.google.com/drive/folders/'+encodeURIComponent(id))
@@ -152,6 +169,18 @@ app.whenReady().then(async()=>{
     {label:'편집',submenu:[{role:'undo'},{role:'redo'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]}
   ]))
   initWindow()
+  service.notify=({summary,day})=>{
+    const {Notification}=require('electron')
+    if(!Notification.isSupported())return
+    const root=library.root
+    const note=new Notification({title:'Dida · '+day+' 브리프',body:summary})
+    note.on('click',()=>{
+      if(win.isDestroyed()||library.root!==root)return
+      win.show()
+      win.webContents.send('show-brief',day)
+    })
+    note.show()
+  }
 }).catch(err=>{dialog.showErrorBox('Dida',err.message);app.quit()})
 app.on('window-all-closed',()=>app.quit())
 

@@ -110,3 +110,25 @@ h1{font-size:18px;letter-spacing:-.03em;line-height:1.5;margin:0;flex:1;overflow
 #disconnect,.failed{color:#9f391f!important}
 #detail #syncDrive,#detail #driveFolder{color:var(--green);margin-top:4px;background:#ebf1e8}
 #detail #description{margin:14px 0 8px}
+
+#files{max-height:110px}
+.dailyTools{display:flex;gap:7px;margin-top:12px}
+.dailyTools button,.solid{gap:7px;height:40px;font-size:13px;font-weight:600}
+#readBrief,.solid{flex:1;color:#fffcef;background:var(--green)}
+#readBrief:hover,.solid:hover{background:#14543f}
+#todayCount{font-size:11px;color:#ffe4b8}
+#brief .between{justify-content:space-between}
+#brief .rhythm button{width:30px;height:30px}
+#brief .rhythm button:hover{background:#ffffff21}
+button:disabled{cursor:default;opacity:.45}
+#briefDay,#at{background:transparent;border:none;cursor:pointer;text-align:center;font-weight:600;color:inherit}
+#briefDay{color-scheme:dark}
+#briefSummary{text-align:center;font-size:13px;color:#f0d4a6;margin-top:6px}
+#briefRows{max-height:151px;overflow:auto;padding:2px 0;scrollbar-width:thin}
+#briefRows .file{min-width:0;flex:1;padding:5px;min-height:31px}
+h2{color:#84674a;font-size:12px;margin:10px 4px 3px;font-weight:600}
+#briefRows .origin{color:var(--green);width:28px;height:28px}
+#schedule{margin-top:9px;border-top:1px solid #e8decf;display:flex;align-items:center;justify-content:space-between;font-size:12px}
+#schedule .setting{border:none}
+#at{background:#f4eee4;border-radius:7px;padding:4px 6px}
+.solid{width:100%;margin-top:6px}

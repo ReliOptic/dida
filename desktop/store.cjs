@@ -46,11 +46,15 @@ class Library {
       daily:!!this.account,notify:true,at:'22:00',sources:[],notified:''
     }
   }
+  get remoteItems(){
+    const known=new Set(this.items.filter(x=>x.remoteId).map(x=>x.digest))
+    return Object.values(this.account?.byDay||{}).flat().filter(x=>!known.has(x.digest))
+  }
   status(){
     const account=this.account
     const label=account?'Google Drive / Dida':this.root===this.local?'이 Mac':this.root
     const {daily,notify,at,sources}=this.prefs
-    return {items:this.items,label,id:this.root,external:this.root!==this.local,
+    return {items:this.items,remoteItems:this.remoteItems,label,id:this.root,external:this.root!==this.local,
       cloud:account?{email:account.email,rootId:account.rootId,error:account.error}:null,
       options:{daily,notify,at},sources:sources.map(({id,kind,label,error,lastRun})=>({id,kind,label,error,lastRun}))}
   }
@@ -140,12 +144,12 @@ class Library {
       catch(e){if(e.code==='EEXIST')continue;throw e}
       const stat=await fs.lstat(target)
       if(!stat.isFile()||stat.size!==originalStat.size)throw Error('저장된 파일 크기가 달라요. 연결을 확인해 주세요.')
-      const {day,source:origin,group,collectedAt,digest,url,remoteId,uploadId}=info
+      const {day,source:origin,group,collectedAt,digest,url,remoteId,uploadId,syncedDigest}=info
       if(digest&&await hashFile(target)!==digest){
         throw Error('복사하는 동안 파일이 변경됐어요. 원본을 다시 확인하세요.')
       }
       const record={id:randomUUID(),name,parent,size:stat.size,modified:stat.mtimeMs,folder:false,
-        day,source:origin,group,collectedAt,digest,url,remoteId,uploadId}
+        day,source:origin,group,collectedAt,digest,url,remoteId,uploadId,syncedDigest}
       this.items.push(record)
       await this.commit()
       return record
@@ -228,7 +232,7 @@ class Library {
     return source
   }
   async organize(parent){
-    for(const job of plan(this.items,parent)){
+    for(const job of plan(this.items.filter(x=>!x.report),parent)){
       const source=await this.location(job.id)
       const unmodified=async()=>{
         const stat=await fs.lstat(source)
