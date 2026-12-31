@@ -146,6 +146,7 @@ class Library {
       if(!stat.isFile()||stat.size!==originalStat.size)throw Error('저장된 파일 크기가 달라요. 연결을 확인해 주세요.')
       const {day,source:origin,group,collectedAt,digest,url,remoteId,uploadId,syncedDigest}=info
       if(digest&&await hashFile(target)!==digest){
+        await fs.unlink(target)
         throw Error('복사하는 동안 파일이 변경됐어요. 원본을 다시 확인하세요.')
       }
       const record={id:randomUUID(),name,parent,size:stat.size,modified:stat.mtimeMs,folder:false,

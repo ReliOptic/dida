@@ -67,7 +67,7 @@ for(const b of demos)b.onclick=()=>{
 function isDaily(){return mac?!!state.options?.daily:preferences.daily}
 function cloudStatus(){
   if(state.cloud.error)return 'Google Drive · 연결 확인'
-  const pending=state.items.filter(f=>!f.folder&&!f.remoteId).length
+  const pending=state.items.filter(f=>!f.folder&&f.syncedDigest!==f.digest).length
   if(pending)return 'Google Drive · '+pending+'개 대기'
   return state.cloud.rootId?'Google Drive · 연결됨':'Google Drive · 연결 중'
 }
@@ -108,6 +108,7 @@ function render(next='home'){
   $('home').hidden=!home
   $('settings').hidden=!home
   $('preferences').hidden=page!=='settings'
+  $('sort').disabled=!!state.cloud&&/^\d{4}\/\d\d\/\d\d\//.test(parent)
   $('detail').hidden=!['drive','sort','folder'].includes(page)
   $('description').hidden=false
   $('sources').hidden=page!=='sources'
@@ -428,9 +429,9 @@ $('disconnect').onclick=()=>run('disconnect')
 mac?.onError(error)
 mac?.onUpdate(next=>{
   if(busy||state.id!==next.id)return
-  const lastPending=state.cloud&&state.items.some(f=>!f.folder&&!f.remoteId)
+  const lastPending=state.cloud&&state.items.some(f=>!f.folder&&f.syncedDigest!==f.digest)
   state=next
-  if(lastPending&&next.cloud&&!next.items.some(f=>!f.folder&&!f.remoteId))message('Drive에서 확인했어요')
+  if(lastPending&&next.cloud&&!next.cloud.error&&!next.items.some(f=>!f.folder&&f.syncedDigest!==f.digest))message('Drive에서 확인했어요')
   if(page==='sources'&&!$('connections').hidden)renderSources()
   if(page==='home'||page==='brief'&&!$('brief').contains(document.activeElement)||(page==='drive'&&$('oauthSetup').hidden))render(page)
 })

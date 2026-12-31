@@ -96,7 +96,8 @@ class Drive {
     const unique=entry.report?property('didaDay',entry.day):property('didaKey',entry.digest)
     const candidates=await this.list(property('didaRole',role)+' and '+unique)
     const previous=candidates[0]||(entry.uploadId?await this.get(entry.uploadId):null)
-    if(previous&&previous.sha256Checksum!==entry.digest&&!entry.report)
+    if(previous&&previous.sha256Checksum!==entry.digest&&
+      (!entry.report||previous.sha256Checksum!==previous.properties?.didaKey))
       throw Error('Drive의 사본이 변경됐어요. 원본을 확인하세요.')
     const blob=await openAsBlob(file,{type:entry.name.endsWith('.md')?'text/markdown':''})
     let id=previous?.id

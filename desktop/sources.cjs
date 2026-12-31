@@ -98,7 +98,8 @@ function nested(parent,child){
 
 async function obsidian(source,library){
   const root=await fs.realpath(source.dir)
-  if(root!==source.dir||Object.keys(library.data.collections).some(p=>nested(root,p)||nested(p,root)))
+  const archives=await Promise.all(Object.keys(library.data.collections).map(p=>fs.realpath(p).catch(()=>p)))
+  if(root!==source.dir||archives.some(p=>nested(root,p)||nested(p,root)))
     throw Error('Dida 보관함과 겹치지 않는 노트 폴더를 선택하세요.')
   let count=0
   let vault=root

@@ -65,7 +65,7 @@ class Service {
         if(e instanceof TypeError||e.name==='TimeoutError')throw e
       }
     }
-    const failed=library.items.filter(x=>!x.report&&x.error)
+    const failed=library.items.filter(x=>x.error)
     account.error=failed.length?failed.length+'개 전송 실패 · '+failed[0].error:''
   }
   async brief(day,save=false,drive){
@@ -100,6 +100,9 @@ class Service {
     // Gather dates with new copies, including late imports and interrupted runs.
     const dates=new Set()
     const reports=new Map(library.items.filter(x=>x.report).map(x=>[x.day,x]))
+    for(const [day,report] of reports){
+      if(account&&day<today&&report.syncedDigest!==report.digest)dates.add(day)
+    }
     for(const entry of library.items){
       if(!entry.day||entry.folder||entry.report||entry.day>=today||(account&&!entry.remoteId))continue
       const report=reports.get(entry.day)
