@@ -2,7 +2,7 @@
 
 Dida는 Mac에서 받은 파일과 링크, iPhone에서 고른 사진을 날짜별로 모읍니다. Mac이 만드는 `브리프.md`를 두 기기에서 함께 읽을 수 있습니다.
 
-[Mac용 베타와 iPhone 프로젝트](https://github.com/ReliOptic/dida/releases/tag/v0.6.0-beta.1) · [제품 방향](ROADMAP.md)
+[Mac용 베타와 iPhone 프로젝트](https://github.com/ReliOptic/dida/releases/tag/v0.6.0-beta.2) · [제품 방향](https://github.com/ReliOptic/dida/blob/main/docs/ROADMAP.md)
 
 ## Mac
 
@@ -57,6 +57,6 @@ iOS 17 이상과 Xcode 16 이상을 사용합니다. 제공 파일은 Xcode 프�
 
 브라우저 HTML은 로컬 파일 및 링크 보관, 폴더 복사, 브리프 다운로드용입니다. 인증·예약 처리는 Mac 앱에서 실행합니다.
 
-자동 테스트는 파일 입출력, 브리프 재생성, 중복 제외, 재시도, OAuth 콜백과 서비스별 응답 처리를 검증합니다. 외부 API 응답은 모의한 결과입니다. 실제 Google 계정 간 전송, Notion·Slack 인증, 실기기 사진 권한과 알림은 각 환경에서 확인해야 합니다.
+자동 테스트 20개는 파일 입출력, 브리프 재생성, 중복 제외, 재시도, OAuth 콜백과 서비스별 응답 처리를 검증합니다. 실제 로컬 콜백을 사용해 인증 후 브리프를 만들고, 앱 재시작 후 토큰을 갱신해 같은 브리프에 파일을 추가하는 흐름도 검사합니다. 외부 API 응답은 모의한 결과입니다. 실제 Google 계정 간 전송, Notion·Slack 인증, 실기기 사진 권한과 알림은 각 환경에서 확인해야 합니다.
 
 개발 환경은 Node.js 24 기준입니다. `npm ci`, `npm test`, `npm start` 순서로 실행할 수 있습니다. `npm run mac`은 두 아키텍처의 ZIP을 생성합니다. 브라우저와 Electron 통합 검사는 `npm run dev`가 실행되는 상태에서 `node test/daily.mjs`로 수행합니다.

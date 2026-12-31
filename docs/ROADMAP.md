@@ -24,6 +24,14 @@ Mac 파일, iPhone 사진, Obsidian 노트, Notion 페이지, Slack 메시지를
 
 ![연결 서비스, 날짜별 Google Drive 보관함, 데일리 브리프](wireframes/03-drive-daily-brief.png)
 
+## 베타 실행 화면
+
+테스트 자료를 넣은 Electron 보관함에서 캡처했습니다.
+
+| 데일리 브리프 | Obsidian 자동 수집 |
+| --- | --- |
+| <img src="screens/daily-brief.png" width="430" alt="파일과 링크를 원본으로 열 수 있는 날짜별 브리프"> | <img src="screens/daily-sources.png" width="430" alt="Obsidian의 마지막 확인 시각과 폴더 연결 설정"> |
+
 ## 개발 순서와 0.6 베타 범위
 
 | 단계 | 구현한 기능 |
