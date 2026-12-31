@@ -17,4 +17,4 @@ for(const filename of ['dida.png','grip.png']){
   html=html.replace('assets/'+filename,'data:image/png;base64,'+image.toString('base64'))
 }
 await mkdir('release',{recursive:true})
-await writeFile('release/Dida-2.html',html)
+await writeFile('release/Dida-6.html',html)

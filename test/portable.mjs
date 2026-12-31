@@ -13,7 +13,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   // Serve only the single built document. No relative assets are available.
   await page.route('**/*',route=>route.request().url()==='http://localhost/dida'?
-    route.fulfill({path:resolve('release/Dida-2.html'),contentType:'text/html'}):route.abort())
+    route.fulfill({path:resolve('release/Dida-6.html'),contentType:'text/html'}):route.abort())
   await page.goto('http://localhost/dida')
   await page.waitForSelector('#stage:not([data-busy])')
   assert(await page.locator('#character').isHidden())

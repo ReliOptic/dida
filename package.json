@@ -2,7 +2,7 @@
   "name": "dida",
   "productName": "Dida",
   "description": "A tiny desktop squirrel for filing away your finds.",
-  "version": "0.2.0",
+  "version": "0.6.0-beta.1",
   "author": "Dida",
   "private": true,
   "type": "module",
