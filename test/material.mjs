@@ -31,10 +31,21 @@ try{
       if(cmd==='surface')globalThis.panelEvents.push(data)
     })
   })
+  // Hosted Mac images can run with Reduce Transparency on. Check both
+  // branches through Chromium's media emulator without changing OS settings.
+  const session=await page.context().newCDPSession(page)
+  const transparency=async value=>{
+    await session.send('Emulation.setEmulatedMedia',{features:[
+      {name:'prefers-reduced-transparency',value},
+      {name:'prefers-contrast',value:'no-preference'}
+    ]})
+    await page.waitForFunction(v=>matchMedia('(prefers-reduced-transparency: '+v+')').matches,value)
+  }
+  await transparency('no-preference')
   const check=async id=>{
     await page.locator('#'+id).click()
     await page.waitForFunction(()=>innerWidth>500)
-    await page.waitForTimeout(240)
+    await page.waitForTimeout(360)
     const bounds=await page.locator('#box').evaluate(el=>{
       const r=el.getBoundingClientRect()
       return [r.x,r.y,r.width,r.height,parseFloat(getComputedStyle(el).borderRadius)].map(Math.round)
@@ -55,6 +66,11 @@ try{
     return bounds
   }
   const home=await check('squirrel')
+  await transparency('reduce')
+  if(mac)await page.waitForFunction(()=>document.body.dataset.material==='off')
+  assert.equal(await page.locator('#box').evaluate(el=>getComputedStyle(el).backdropFilter),'none')
+  await transparency('no-preference')
+  if(mac)await page.waitForFunction(mode=>document.body.dataset.material===mode,expected)
   const prefs=await check('settings')
   assert.notEqual(home[3],prefs[3])
   await check('prefsStorage')
@@ -68,6 +84,7 @@ try{
   await page.waitForTimeout(300)
   const other=await check('squirrel')
   assert(other[0]>home[0]&&other[1]>=8)
+  await session.detach()
   const exited=app.waitForEvent('close',{timeout:10000})
   await page.click('#quit').catch(e=>{if(!page.isClosed())throw e})
   await exited

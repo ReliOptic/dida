@@ -11,6 +11,9 @@ export function couplePanel(mac,stage,pet,box,dida){
       dida.companion?.(0)
       return
     }
+    // Opening the widget sends a resize and a separate anchor event. Do not
+    // attach an underlay at the old collapsed window's dimensions.
+    if(mac&&(innerWidth<348||!stage.style.getPropertyValue('--x')))return
     const b=pet.getBoundingClientRect()
     const h=box.offsetHeight
     const stacked=!mac&&matchMedia('(max-width: 680px)').matches

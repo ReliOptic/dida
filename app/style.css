@@ -217,8 +217,6 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
   .tools button{gap:var(--u);font-size:12px}
   .shortcuts button{font-size:11px}
 }
-body[data-material=solid] #box{background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none}
-body[data-material=solid] .tail{fill:var(--paper)}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
   #box{background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none}
   .tail{fill:var(--paper)}

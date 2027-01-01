@@ -11,13 +11,12 @@ static char surfaceKey;
 
 static const char *updateSurface(NSView *host, double *p) {
   NSView *surface = objc_getAssociatedObject(host, &surfaceKey);
-  NSWorkspace *workspace = NSWorkspace.sharedWorkspace;
-  BOOL solid = workspace.accessibilityDisplayShouldReduceTransparency ||
-               workspace.accessibilityDisplayShouldIncreaseContrast;
-  if (p[2] <= 0 || p[3] <= 0 || solid) {
+  // The renderer sends a zero frame on close and when the accessibility
+  // media query disables transparency. AppKit also honors system settings.
+  if (p[2] <= 0 || p[3] <= 0) {
     [surface removeFromSuperview];
     objc_setAssociatedObject(host, &surfaceKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    return solid ? "solid" : "off";
+    return "off";
   }
   NSRect bounds = host.bounds;
   CGFloat y = host.isFlipped ? p[1] : NSHeight(bounds) - p[1] - p[3];
