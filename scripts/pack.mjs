@@ -6,7 +6,7 @@ import {rm} from 'node:fs/promises'
 for(const arch of ['arm64','x64']){
   const [dir]=await packager({
     dir:'.',out:'release',overwrite:true,name:'Dida',platform:'darwin',arch,
-    appVersion:'0.6.0',buildVersion:'6003',
+    appVersion:'0.6.0',buildVersion:'6004',
     appBundleId:'com.relioptic.dida',appCategoryType:'public.app-category.productivity',
     extendInfo:{
       LSUIElement:true,

@@ -32,11 +32,21 @@ Mac 파일, iPhone 사진, Obsidian 노트, Notion 페이지, Slack 메시지를
 
 ## 베타 실행 화면
 
-테스트 자료를 넣은 Electron 보관함과 iPhone 시뮬레이터에서 캡처했습니다.
+디다를 클릭하면 파일을 추가하거나 브리프를 열 수 있습니다. 우클릭하면 저장 위치와 정리 방식, 수집할 곳, 브리프 예약, 캐릭터 설정을 바꿀 수 있습니다.
+
+| 보관함 | 디다 설정 |
+| --- | --- |
+| <img src="screens/ui-home.png" width="430" alt="파일 추가와 더 보기, 오늘의 브리프가 있는 보관함"> | <img src="screens/ui-settings.png" width="430" alt="네 가지 설정과 로그인 시 실행 스위치"> |
+
+| 저장 및 정리 | 캐릭터 |
+| --- | --- |
+| <img src="screens/ui-storage.png" width="430" alt="보관함과 새 파일 정리 방식 선택"> | <img src="screens/ui-behavior.png" width="430" alt="평소 움직임과 동작 미리보기"> |
+
+위 네 화면은 Mac 설정값을 넣어 실제 창 크기로 캡처했습니다. 아래는 테스트 자료로 실행한 Electron 보관함과 iPhone 시뮬레이터입니다.
 
 | Mac 수집 범위 | 연결 상태 |
 | --- | --- |
-| <img src="screens/auto-pick.png" width="430" alt="Mac 폴더의 PDF만 선택"> | <img src="screens/auto-watching.png" width="430" alt="폴더별 일시 정지와 연결 해제"> |
+| <img src="screens/auto-pick.png" width="430" alt="Mac 폴더의 PDF만 선택"> | <img src="screens/auto-watching.png" width="430" alt="자동 수집 목록과 마지막 확인 시각"> |
 
 | 새 파일 발견 | 원본 위치 확인 |
 | --- | --- |
@@ -59,6 +69,7 @@ Mac 파일, iPhone 사진, Obsidian 노트, Notion 페이지, Slack 메시지를
 | 0.5 | Mac 데일리 브리프 예약 저장과 알림, iPhone에서 같은 브리프 열기 |
 | 0.6 | Obsidian 폴더, Notion 페이지, Slack 메시지와 채널 새 글 수집 |
 | 0.6 베타 3 | 지정한 Mac 폴더의 새 자료 탐색, 소량씩 자동 보관, 원본 찾기 |
+| 0.6 베타 4 | 보관함과 설정 간소화, 새 파일 정리 방식 통합, 수집할 곳별 관리 |
 
 [연결 및 검증 안내](SETUP.md) · [iPhone 연동 규칙](DRIVE.md)
 
