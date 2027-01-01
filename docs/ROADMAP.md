@@ -32,17 +32,23 @@ Mac 파일, iPhone 사진, Obsidian 노트, Notion 페이지, Slack 메시지를
 
 ## 베타 실행 화면
 
-디다를 클릭하면 파일을 추가하거나 브리프를 열 수 있습니다. 우클릭하면 저장 위치와 정리 방식, 수집할 곳, 브리프 예약, 캐릭터 설정을 바꿀 수 있습니다.
+macOS 26은 NSGlassEffectView, 이전 버전은 NSVisualEffectView로 보관함 영역만 처리합니다. 다람쥐의 발과 보관함 아래쪽을 맞추고 화면 가장자리에서는 보관함이 반대쪽에 열립니다. [Mac 실행 검사](https://github.com/ReliOptic/dida/actions/runs/53153550441)
 
 | 보관함 | 디다 설정 |
 | --- | --- |
-| <img src="screens/ui-home.png" width="430" alt="파일 추가와 더 보기, 오늘의 브리프가 있는 보관함"> | <img src="screens/ui-settings.png" width="430" alt="네 가지 설정과 로그인 시 실행 스위치"> |
+| <img src="screens/ui-preview.png" width="430" alt="파일 추가, Finder 열기, 자동 정리와 수집을 바로 실행하는 보관함"> | <img src="screens/ui-night-settings.png" width="430" alt="다크 모드의 디다 설정과 헤더의 종료 버튼"> |
+
+위 두 이미지는 재질과 대비를 보여 주기 위해 테스트 배경 위에서 CSS로 렌더링한 예시입니다. 앱에는 배경 이미지가 없습니다.
+
+| 파일을 끌어 놓을 때 | 어두운 모드 |
+| --- | --- |
+| <img src="screens/inbox-hover.png" width="430" alt="PDF가 올라오면 밝게 강조되는 드롭 영역"> | <img src="screens/ui-dark.png" width="430" alt="어두운 모드의 보관함"> |
 
 | 저장 및 정리 | 캐릭터 |
 | --- | --- |
 | <img src="screens/ui-storage.png" width="430" alt="보관함과 새 파일 정리 방식 선택"> | <img src="screens/ui-behavior.png" width="430" alt="평소 움직임과 동작 미리보기"> |
 
-위 네 화면은 Mac 설정값을 넣어 실제 창 크기로 캡처했습니다. 아래는 테스트 자료로 실행한 Electron 보관함과 iPhone 시뮬레이터입니다.
+아래는 테스트 자료로 실행한 Electron 보관함과 iPhone 시뮬레이터입니다.
 
 | Mac 수집 범위 | 연결 상태 |
 | --- | --- |
@@ -69,7 +75,8 @@ Mac 파일, iPhone 사진, Obsidian 노트, Notion 페이지, Slack 메시지를
 | 0.5 | Mac 데일리 브리프 예약 저장과 알림, iPhone에서 같은 브리프 열기 |
 | 0.6 | Obsidian 폴더, Notion 페이지, Slack 메시지와 채널 새 글 수집 |
 | 0.6 베타 3 | 지정한 Mac 폴더의 새 자료 탐색, 소량씩 자동 보관, 원본 찾기 |
-| 0.6 베타 4 | 보관함과 설정 간소화, 새 파일 정리 방식 통합, 수집할 곳별 관리 |
+| 0.6 베타 4 | 새 파일 정리 방식 통합, 수집할 곳별 관리 |
+| 0.6 베타 5 | macOS 네이티브 유리 효과, 보관함에 직접 드롭, Finder와 자동 정리 바로 실행 |
 
 [연결 및 검증 안내](SETUP.md) · [iPhone 연동 규칙](DRIVE.md)
 
