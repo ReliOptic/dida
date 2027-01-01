@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--disable-webgl']})
 try{
   await mkdir('test-results',{recursive:true})
-  const page=await browser.newPage({viewport:{width:594,height:462},reducedMotion:'reduce'})
+  const page=await browser.newPage({viewport:{width:574,height:472},reducedMotion:'reduce'})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.setDefaultTimeout(5000)
@@ -27,8 +27,8 @@ try{
         if(name==='google')return null
         return structuredClone(status)
       },
-      widget(){},onError(){},onBrief(){},onFound(){},onNearby(){},
-      onPosition(f){f({left:true,x:356,y:224})},
+      widget(kind,value){if(kind==='surface')window.frameSent=value},onError(){},onBrief(){},onFound(){},onNearby(){},
+      onPosition(f){window.reposition=f;f({left:true,x:336,y:234})},
       onUpdate(f){window.refresh=patch=>f(structuredClone(Object.assign(status,patch)))}
     }
   })
@@ -39,30 +39,43 @@ try{
   const click=async id=>{await page.click('#'+id);await ready()}
   const refresh=patch=>page.evaluate(value=>window.refresh(value),patch)
   const escape=()=>page.keyboard.press('Escape')
-  const check=async (screen,count)=>{
+  const check=async screen=>{
     const metrics=await page.locator('#box').evaluate(el=>({
-      buttons:[...el.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.id||b.textContent),
+      primary:[...el.querySelectorAll('.solid')].filter(b=>b.getClientRects().length).map(b=>b.id),
       overflow:[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]
     }))
     assert.deepEqual(metrics.overflow,[0,0],screen+' should fit')
-    if(count)assert.equal(metrics.buttons.length,count,screen+': '+metrics.buttons)
+    assert(metrics.primary.length<=1,screen+': '+metrics.primary)
     await page.mouse.move(4,2)
     await page.screenshot({path:'test-results/ui-'+screen+'.png',omitBackground:true})
   }
   await ready()
   await click('squirrel')
-  await check('home',5)
-  await click('more')
-  assert(await page.isHidden('#sort'))
-  await check('actions')
-  await page.keyboard.press('ArrowDown')
-  assert(await page.locator('#folder').evaluate(el=>el===document.activeElement))
+  await check('home')
+  const shortcuts=['pick','folder','oneLink','reveal','sort','quickDrive','quickSources','settings','quit','close']
+  for(const action of shortcuts)assert(await page.isVisible('#'+action),action+' should be directly reachable')
+  const baseline=await page.evaluate(()=>document.getElementById('squirrel').getBoundingClientRect().bottom-document.getElementById('box').getBoundingClientRect().bottom)
+  assert(baseline>=0&&baseline<16)
+  await page.waitForFunction(()=>window.frameSent?.[2]===348)
+  await click('quickDrive')
+  assert(await page.isVisible('#oauthSetup'))
   await escape()
-  assert(await page.locator('#more').evaluate(el=>el===document.activeElement))
-  await click('more')
+  await click('quickSources')
+  assert(await page.isVisible('#sourceForm'))
+  await escape()
+  await click('sort')
+  assert(await page.isVisible('#filing'))
+  await escape()
+  await click('oneLink')
+  assert(await page.isVisible('#url'))
+  await escape()
+  assert(await page.locator('#oneLink').evaluate(el=>el===document.activeElement))
+  await page.emulateMedia({colorScheme:'dark'})
+  await check('dark')
   await click('settings')
-  assert(await page.isHidden('#actions'))
-  await check('settings',7)
+  await check('settings-dark')
+  await page.emulateMedia({colorScheme:'light'})
+  await check('settings')
   await click('launchAtLogin')
   assert(await page.isChecked('#launchAtLogin'))
   await click('openCharacter')
@@ -101,7 +114,6 @@ try{
   assert.equal(await page.inputValue('#sourceToken'),'')
   await escape()
   assert(await page.isVisible('#home'))
-  await click('more')
   await click('folder')
   await page.fill('#name','입력 중')
   const items=Array.from({length:18},(_,i)=>({name:'정리할 파일 '+i+'.pdf',parent:'',id:String(i),digest:'test',syncedDigest:'test'}))
@@ -109,10 +121,7 @@ try{
   assert.equal(await page.inputValue('#name'),'입력 중')
   await escape()
   await check('files')
-  await click('more')
-  await check('file-actions')
   assert(await page.isVisible('#sort'))
-  await escape()
   await click('settings')
   await click('prefsStorage')
   await click('chooseFolder')
@@ -149,5 +158,5 @@ try{
   await escape()
   assert(await page.isHidden('#box'))
   assert.deepEqual(errors,[])
-  console.log('Panel fits, 5 home and 7 settings buttons, keyboard, previous preferences, live updates and Drive states passed')
+  console.log('Single primary action, direct routes, panel fit, keyboard, live updates, preferences and Drive states passed')
 }finally{await browser.close()}

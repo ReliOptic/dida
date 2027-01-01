@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('mac',{
   widget:(name,value)=>ipcRenderer.send('widget',name,value),
   onFound:f=>ipcRenderer.on('source-found',(_,details)=>f(details)),
   onBrief:f=>ipcRenderer.on('show-brief',(_,day)=>f(day)),
+  onMaterial:f=>ipcRenderer.on('material-mode',(_,mode)=>f(mode)),
   onPosition:f=>ipcRenderer.on('panel-position',(_,pos)=>f(pos)),
   onUpdate:f=>ipcRenderer.on('library-updated',(_,state)=>f(state)),
   onError:f=>ipcRenderer.on('library-error',(_,message)=>f(new Error(message))),

@@ -37,7 +37,6 @@ async function exercise(page,native){
   await page.setInputFiles('#input',file)
   await ready()
   assert.match(await page.textContent('#notice'),/이미/)
-  await page.click('#more')
   await page.click('#oneLink')
   await page.fill('#url','https://www.notion.so/Shared')
   await page.fill('#linkName','오늘 회의')
@@ -91,7 +90,6 @@ async function exercise(page,native){
   await page.click('#later')
   await page.click('#back')
   if(native){
-    await page.click('#more')
     await page.click('#oneLink')
     await capture('link')
     await page.click('#back')

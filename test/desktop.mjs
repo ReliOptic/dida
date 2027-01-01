@@ -31,7 +31,6 @@ try{
   await page.getByText('direct.txt').waitFor()
   await page.waitForTimeout(360)
   await page.screenshot({path:'test-results/native.png',omitBackground:true})
-  await page.click('#more')
   await page.locator('#folder').click()
   await page.fill('#name','디다')
   await page.locator('#make button').click()
@@ -40,9 +39,7 @@ try{
   await writeFile(input,'a small acorn')
   await page.setInputFiles('#input',input)
   await page.getByText('상수리.pdf').waitFor()
-  await page.click('#more')
   await page.locator('#sort').click()
-  await page.locator('#confirm').click()
   // The review panel also says 문서 while the disk operation is pending.
   // Wait for the destination folder in the refreshed library, not its preview.
   await page.locator('#files').getByText('문서',{exact:true}).waitFor()

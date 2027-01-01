@@ -6,7 +6,7 @@ const {Library}=require('./store.cjs')
 const {Service,friendly}=require('./service.cjs')
 const {linkInfo,sharedNote}=require('../app/archive.js')
 
-const size=238, panel=356, tall=462, headroom=31
+const size=238, panel=336, tall=472, headroom=31
 let win, library, service, anchor, panelOpen=false, dragging
 let queue=Promise.resolve()
 if(!app.requestSingleInstanceLock()) app.quit()
@@ -147,6 +147,7 @@ function initWindow(){
   win.webContents.on('will-attach-webview',e=>e.preventDefault())
   win.once('ready-to-show',()=>win.showInactive())
   win.loadFile(path.join(__dirname,'../dist/index.html'))
+  const surface=require('./material.cjs').material(win,require('electron'))
   const trusted=e=>e.sender===win.webContents && e.senderFrame===win.webContents.mainFrame
   let pending=false
   function schedule(){
@@ -172,7 +173,11 @@ function initWindow(){
   ipcMain.on('widget',(e,cmd,data)=>{
     if(!trusted(e))return
     switch(cmd){
-      case 'menu':showPanel(!!data);break
+      case 'menu':
+        if(!data)surface(null)
+        showPanel(!!data)
+        break
+      case 'surface':if(panelOpen)surface(data);break
       case 'exit':app.quit();break
       case 'start':
         dragging={pointer:screen.getCursorScreenPoint(),rect:win.getBounds()};break

@@ -163,6 +163,7 @@ export function stage(canvas,capture=false,software=false,density=capture?1:.28)
   edge.position.set(-3.5,1.7,-3)
   scene.add(key,key.target,edge,rim,fill,new T.HemisphereLight(0xfff9f5,0xffdccf,.72))
 
+  let panelSide=0
   let last=0,clock=0,action='',elapsed=0,duration=0,aimX=0,aimY=0,reaching=0
   let targetX=0,targetY=0,drag=false,nextSnack=9,turn=0
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -204,7 +205,9 @@ export function stage(canvas,capture=false,software=false,density=capture?1:.28)
     if(!reduced.matches)clock+=delta
     idleTime+=delta
     const weight=1-Math.exp(-delta*9)
-    aimX+=((idleTime<3?targetX:0)-aimX)*weight
+    // In the absence of a nearby pointer, face the open companion panel.
+    const resting=track&&panelSide?(panelSide>0?1.46:-.43):0
+    aimX+=((idleTime<3?targetX:resting)-aimX)*weight
     aimY+=((idleTime<3?targetY:0)-aimY)*weight
     reaching+=((drag?1:0)-reaching)*weight
     if(action&&(elapsed+=delta)>duration){
@@ -244,6 +247,12 @@ export function stage(canvas,capture=false,software=false,density=capture?1:.28)
         for(let part=object;part;part=part.parent)if(!part.visible)return false
         return true
       })
+    },
+    companion(side){
+      if(side===panelSide)return
+      panelSide=side
+      if(!drag)idleTime=3
+      dirty=true
     },
     configure(options){
       frequency=options.frequency

@@ -1,3 +1,4 @@
+import {couplePanel} from './panel.js'
 import {connectDrop} from './drop.js'
 import {inside,plan,join,category} from './files.js'
 import {dayOf,briefFor,validDay,linkInfo} from './archive.js'
@@ -13,14 +14,12 @@ const mac=window.mac, pet=$('squirrel'), box=$('box'), stage=$('stage')
 for(const el of document.querySelectorAll('[data-icon]'))el.prepend(icon(el.dataset.icon))
 if(mac){
   document.body.classList.add('native')
-  mac.onPosition(({x,y,left})=>{
-    stage.style.setProperty('--x',x+'px')
-    stage.style.setProperty('--y',y+'px')
-    box.classList.toggle('left',left)
-  })
-  for(const id of ['reveal','quit','openSources','openSchedule'])$(id).hidden=false
+  for(const id of ['reveal','quit','quickSources','openSources','openSchedule'])$(id).hidden=false
 }
 const dida=player($('character'),$('still'))
+const placePanel=couplePanel(mac,stage,pet,box,dida)
+$('quickDrive').prepend(icon(mac?'drive':'folder'))
+$('quickDrive').querySelector('span').textContent=mac?'Google Drive':'저장 폴더'
 mac?.onNearby((x,y)=>{if(!holding&&!pet.hasAttribute('data-receiving'))dida.point(x,y)})
 let state={items:[],label:''},parent='',page='home',busy=false
 let toastTimer,holding=false,demoTimer,sourceId,shortcut=false
@@ -99,6 +98,7 @@ function error(e){
   if(state.locked)render('drive')
   $('issue').textContent=e.message||'저장할 수 없어요. 파일과 저장 위치를 확인해 주세요.'
   $('issue').hidden=false
+  $('issue').scrollIntoView({block:'nearest'})
 }
 function item(tag,text,cls){
   const el=document.createElement(tag)
@@ -110,7 +110,7 @@ function item(tag,text,cls){
 const titles={
   preferences:'디다 설정',drive:'저장 및 정리',behavior:'캐릭터',schedule:'브리프 예약',
   connections:'자동 수집',connection:'수집 설정',sourceForm:'수집할 곳 추가',
-  shareForm:'링크 추가',brief:'데일리 브리프',make:'새 폴더',organize:'종류별 정리',
+  shareForm:'링크 추가',brief:'데일리 브리프',make:'새 폴더',
   migration:'폴더에 저장',account:'계정 관리',oauthSetup:'Google Drive 연결'
 }
 const views=[...box.querySelectorAll('[data-page]')]
@@ -118,7 +118,8 @@ const parents={
   drive:['preferences','prefsStorage'],behavior:['preferences','openCharacter'],
   schedule:['preferences','openSchedule'],connections:['preferences','openSources'],
   connection:['connections'],account:['drive','manage'],migration:['drive','chooseFolder'],
-  brief:['home','readBrief'],preferences:['home','settings']
+  brief:['home','readBrief'],preferences:['home','settings'],
+  make:['home','folder'],shareForm:['home','oneLink']
 }
 function back(){
   if(page==='home'){
@@ -127,9 +128,8 @@ function back(){
     return
   }
   let dest=parents[page]
-  if(page==='sourceForm')dest=state.sources?.length?['connections','another']:['preferences','openSources']
-  if(page==='oauthSetup')dest=state.cloud?['account','reconnect']:['drive','googleLogin']
-  const [view,target]=dest||['home','more']
+  if(page==='sourceForm')dest=state.sources?.length?['connections','another']:parents.connections
+  const [view,target]=dest||['home','pick']
   render(view)
   const focus=target?$(target):[...$('connectionsList').children].find(row=>row.dataset.source===sourceId)
   focus?.focus({preventScroll:true})
@@ -138,7 +138,6 @@ $('back').onclick=back
 function render(next='home'){
   const changed=page!==next
   if(changed){
-    closeMenu()
     $('sourceToken').value=''
     box.scrollTop=0
   }
@@ -148,7 +147,7 @@ function render(next='home'){
   $('heading').textContent=home?current:titles[page]
   $('back').hidden=home&&!parent
   document.querySelector('.brand').hidden=!$('back').hidden
-  $('settings').hidden=$('location').hidden=!home
+  $('settings').hidden=$('metadata').hidden=!home
   $('repair').hidden=true
   for(const el of views)el.hidden=el.id!==page
   $('issue').hidden=true
@@ -187,7 +186,6 @@ function render(next='home'){
     case 'make':
       if(changed){$('name').value='';$('name').focus()}
       break
-    case 'organize':renderReview();break
   }
 }
 
@@ -200,13 +198,18 @@ function renderHome(){
   $('location').textContent=state.cloud?'Google Drive · '+cloudStatus():shortLocation()
   $('location').title=state.label
   $('repair').hidden=!state.locked&&!state.cloud?.error
-  $('location').hidden=!$('repair').hidden
+  $('metadata').hidden=$('location').hidden=!$('repair').hidden
   $('repair').textContent=state.locked?'폴더 권한 확인':'Drive 연결 확인'
   const focused=document.activeElement?.dataset.file
-  $('sort').hidden=!plan(state.items,parent).length
+  const jobs=plan(state.items,parent)
+  $('sort').title=jobs.length?'현재 폴더의 파일 '+jobs.length+'개를 종류별로 정리':'새 파일 정리 방식 선택'
+  $('quickDrive').title=mac?state.cloud?'Google Drive 관리':'Google Drive 연결':'저장 폴더 선택'
+  const active=state.sources?.filter(s=>!s.paused).length||0
+  $('quickSources').title=active?active+'곳 자동 수집 중':'자동 수집 설정'
+  $('quickSources').classList.toggle('connected',active>0)
+  $('quickDrive').classList.toggle('connected',!!state.cloud?.rootId&&!state.cloud.error)
+  $('inbox').classList.toggle('populated',!!children.length)
   $('files').replaceChildren()
-  if(!children.length)$('files').append(item('p','파일이나 링크를 디다 위에 놓으세요.','empty'))
-
   for(const child of children){
     const row=item('button','','file')
     row.dataset.file=child.id
@@ -229,19 +232,6 @@ function renderHome(){
   }
 }
 
-function renderReview(){
-  const jobs=plan(state.items,parent)
-  $('description').textContent=jobs.length?'이 폴더의 파일 '+jobs.length+'개를 종류별로 나눠요.':'정리할 파일이 없어요.'
-  $('confirm').hidden=!jobs.length
-  $('review').replaceChildren()
-  const counts=new Map()
-  for(const job of jobs)counts.set(job.to,(counts.get(job.to)||0)+1)
-  for(const [name,count] of counts){
-    const row=item('div','','summary')
-    row.append(icon('folder'),item('span',name),item('span',count+'개'))
-    $('review').append(row)
-  }
-}
 function renderStorage(){
   const {cloud,external,locked}=state
   const canPick=!!mac||!!window.showDirectoryPicker&&window.self===window.top
@@ -342,7 +332,10 @@ function renderSourceForm(){
     notes[kind]+' 15분마다 '+shortLocation()+'에 저장해요.'
   $('addConnection').textContent=folder?'살펴볼 폴더 선택':local?'Obsidian 폴더 선택':'연결하고 수집'
 }
-$('openSources').onclick=()=>render(state.sources?.length?'connections':'sourceForm')
+$('openSources').onclick=$('quickSources').onclick=e=>{
+  parents.connections=[page,e.currentTarget.id]
+  render(state.sources?.length?'connections':'sourceForm')
+}
 $('existing').onchange=renderSourceForm
 $('another').onclick=()=>render('sourceForm')
 $('oneLink').onclick=()=>render('shareForm')
@@ -427,18 +420,18 @@ function toggle(open){
   mac?.widget('menu',open)
   stage.classList.toggle('open',open)
   box.hidden=!open
-  closeMenu()
   shortcut=false
   if(open){
     if(!mac)pet.style.transform=''
     render()
-    $('close').focus({preventScroll:true})
+    $('heading').focus({preventScroll:true})
   }else{
     $('sourceToken').value=''
     stage.style.removeProperty('--x')
     stage.style.removeProperty('--y')
     pet.focus({preventScroll:true})
   }
+  placePanel()
 }
 const command=mac?.command||preview
 async function run(cmd,args={}){
@@ -483,7 +476,7 @@ async function run(cmd,args={}){
       if(cmd==='sourceAdd')$('sourceForm').reset()
       message(result.failures?'연결 상태를 확인하세요':result.added?'새 자료 '+result.added+'개 보관':cmd==='sourceAdd'?'연결했어요. 새 자료를 살펴볼게요':'새 자료가 없어요')
     }
-    if(cmd==='sourceAdd'||cmd==='sourceRemove')render(state.sources.length?'connections':'preferences')
+    if(cmd==='sourceAdd'||cmd==='sourceRemove')render(state.sources.length?'connections':parents.connections[0])
     else if(['mkdir','organize','share','connect','local','authorize','google','disconnect'].includes(cmd))render()
     else render(page)
     return true
@@ -501,30 +494,6 @@ async function run(cmd,args={}){
     delete stage.dataset.busy
   }
 }
-function closeMenu(restore=false){
-  $('actions').hidden=true
-  $('more').setAttribute('aria-expanded','false')
-  if(restore)$('more').focus()
-}
-$('more').onclick=()=>{
-  if(!$('actions').hidden)return closeMenu(true)
-  $('actions').hidden=false
-  $('more').setAttribute('aria-expanded','true')
-  $('oneLink').focus()
-}
-$('actions').onkeydown=e=>{
-  if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return
-  e.preventDefault()
-  const choices=[...$('actions').querySelectorAll('button:not([hidden])')]
-  const index=choices.indexOf(document.activeElement)
-  const next=e.key==='Home'?0:e.key==='End'?-1:index+(e.key==='ArrowUp'?-1:1)
-  choices[(next+choices.length)%choices.length].focus()
-}
-for(const type of ['pointerdown','focusin']){
-  document.addEventListener(type,e=>{
-    if(!$('actions').hidden&&!$('actions').contains(e.target)&&!$('more').contains(e.target))closeMenu()
-  })
-}
 function settings(){
   const direct=box.hidden
   if(direct)toggle(true)
@@ -532,9 +501,15 @@ function settings(){
   render('preferences')
 }
 $('settings').onclick=settings
-$('prefsStorage').onclick=$('repair').onclick=e=>{
-  parents.drive=e.currentTarget.id==='repair'?['home','repair']:['preferences','prefsStorage']
+function storage(from){
+  parents.drive=[page,from]
   render('drive')
+}
+$('prefsStorage').onclick=$('repair').onclick=e=>storage(e.currentTarget.id)
+$('quickDrive').onclick=()=>{
+  if(!mac||state.cloud)return storage('quickDrive')
+  parents.oauthSetup=['home','quickDrive']
+  render('oauthSetup')
 }
 $('openCharacter').onclick=()=>render('behavior')
 $('openSchedule').onclick=()=>render('schedule')
@@ -552,10 +527,16 @@ $('pick').onclick=()=>$('input').click()
 $('close').onclick=()=>toggle(false)
 $('quit').onclick=()=>mac.widget('exit')
 $('folder').onclick=()=>render('make')
-$('sort').onclick=()=>render('organize')
-$('confirm').onclick=()=>run('organize')
+$('sort').onclick=()=>{
+  if(plan(state.items,parent).length)return run('organize')
+  storage('sort')
+  if(!state.cloud)$('filing').focus()
+}
 $('manage').onclick=()=>render('account')
-$('googleLogin').onclick=$('reconnect').onclick=()=>render('oauthSetup')
+$('googleLogin').onclick=$('reconnect').onclick=e=>{
+  parents.oauthSetup=[page,e.currentTarget.id]
+  render('oauthSetup')
+}
 $('oauthHelp').onclick=()=>mac.command('oauthHelp',{})
 $('oauthFile').onclick=()=>run('google')
 $('syncDrive').onclick=()=>run('sync')
@@ -583,7 +564,7 @@ mac?.onUpdate(next=>{
   if(['home','preferences','connections','connection','drive'].includes(page)||
      page==='brief'&&!$('brief').contains(document.activeElement))render(page)
 })
-$('reveal').onclick=()=>{closeMenu(true);run('reveal')}
+$('reveal').onclick=()=>run('reveal')
 $('local').onclick=()=>run('local')
 $('make').onsubmit=e=>{
   e.preventDefault()
@@ -594,7 +575,6 @@ $('make').onsubmit=e=>{
 window.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key===','){e.preventDefault();settings()}
   if(e.key==='Escape'&&!box.hidden){
-    if(!$('actions').hidden)return closeMenu(true)
     if(page==='home'||page==='preferences'&&shortcut)toggle(false)
     else back()
   }
@@ -653,7 +633,7 @@ pet.addEventListener('keydown',e=>{
     dida.turnBy((e.key==='ArrowRight'?1:-1)*Math.PI/12)
   }
 })
-connectDrop(pet,dida,accept,error,()=>!busy,async url=>{
+connectDrop(pet,$('inbox'),dida,accept,error,()=>!busy,async url=>{
   let source
   try{source=linkInfo(url).source}catch(e){return error(e)}
   const id=++lastDrop

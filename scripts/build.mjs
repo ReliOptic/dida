@@ -1,4 +1,5 @@
 import {build} from 'esbuild'
+import {compileGlass} from './glass.mjs'
 import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {watch} from 'node:fs'
@@ -15,6 +16,7 @@ async function bundle(){
   await writeFile('dist/bundle.js',result.outputFiles[0].contents)
 }
 await mkdir('dist/assets',{recursive:true})
+if(process.platform==='darwin')compileGlass(process.arch,'dist/glass.node')
 // Keep EXIF parsing available to the desktop collector without a web request.
 await build({entryPoints:['exifr'],platform:'node',bundle:true,format:'cjs',
   outfile:'dist/exif.cjs',minify:true,target:'node24'})

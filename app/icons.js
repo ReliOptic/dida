@@ -1,5 +1,6 @@
 const paths={
-  more:'<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></g>',
+  finder:'<rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#d8efff" stroke="#3483d9" stroke-width=".7"/><path fill="#429ced" stroke="none" d="M13 1.5H7q-5.5 0-5.5 5.5v10q0 5.5 5.5 5.5h5.7Q11 17 12 13H9.5Q10 6 13 1.5Z"/><path d="M6.5 8v2m11-2v2M6 16q6 4.3 12 0" stroke="#163958" stroke-width="1.55"/>',
+  wand:'<path d="m14.5 6.5 3 3-12 12-3-3zm-3 3 3 3M6 3v5m-2.5-2.5h5M19 13v6m-3-3h6M19 1v4m-2-2h4"/>',
   open:'<path d="M13 4h7v7m0-7L10 14M9 5H5q-2 0-2 2v12q0 2 2 2h12q2 0 2-2v-4"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   disk:'<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M3 13h18M16 16h1"/>',

@@ -18,31 +18,52 @@
       <img id="grip" draggable="false" alt="" src="assets/grip.png" hidden>
       <span id="notice" role="status" hidden></span>
     </button>
+    <div id="popover">
     <section id="box" role="dialog" aria-labelledby="heading" hidden>
       <header>
         <button id="back" aria-label="한 단계 위로" hidden data-icon="back"></button>
         <div class="brand" data-icon="acorn"></div>
         <div class="title">
           <h1 id="heading" tabindex="-1">Dida</h1>
-          <small id="location"></small>
+          <small id="metadata"><span id="location"></span><span id="amount"></span></small>
           <button id="repair" class="failed" hidden></button>
         </div>
         <button id="settings" title="디다 설정 (⌘,)" aria-label="디다 설정" data-icon="settings"></button>
+        <button id="quit" data-icon="quit" aria-label="Dida 종료" title="Dida 종료 (⌘Q)" hidden></button>
         <button id="close" aria-label="닫기" title="닫기" data-icon="close"></button>
       </header>
       <div id="home" data-page>
-        <div class="tools">
-          <button id="pick" class="solid" data-icon="add">파일 추가</button>
-          <button id="more" data-icon="more" aria-label="더 보기" title="더 보기 · 링크, 폴더, 정리" aria-controls="actions" aria-expanded="false"></button>
-          <div id="actions" role="group" aria-label="보관함 작업" hidden>
-            <button id="oneLink" data-icon="link">링크 추가</button>
-            <button id="folder" data-icon="new">새 폴더</button>
-            <button id="sort" data-icon="sort" hidden>종류별 정리</button>
-            <button id="reveal" data-icon="open" hidden>Finder에서 열기</button>
+        <div id="inbox">
+          <div id="files"></div>
+          <div id="dropzone">
+            <svg class="pocket" aria-hidden="true" viewBox="0 0 74 52">
+              <defs>
+                <linearGradient id="folderBack" x2="0" y2="1"><stop stop-color="#70b3a0"/><stop offset="1" stop-color="#226153"/></linearGradient>
+                <linearGradient id="folderFront" x2=".25" y2="1"><stop stop-color="#a3decb"/><stop offset="1" stop-color="#408f7c"/></linearGradient>
+                <linearGradient id="page" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#c2ede3"/></linearGradient>
+              </defs>
+              <path d="M11 14q0-4 4-4h13l5 5h23q4 0 4 4v23H11z" fill="url(#folderBack)"/>
+              <g class="paper"><rect x="23" y="6" width="30" height="32" rx="4" fill="url(#page)" transform="rotate(-8 38 20)"/>
+                <path d="m29 13 16-2m-15 7 10-1" stroke="#97bbaf" stroke-width="2" stroke-linecap="round"/></g>
+              <path d="M9 25q-.3-4 4-4h46q4 0 3.5 4L60 42q-.5 4-5 4H17q-4 0-4.8-4z" fill="url(#folderFront)" stroke="#fff" stroke-opacity=".6"/>
+              <path d="M32 27h10" stroke="#effff8" stroke-width="2.4" stroke-linecap="round"/>
+              <g class="arrow"><circle cx="57" cy="36" r="11" fill="#18564b" stroke="#e2fff8" stroke-width="1.5"/>
+                <path d="M57 31v10m-4-4 4 4 4-4" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+            </svg>
+            <span id="dropText">파일이나 링크를 여기에 놓으세요</span>
           </div>
         </div>
-        <div id="amount" hidden></div>
-        <div id="files"></div>
+        <div class="tools">
+          <button id="pick" class="solid" data-icon="plus">파일 추가</button>
+          <button id="folder" data-icon="new">새 폴더</button>
+          <button id="oneLink" data-icon="link">링크 추가</button>
+        </div>
+        <div class="shortcuts">
+          <button id="reveal" data-icon="finder" hidden>Finder 열기</button>
+          <button id="sort" data-icon="wand">자동 정리</button>
+          <button id="quickDrive"><span></span></button>
+          <button id="quickSources" data-icon="stash" hidden>자동 수집</button>
+        </div>
         <button id="readBrief" class="row" data-icon="brief">데일리 브리프<small id="todayCount"></small><i data-icon="next"></i></button>
       </div>
       <div id="preferences" data-page hidden>
@@ -53,7 +74,6 @@
           <button class="row" id="openCharacter" data-icon="leaf">캐릭터<small id="rateName"></small><i data-icon="next"></i></button>
         </div>
         <label class="row" id="loginSetting" hidden>Mac 로그인 시 디다 열기<input type="checkbox" id="launchAtLogin" role="switch"></label>
-        <button id="quit" data-icon="quit" hidden>Dida 종료</button>
       </div>
       <div id="behavior" data-page hidden>
         <div class="group">
@@ -193,13 +213,10 @@
         <input id="name" required autocomplete="off" maxlength="100" placeholder="폴더 이름" aria-label="폴더 이름">
         <button type="submit" class="solid">만들고 열기</button>
       </form>
-      <section id="organize" data-page hidden>
-        <p id="description"></p>
-        <div id="review"></div>
-        <button id="confirm" class="solid">정리하기</button>
-      </section>
       <div id="issue" role="alert" hidden></div>
     </section>
+    <svg class="tail" viewBox="0 0 18 32" aria-hidden="true"><path d="M0 0C2 8 9 12 16 14Q19 16 16 18C9 20 2 24 0 32"/></svg>
+    </div>
     <input id="input" type="file" multiple hidden>
   </main>
 </body>

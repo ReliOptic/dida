@@ -20,7 +20,10 @@ export function player(canvas,still){
   if(still.complete)sample()
   else still.onload=sample
   return {
-    hit(x,y){return ctx.getImageData(x*160,y*160,1,1).data[3]>40},
+    companion(side){still.classList.toggle('face-right',side>0)},
+    hit(x,y){
+      if(still.classList.contains('face-right')&&!still.hidden)x=1-x
+      return ctx.getImageData(x*160,y*160,1,1).data[3]>40},
     act(){},point(){},stop(){},receive(){},turnBy(){}
   }
 }
