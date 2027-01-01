@@ -15,6 +15,7 @@ const app=await electron.launch({
   executablePath:packaged||process.env.ELECTRON_BIN,
   args:['--user-data-dir='+dir,...(process.env.HEADLESS?['--no-sandbox','--ozone-platform=headless','--screen-info={1440x900}','--disable-gpu']:[]),...(packaged?[]:['.'])]
 })
+app.on('console',m=>{if(['warning','error'].includes(m.type()))console.log('Main:',m.text())})
 let closed=false
 app.once('close',()=>{closed=true})
 try{
@@ -33,14 +34,23 @@ try{
   const check=async id=>{
     await page.locator('#'+id).click()
     await page.waitForFunction(()=>innerWidth>500)
-    if(mac)await page.waitForFunction(expected=>document.body.dataset.material===expected,expected)
     await page.waitForTimeout(240)
     const bounds=await page.locator('#box').evaluate(el=>{
       const r=el.getBoundingClientRect()
       return [r.x,r.y,r.width,r.height,parseFloat(getComputedStyle(el).borderRadius)].map(Math.round)
     })
-    const received=await app.evaluate(()=>globalThis.panelEvents.at(-1))
-    console.log(id,mac?expected:'CSS',bounds,received)
+    const native=await app.evaluate(({app,BrowserWindow})=>{
+      const win=BrowserWindow.getAllWindows()[0]
+      return {packaged:app.isPackaged,content:win.getContentSize(),events:globalThis.panelEvents}
+    })
+    const received=native.events.at(-1)
+    const result=await page.evaluate(()=>({
+      mode:document.body.dataset.material||'CSS',
+      opaque:matchMedia('(prefers-reduced-transparency: reduce)').matches,
+      contrast:matchMedia('(prefers-contrast: more)').matches
+    }))
+    console.log(id,bounds,native,result)
+    if(mac)assert.equal(result.mode,expected)
     assert.deepEqual(received,bounds)
     return bounds
   }

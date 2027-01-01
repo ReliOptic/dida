@@ -26,6 +26,9 @@ jobs:
           npm ci --ignore-scripts
           node node_modules/electron/install.js
           npm run build
+          sw_vers
+          xcrun --show-sdk-version
+          node -p "typeof require('./dist/glass.node').update"
           node test/material.mjs
           if [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 26 ]; then
             npm run mac
