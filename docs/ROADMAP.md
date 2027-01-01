@@ -32,17 +32,23 @@ Mac 파일, iPhone 사진, Obsidian 노트, Notion 페이지, Slack 메시지를
 
 ## 베타 실행 화면
 
-macOS 26은 NSGlassEffectView, 이전 버전은 NSVisualEffectView로 보관함 영역만 처리합니다. 다람쥐의 발과 보관함 아래쪽을 맞추고 화면 가장자리에서는 보관함이 반대쪽에 열립니다. [Mac 실행 검사](https://github.com/ReliOptic/dida/actions/runs/53153550441)
+macOS 26은 NSGlassEffectView, 이전 버전은 NSVisualEffectView로 보관함 영역만 처리합니다. 다람쥐의 발과 보관함 아래쪽을 맞추고 화면 가장자리에서는 보관함이 반대쪽에 열립니다. [Mac 실행 검사](https://github.com/ReliOptic/dida/actions/runs/53216910454)
 
-| 보관함 | 디다 설정 |
+| macOS 15 · 보관함 | macOS 26 · 보관함 |
 | --- | --- |
-| <img src="screens/ui-preview.png" width="430" alt="파일 추가, Finder 열기, 자동 정리와 수집을 바로 실행하는 보관함"> | <img src="screens/ui-night-settings.png" width="430" alt="다크 모드의 디다 설정과 헤더의 종료 버튼"> |
+| <img src="screens/ui-home.png" width="430" alt="macOS 15 라이트 모드의 보관함"> | <img src="screens/ui-dark.png" width="430" alt="macOS 26 다크 모드의 보관함"> |
 
-위 두 이미지는 재질과 대비를 보여 주기 위해 테스트 배경 위에서 CSS로 렌더링한 예시입니다. 앱에는 배경 이미지가 없습니다.
-
-| 파일을 끌어 놓을 때 | 어두운 모드 |
+| 다람쥐와 메뉴판 | 다람쥐 1.30배 · 100%, 메뉴판 0.90배 · 40% |
 | --- | --- |
-| <img src="screens/inbox-hover.png" width="430" alt="PDF가 올라오면 밝게 강조되는 드롭 영역"> | <img src="screens/ui-dark.png" width="430" alt="어두운 모드의 보관함"> |
+| <img src="screens/ui-night-settings.png" width="430" alt="두 쌍의 크기와 투명도 슬라이더, 기본값으로 되돌리기"> | <img src="screens/ui-preview.png" width="430" alt="메뉴판은 작고 흐리게, 다람쥐는 크게 선명하게 조절한 상태"> |
+
+위 이미지는 Mac에서 실행한 앱의 투명한 렌더링 화면입니다. AppKit 뷰의 종류와 배치, 투명도는 별도로 검사합니다. 바탕화면의 굴절은 PNG에 포함되지 않습니다.
+
+| 받을 준비 | PDF | 사진 | 링크 |
+| --- | --- | --- | --- |
+| <img src="screens/welcome.png" width="210" alt="귀를 세우고 앞발을 내민 디다"> | <img src="screens/receive-cache.png" width="210" alt="PDF 푯말"> | <img src="screens/receive-wash.png" width="210" alt="사진 미리보기"> | <img src="screens/receive-scout.png" width="210" alt="링크 푯말"> |
+
+아래는 테스트 자료로 확인한 설정과 수집 화면입니다.
 
 | 저장 및 정리 | 캐릭터 |
 | --- | --- |
@@ -77,6 +83,7 @@ macOS 26은 NSGlassEffectView, 이전 버전은 NSVisualEffectView로 보관함 
 | 0.6 베타 3 | 지정한 Mac 폴더의 새 자료 탐색, 소량씩 자동 보관, 원본 찾기 |
 | 0.6 베타 4 | 새 파일 정리 방식 통합, 수집할 곳별 관리 |
 | 0.6 베타 5 | macOS 네이티브 유리 효과, 보관함에 직접 드롭, Finder와 자동 정리 바로 실행 |
+| 0.6 베타 6 | 다람쥐 우선 드롭, 파일별 반응과 저장 알림, 아이콘 통일, 크기와 투명도 개별 설정 |
 
 [연결 및 검증 안내](SETUP.md) · [iPhone 연동 규칙](DRIVE.md)
 
