@@ -15,6 +15,9 @@ async function bundle(){
   await writeFile('dist/bundle.js',result.outputFiles[0].contents)
 }
 await mkdir('dist/assets',{recursive:true})
+// Keep EXIF parsing available to the desktop collector without a web request.
+await build({entryPoints:['exifr'],platform:'node',bundle:true,format:'cjs',
+  outfile:'dist/exif.cjs',minify:true,target:'node24'})
 for(const name of ['dida.png','grip.png'])await copyFile('app/assets/'+name,'dist/assets/'+name)
 await copyFile('node_modules/three/LICENSE','dist/THREE-LICENSE.txt')
 await copyFile('node_modules/exifr/LICENSE','dist/EXIFR-LICENSE.txt')

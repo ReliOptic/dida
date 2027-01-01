@@ -1,5 +1,6 @@
 const fs=require('node:fs/promises')
 const path=require('node:path')
+const {forage}=require('./forage.cjs')
 const {randomUUID}=require('node:crypto')
 const {linkInfo,sharedNote,safeName}=require('../app/archive.js')
 
@@ -135,12 +136,13 @@ class Sources {
     this.vault=vault
     this.request=request
   }
-  async add({kind,url,token,dir}){
+  async add({kind,url,token,dir,mode,include,recursive}){
     const rows=this.library.prefs.sources
     let source
-    if(kind==='Obsidian'){
+    if(kind==='Obsidian'||kind==='Folder'){
       const location=await fs.realpath(dir)
       source={kind,id:randomUUID(),dir:location,label:path.basename(location)}
+      if(kind==='Folder')Object.assign(source,{mode:mode||'papers',include:include===true,recursive:recursive===true})
     }else{
       source=remoteSource(kind,url)
       if(typeof token!=='string'||!token.trim()||/[\s\x00-\x1f]/.test(token.trim()))throw Error(tokenRequired)
@@ -152,6 +154,13 @@ class Sources {
     await this.library.commit()
     return this.collect(true,source.id)
   }
+  async pause(id,paused){
+    const row=this.library.prefs.sources.find(x=>x.id===id)
+    if(!row)throw Error('연결을 찾을 수 없어요.')
+    row.paused=paused===true
+    if(!row.paused)row.attempt=0
+    return this.library.commit()
+  }
   async remove(id){
     const {sources}=this.library.prefs
     const index=sources.findIndex(x=>x.id===id)
@@ -162,19 +171,34 @@ class Sources {
   }
   async collect(force=false,only){
     let added=0,failures=0
-    for(const source of this.library.prefs.sources){
-      if(only&&source.id!==only)continue
-      const wait=source.before?60_000:15*60_000
+    const {prefs}=this.library
+    const start=prefs.turn||0
+    const ordered=[...prefs.sources.slice(start),...prefs.sources.slice(0,start)]
+    let budget=3
+    const found=[]
+    for(const source of ordered){
+      if(source.paused||only&&source.id!==only)continue
+      const wait=source.kind==='Folder'?55_000:source.before?60_000:15*60_000
       if(!force&&Date.now()-source.attempt<wait)continue
       source.attempt=Date.now()
       try{
-        if(source.dir)added+=await obsidian(source,this.library)
+        let count
+        if(source.kind==='Folder'){
+          count=await forage(source,this.library,budget,force)
+          budget-=count
+        }else if(source.dir)count=await obsidian(source,this.library)
         else{
           const token=(await this.vault.read())[source.id]
-          added+=await (source.kind==='Notion'?notion:slack)(source,token,this.library,this.request)
+          count=await (source.kind==='Notion'?notion:slack)(source,token,this.library,this.request)
+        }
+        if(count){
+          added+=count
+          source.total=(source.total||0)+count
+          found.push({label:source.label,kind:source.kind,count})
         }
         source.lastRun=source.attempt
-        source.error=''
+        source.error=source.problem||''
+        if(source.error)failures++
       }catch(e){
         source.error=e.code?'폴더 위치와 접근 권한을 확인하세요.':
           e instanceof TypeError||e.name==='TimeoutError'?'네트워크 연결을 확인하세요.':e.message
@@ -182,7 +206,8 @@ class Sources {
       }
       await this.library.commit()
     }
-    return {...this.library.status(),added,failures}
+    if(!force&&ordered.length)prefs.turn=(start+1)%ordered.length
+    return {...this.library.status(),added,failures,found}
   }
 }
 module.exports={Sources,remoteSource}

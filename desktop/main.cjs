@@ -1,6 +1,7 @@
 const {app,BrowserWindow,dialog,ipcMain,screen,shell,Menu}=require('electron')
 const fs=require('node:fs')
 const path=require('node:path')
+const {original}=require('./forage.cjs')
 const {Library}=require('./store.cjs')
 const {Service,friendly}=require('./service.cjs')
 const {linkInfo,sharedNote}=require('../app/archive.js')
@@ -55,7 +56,11 @@ async function run(command,payload){
     case 'openEntry':{
       const entry=[...library.items,...library.remoteItems].find(x=>x.id===payload.id&&!x.folder)
       if(!entry)throw Error('이 항목을 찾을 수 없어요.')
-      if(payload.origin&&entry.url)await shell.openExternal(linkInfo(entry.url).url)
+      if(payload.origin&&entry.sourceId){
+        const source=library.prefs.sources.find(x=>x.id===entry.sourceId)
+        shell.showItemInFolder(await original(source,entry.originalPath))
+      }
+      else if(payload.origin&&entry.url)await shell.openExternal(linkInfo(entry.url).url)
       else if(entry.remoteId)await shell.openExternal('https://drive.google.com/open?id='+encodeURIComponent(entry.remoteId))
       else shell.showItemInFolder(await library.location(entry.id))
       break
@@ -65,6 +70,11 @@ async function run(command,payload){
       if(id)await shell.openExternal('https://drive.google.com/drive/folders/'+encodeURIComponent(id))
       break
     }
+    case 'launchAtLogin':{
+      if(process.platform!=='darwin'||!app.isPackaged)return {available:false}
+      if(typeof payload?.enabled==='boolean')app.setLoginItemSettings({openAtLogin:payload.enabled})
+      return {available:true,enabled:app.getLoginItemSettings().openAtLogin}
+    }
     case 'oauthHelp':await shell.openExternal('https://console.cloud.google.com/auth/clients');break
     case 'share':{
       const saved=await library.note(sharedNote(payload),parent,payload.auto===true)
@@ -73,7 +83,16 @@ async function run(command,payload){
     case 'sourceAdd':{
       const {kind,token,url}=payload
       let dir
-      if(kind==='Obsidian'){
+      if(kind==='Folder'){
+        const answer=await dialog.showOpenDialog(win,{
+          title:'디다가 살펴볼 Mac 폴더',
+          message:(payload.include?'기존 자료와 새 자료를':'연결 후 추가하거나 바꾼 자료만')+
+            (payload.recursive?' 하위 폴더까지 포함해 ':' 이 폴더에서 ')+library.status().label+'에 복사해요. 원본은 그대로 둡니다.',
+          buttonLabel:'이 폴더에서 모으기',properties:['openDirectory']
+        })
+        if(answer.canceled)return null
+        dir=answer.filePaths[0]
+      }else if(kind==='Obsidian'){
         const answer=await dialog.showOpenDialog(win,{
           title:'Obsidian 보관함 또는 하위 폴더 선택',
           message:'선택한 폴더 아래의 모든 Markdown 노트를 현재 저장 위치로 복사합니다. 변경된 노트는 새 사본으로 보관해요.',
@@ -82,8 +101,9 @@ async function run(command,payload){
         if(answer.canceled)return null
         dir=answer.filePaths[0]
       }
-      return service.sources.add({kind,url,token,dir})
+      return service.sources.add({kind,url,token,dir,mode:payload.mode,include:payload.include,recursive:payload.recursive})
     }
+    case 'sourcePause':return service.sources.pause(payload.id,payload.paused)
     case 'sourceRemove':return service.sources.remove(payload.id)
     case 'sourceSync':return service.sources.collect(true)
     case 'status':return library.status()
@@ -189,6 +209,9 @@ app.whenReady().then(async()=>{
     {label:'편집',submenu:[{role:'undo'},{role:'redo'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]}
   ]))
   initWindow()
+  service.found=details=>{
+    if(!win.isDestroyed())win.webContents.send('source-found',details)
+  }
   service.notify=({summary,day})=>{
     const {Notification}=require('electron')
     if(!Notification.isSupported())return

@@ -149,3 +149,19 @@ h2{color:#84674a;font-size:12px;margin:10px 4px 3px;font-weight:600}
 .connection small{color:#6d6355;line-height:1.5;grid-column:1/-1}
 .connection button{color:#9b421e;height:24px;font-size:12px}
 #sourceSync{width:100%;height:30px;margin-top:6px;font-size:12px}
+
+#sources #watchFolder label{display:flex;gap:7px;align-items:center;line-height:28px}
+#sources #watchFolder input{width:16px;height:16px;accent-color:var(--green);margin:0 2px;padding:0}
+#collectionState{margin:12px 0 4px}
+#collectionState strong{flex:1;font-size:14px}
+#collectionState small{display:block;color:#f5ddb3;margin-top:6px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#collectionState svg{color:#edc996}
+#collectionState #sourceSync{margin:0;padding:0 10px;height:27px;width:auto;font-weight:600;background:#fff9ec}
+#another{color:var(--green);background:#e6ede3;gap:7px;margin-top:9px;height:37px;width:100%;font-weight:600}
+#another svg{height:17px}
+#connectionsList .connection{grid-template-columns:minmax(0,1fr) 58px 34px}
+.connection .pause{color:var(--green)}
+#loginSetting{font-size:12px;margin-top:8px;height:36px}
+#sources #sourceKind,#sources #fileMode{margin:9px 0}
+#sources #scopeText{overflow-wrap:anywhere}
+#briefRows .file small{overflow:hidden;text-overflow:ellipsis;max-width:42%;white-space:nowrap}

@@ -154,7 +154,10 @@ class Service {
     if(this.syncing)return
     this.syncing=true
     try{
-      if(library.prefs.sources.length)await this.sources.collect()
+      if(library.prefs.sources.length){
+        const {added,found}=await this.sources.collect()
+        if(added)this.found?.({added,found,root:library.root,cloud:!!library.account})
+      }
       const drive=library.account?this.drive():null
       await this.sync(drive)
       await this.automatic(now,drive,force)

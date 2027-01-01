@@ -19,6 +19,7 @@ if(mac){
     box.classList.toggle('left',left)
   })
   $('reveal').hidden=$('quit').hidden=false
+  $('sourcesTitle').textContent='자동 수집'
 }
 const dida=player($('character'),$('still'))
 mac?.onNearby((x,y)=>{if(!holding&&!pet.hasAttribute('data-receiving'))dida.point(x,y)})
@@ -208,7 +209,18 @@ function render(next='home'){
     }
   }
 }
-let watching=false
+let watching=false,adding=false
+const modeNames={papers:'사진과 문서',pdf:'PDF',photos:'사진',screenshots:'스크린샷',documents:'문서'}
+async function loginSetting(enabled){
+  try{
+    const result=await mac.command('launchAtLogin',{enabled})
+    $('loginSetting').hidden=!result?.available
+    $('launchAtLogin').checked=!!result?.enabled
+    if(typeof enabled==='boolean'&&result?.enabled!==enabled)message('시스템 설정의 로그인 항목을 확인하세요')
+  }catch(e){error(e)}
+}
+$('launchAtLogin').onchange=()=>loginSetting($('launchAtLogin').checked)
+if(mac)loginSetting()
 function renderSources(){
   $('sourceTabs').hidden=!mac
   $('shareForm').hidden=watching
@@ -219,20 +231,35 @@ function renderSources(){
     $('sourceToken').value=''
     return
   }
-  $('sourceSync').hidden=!state.sources?.length
+  const sources=state.sources||[]
+  const active=sources.filter(x=>!x.paused)
+  const pending=active.reduce((sum,row)=>sum+(row.pending||0),0)
+  const total=sources.reduce((sum,row)=>sum+(row.total||0),0)
+  $('collectionState').hidden=$('another').hidden=!sources.length
+  $('sourceSync').disabled=!active.length
+  $('watchTitle').textContent=active.length?active.length+'곳 살펴보는 중':'수집 일시 정지'
+  $('watchCount').textContent='누적 '+total+'개'+(pending?' · 대기 '+pending+'개':'')+' · '+shortLocation()
+  $('another').lastChild.textContent=adding?'추가 취소':'수집할 곳 추가'
+  $('sourceForm').hidden=!!sources.length&&!adding
   $('connectionsList').replaceChildren()
-  for(const source of state.sources||[]){
+  for(const source of sources){
     const group=item('div','','connection')
-    const title=item('strong',source.kind+' · '+source.label)
-    const remove=item('button','해제')
+    const title=item('strong',(source.kind==='Folder'?source.label+' · '+modeNames[source.mode]:source.kind+' · '+source.label))
+    title.title=title.textContent
+    const pause=item('button',source.paused?'재개':'일시 정지','pause')
+    pause.onclick=()=>run('sourcePause',{id:source.id,paused:!source.paused})
+    const remove=item('button','해제','remove')
     remove.title=source.label+' 연결 해제'
     remove.onclick=()=>run('sourceRemove',{id:source.id})
     const last=source.lastRun?new Date(source.lastRun).toLocaleString('ko',{dateStyle:'short',timeStyle:'short'})+' 확인':'수집 대기'
-    group.append(title,remove,item('small',source.error||last,source.error?'failed':''))
+    const info=source.paused?'일시 정지 중':source.error||last+(source.pending?' · 대기 '+source.pending+'개':'')
+    group.append(title,pause,remove,item('small',info,source.error?'failed':''))
     $('connectionsList').append(group)
   }
   const kind=$('sourceKind').value
-  const local=kind==='Obsidian'
+  const folder=kind==='Folder'
+  const local=kind==='Obsidian'||folder
+  $('watchFolder').hidden=!folder
   for(const id of ['sourceUrl','sourceToken'])$(id).hidden=$(id).disabled=local
   $('scopeText').textContent={
     Obsidian:'선택한 폴더 안의 .md 노트를 모두 복사해요. 숨김 폴더는 건너뜁니다.',
@@ -240,9 +267,17 @@ function renderSources(){
     Slack:'링크에 해당하는 메시지 한 건의 본문과 첨부 링크를 가져와요.',
     Channel:'메시지 링크로 채널을 지정하세요. 지금부터 새로 올라오는 채널 본문과 첨부 링크를 수집해요.'
   }[kind]+' 15분마다 '+shortLocation()+'에 저장합니다.'
-  $('addConnection').textContent=local?'Obsidian 폴더 선택':'연결하고 수집'
+  if(folder)$('scopeText').textContent='1분마다 '+($('existing').checked?'기존 자료와 새 자료를':'새로 추가하거나 바꾼 자료를')+' 최대 3개씩 '+shortLocation()+'에 복사해요. 원본은 그대로 둡니다.'
+  $('addConnection').textContent=folder?'살펴볼 폴더 선택':local?'Obsidian 폴더 선택':'연결하고 수집'
 }
-$('openSources').onclick=()=>{watching=!!state.sources?.length;render('sources')}
+$('openSources').onclick=()=>{watching=!!mac;adding=false;render('sources')}
+$('existing').onchange=renderSources
+$('another').onclick=()=>{
+  adding=!adding
+  $('sourceForm').reset()
+  render('sources')
+  if(adding)$('sourceKind').focus()
+}
 $('oneLink').onclick=()=>{watching=false;render('sources')}
 $('watchLinks').onclick=()=>{watching=true;render('sources')}
 $('shareForm').onsubmit=e=>{
@@ -257,7 +292,8 @@ $('sourceForm').onsubmit=e=>{
   e.preventDefault()
   const token=$('sourceToken').value
   $('sourceToken').value=''
-  run('sourceAdd',{kind:$('sourceKind').value,url:$('sourceUrl').value,token})
+  run('sourceAdd',{kind:$('sourceKind').value,url:$('sourceUrl').value,token,
+    mode:$('fileMode').value,recursive:$('subfolders').checked,include:$('existing').checked})
 }
 $('sourceSync').onclick=()=>run('sourceSync')
 
@@ -282,7 +318,7 @@ function renderBrief(){
       button.title=entry.name+(mac?entry.remoteId?' · Drive에서 열기':' · Finder에서 보기':' · 내려받기')
       button.onclick=()=>run(mac?'openEntry':'file',{id:entry.id})
       row.append(button)
-      if(entry.url){
+      if(entry.url||entry.sourceId&&state.sources?.some(x=>x.id===entry.sourceId)){
         const open=item('button','↗','origin')
         open.title=entry.name+' 원본 열기'
         open.onclick=()=>mac?run('openEntry',{id:entry.id,origin:true}):window.open(entry.url,'_blank','noopener,noreferrer')
@@ -377,12 +413,13 @@ async function run(cmd,args={}){
       message(result.skipped?'이미 보관한 링크예요':state.cloud?'링크 저장 · Drive 전송 대기':'링크를 보관했어요')
       $('shareForm').reset()
     }
-    if(cmd==='sourceRemove')message('연결을 해제했어요')
+    if(cmd==='sourcePause')message(args.paused?'자동 수집을 멈췄어요':'다시 살펴볼게요')
+    if(cmd==='sourceRemove'){adding=false;message('연결을 해제했어요')}
     if(['sourceAdd','sourceSync'].includes(cmd)){
-      if(cmd==='sourceAdd')$('sourceUrl').value=''
-      message(result.failures?'연결 상태를 확인하세요':result.added?'새 자료 '+result.added+'개 보관':'새 자료가 없어요')
+      if(cmd==='sourceAdd'){adding=false;$('sourceForm').reset()}
+      message(result.failures?'연결 상태를 확인하세요':result.added?'새 자료 '+result.added+'개 보관':cmd==='sourceAdd'?'연결했어요. 새 자료를 살펴볼게요':'새 자료가 없어요')
     }
-    render(['sourceAdd','sourceRemove','sourceSync','brief','report','openEntry','status','add','file','reveal','options','sync','driveFolder'].includes(cmd)?page:'home')
+    render(['sourceAdd','sourcePause','sourceRemove','sourceSync','brief','report','openEntry','status','add','file','reveal','options','sync','driveFolder'].includes(cmd)?page:'home')
     return true
   }catch(e){
     if(['add','share','sourceAdd','sourceSync'].includes(cmd))message('')
@@ -427,6 +464,17 @@ $('syncDrive').onclick=()=>run('sync')
 $('driveFolder').onclick=()=>run('driveFolder')
 $('disconnect').onclick=()=>run('disconnect')
 mac?.onError(error)
+mac?.onFound(({root,added,found,cloud})=>{
+  if(root!==state.id||busy||holding||pet.hasAttribute('data-receiving'))return
+  const label=found.length===1?found[0].label:found.length+'곳'
+  message(label+'에서 '+added+'개 수집'+(cloud?' · 전송 대기':''),3800)
+  if(!box.hidden||preferences.frequency==='off')return
+  dida.act('scout')
+  const before=lastDrop
+  setTimeout(()=>{
+    if(before===lastDrop&&!holding&&!grab&&box.hidden&&preferences.frequency!=='off'&&!pet.hasAttribute('data-receiving'))dida.act('cache')
+  },durationOf.scout*1000)
+})
 mac?.onUpdate(next=>{
   if(busy||state.id!==next.id)return
   const lastPending=state.cloud&&state.items.some(f=>!f.folder&&f.syncedDigest!==f.digest)

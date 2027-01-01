@@ -1,0 +1,135 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs/promises')
+const path=require('node:path')
+const os=require('node:os')
+const {Library}=require('../desktop/store.cjs')
+const {Service}=require('../desktop/service.cjs')
+const {accepts,original,photoDay}=require('../desktop/forage.cjs')
+const {dayOf,dayPath}=require('../app/archive.js')
+
+async function setup(t){
+  const base=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'dida-collect-')))
+  t.after(()=>fs.rm(base,{recursive:true,force:true}))
+  const dir=path.join(base,'Inbox')
+  await fs.mkdir(dir)
+  const home=path.join(base,'Profile')
+  const library=await new Library(home).init()
+  const service=new Service(library,{})
+  const sources=service.sources
+  const save=async(name,body=name)=>{
+    const full=path.join(dir,name)
+    await fs.writeFile(full,body)
+    await fs.utimes(full,1,1)
+    return full
+  }
+  return {dir,home,library,sources,save,service}
+}
+
+async function minute(service){
+  for(const source of service.library.prefs.sources)source.attempt=Date.now()-60_000
+  await service.tick()
+}
+
+test('A watched folder ignores its baseline, waits for stable changes and resumes after restart',async t=>{
+  const {dir,home,library,sources,save,service}=await setup(t)
+  const old=await save('old.pdf')
+  const state=await sources.add({kind:'Folder',mode:'pdf',dir})
+  assert.equal(state.added,0)
+  const id=state.sources[0].id
+  await save('partial.pdf.download')
+  await save('other.txt')
+  const incoming=await save('new.PDF','writing')
+  await minute(service)
+  assert.equal(library.status().sources[0].pending,1)
+  await save('new.PDF','finished content')
+  await minute(service)
+  assert.equal(library.items.length,0)
+  await sources.pause(id,true)
+  const restored=await new Library(home).init()
+  const next=new Service(restored,{})
+  const events=[]
+  next.found=info=>events.push(info)
+  await minute(next)
+  assert.equal(restored.items.length,0)
+  assert.equal((await next.sources.collect(true)).added,0)
+  await next.sources.pause(id,false)
+  await minute(next)
+  const copies=restored.items.filter(f=>!f.folder&&!f.report)
+  assert.equal(copies.length,1)
+  assert.equal(copies[0].parent,dayPath(dayOf())+'/파일')
+  assert.equal(copies[0].source,'Mac · Inbox')
+  assert.equal(await original(restored.prefs.sources[0],copies[0].originalPath),incoming)
+  assert.equal(await fs.readFile(await restored.location(copies[0].id),'utf8'),'finished content')
+  assert.equal(await fs.readFile(old,'utf8'),'old.pdf')
+  assert.equal(events.length,1)
+  await save('copy.pdf','finished content')
+  await minute(next)
+  await minute(next)
+  assert.equal(events.length,1)
+  await next.sources.remove(id)
+  await save('unwatched.pdf')
+  await minute(next)
+  await minute(next)
+  assert.equal(restored.items.filter(f=>!f.folder&&!f.report).length,1)
+})
+
+test('Opted-in backfill advances three copies at a time and ignores the archive, symlinks and hidden directories',async t=>{
+  const {dir,library,sources,save,service}=await setup(t)
+  await fs.mkdir(path.join(dir,'.private'))
+  await fs.mkdir(path.join(dir,'Projects'))
+  await save('.private/passwords.pdf')
+  await save('~$temporary.docx')
+  await save('.hidden.jpg')
+  await save('client_secret.json')
+  const first=await save('1.pdf')
+  await fs.symlink(first,path.join(dir,'shortcut.pdf'))
+  for(let i=2;i<=7;i++)await save('Projects/'+i+'.pdf')
+  await library.switchTo(dir)
+  await save('Dida/ignored.pdf')
+  const state=await sources.add({kind:'Folder',mode:'papers',dir,recursive:true,include:true})
+  assert.equal(state.added,3)
+  assert.equal(state.sources[0].pending,4)
+  await minute(service)
+  assert.equal(library.status().sources[0].pending,1)
+  await minute(service)
+  const final=library.status().sources[0]
+  assert.equal(final.pending,0)
+  assert.equal(final.total,7)
+  assert(!JSON.stringify(final).includes(dir))
+  const collected=library.items.filter(f=>!f.folder&&!f.report)
+  assert.equal(collected.length,7)
+  assert(collected.every(item=>/^[1-7]\.pdf$/.test(item.name)))
+  await assert.rejects(original(library.prefs.sources[0],'shortcut.pdf'))
+  await assert.rejects(original(library.prefs.sources[0],'../Profile/dida-library.json'))
+  assert((await sources.add({kind:'Folder',dir:library.root})).failures)
+})
+
+test('Automatic passes share one budget across folders and give the next folder a turn',async t=>{
+  const {dir,library,sources,save,service}=await setup(t)
+  await fs.mkdir(path.join(dir,'Second'))
+  for(const folder of [dir,path.join(dir,'Second')])await sources.add({kind:'Folder',dir:folder})
+  for(let i=0;i<6;i++){
+    await save(i+'.pdf')
+    await save('Second/'+i+'.pdf')
+  }
+  await minute(service)
+  await minute(service)
+  assert.equal(library.items.filter(x=>!x.folder&&!x.report).length,3)
+  await minute(service)
+  assert.deepEqual(library.status().sources.map(x=>x.total),[3,3])
+})
+
+test('Screenshot selection understands Korean Finder names; photo collection reads the EXIF date',async t=>{
+  const {save}=await setup(t)
+  for(const name of ['스크린샷 2026-01-10.png'.normalize('NFD'),'Screenshot 2026.png','Screen Shot 12.png'])
+    assert.equal(accepts(name,'screenshots'),true)
+  assert.equal(accepts('개인 사진.jpg','screenshots'),false)
+  assert.equal(accepts('sample.pdf','photos'),false)
+  assert.equal(accepts('table.xlsx','documents'),true)
+  // Minimal JPEG header with IFD0 / ExifIFD / DateTimeOriginal.
+  const tiff=Buffer.from('49492a0008000000010069870400010000001a00000000000000010003900200140000002c00000000000000','hex')
+  const exif=Buffer.concat([Buffer.from('Exif\0\0'),tiff,Buffer.from('2025:03:06 10:11:12\0')])
+  const file=await save('photo.jpg',Buffer.concat([Buffer.from([255,216,255,225,0,exif.length+2]),exif,Buffer.from([255,217])]))
+  assert.equal(await photoDay(file),'2025-03-06')
+})

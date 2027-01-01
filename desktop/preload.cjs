@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('mac',{
     return ipcRenderer.invoke('library',name,payload)
   },
   widget:(name,value)=>ipcRenderer.send('widget',name,value),
+  onFound:f=>ipcRenderer.on('source-found',(_,details)=>f(details)),
   onBrief:f=>ipcRenderer.on('show-brief',(_,day)=>f(day)),
   onPosition:f=>ipcRenderer.on('panel-position',(_,pos)=>f(pos)),
   onUpdate:f=>ipcRenderer.on('library-updated',(_,state)=>f(state)),

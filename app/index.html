@@ -37,7 +37,7 @@
         <div id="files"></div>
         <div class="dailyTools">
           <button id="readBrief" data-icon="brief">데일리 브리프<small id="todayCount"></small></button>
-          <button id="openSources" data-icon="link">자료 연결</button>
+          <button id="openSources" data-icon="stash"><span id="sourcesTitle">자료 연결</span></button>
         </div>
         <button id="drive"><span data-icon="drive"></span><span id="location"></span><span data-icon="next"></span></button>
       </div>
@@ -77,20 +77,37 @@
           <button class="solid">링크 보관</button>
         </form>
         <div id="connections" hidden>
+          <div id="collectionState" class="rhythm" hidden>
+            <div class="between"><span data-icon="leaf"></span><strong id="watchTitle"></strong><button id="sourceSync">지금 수집</button></div>
+            <small id="watchCount"></small>
+          </div>
           <div id="connectionsList"></div>
-          <button id="sourceSync" hidden>지금 수집</button>
+          <button id="another" data-icon="add" hidden>수집할 곳 추가</button>
           <form id="sourceForm" autocomplete="off">
             <select id="sourceKind" aria-label="연결할 서비스">
+              <option value="Folder">Mac 폴더</option>
               <option>Obsidian</option>
               <option value="Notion">Notion · 한 페이지</option>
               <option value="Slack">Slack · 한 메시지</option>
               <option value="Channel">Slack · 연결 후 채널 새 글</option>
             </select>
+            <div id="watchFolder" hidden>
+              <select id="fileMode" aria-label="수집할 자료 종류">
+                <option value="papers">사진과 문서</option>
+                <option value="photos">사진과 이미지</option>
+                <option value="screenshots">스크린샷만</option>
+                <option value="documents">문서 · 표 · 발표 자료</option>
+                <option value="pdf">PDF만</option>
+              </select>
+              <label><input id="subfolders" type="checkbox">하위 폴더 포함</label>
+              <label><input id="existing" type="checkbox">기존 자료도 가져오기</label>
+            </div>
             <p id="scopeText"></p>
             <input id="sourceUrl" placeholder="페이지 또는 메시지 링크" aria-label="수집할 원본 주소" type="url" required maxlength="4096">
             <input id="sourceToken" placeholder="읽기 권한 토큰" type="password" aria-label="서비스 토큰" required autocomplete="new-password">
             <button class="solid" id="addConnection">연결하기</button>
           </form>
+          <label class="setting" id="loginSetting" hidden>Mac 로그인 시 디다 열기<input type="checkbox" id="launchAtLogin" role="switch"></label>
         </div>
       </section>
       <section id="brief" hidden>

@@ -56,7 +56,8 @@ class Library {
     const {daily,notify,at,sources}=this.prefs
     return {items:this.items,remoteItems:this.remoteItems,label,id:this.root,external:this.root!==this.local,
       cloud:account?{email:account.email,rootId:account.rootId,error:account.error}:null,
-      options:{daily,notify,at},sources:sources.map(({id,kind,label,error,lastRun})=>({id,kind,label,error,lastRun}))}
+      options:{daily,notify,at},sources:sources.map(({id,kind,label,error,lastRun,paused,pending,total,mode,recursive})=>
+        ({id,kind,label,error,lastRun,paused,pending,total,mode,recursive}))}
   }
   async useDrive({id,email}){
     const root=path.join(this.home,'Drive',createHash('sha256').update(id).digest('hex'))
@@ -144,13 +145,13 @@ class Library {
       catch(e){if(e.code==='EEXIST')continue;throw e}
       const stat=await fs.lstat(target)
       if(!stat.isFile()||stat.size!==originalStat.size)throw Error('저장된 파일 크기가 달라요. 연결을 확인해 주세요.')
-      const {day,source:origin,group,collectedAt,digest,url,remoteId,uploadId,syncedDigest}=info
+      const {day,source:origin,group,collectedAt,digest,url,remoteId,uploadId,syncedDigest,sourceId,originalPath}=info
       if(digest&&await hashFile(target)!==digest){
         await fs.unlink(target)
         throw Error('복사하는 동안 파일이 변경됐어요. 원본을 다시 확인하세요.')
       }
       const record={id:randomUUID(),name,parent,size:stat.size,modified:stat.mtimeMs,folder:false,
-        day,source:origin,group,collectedAt,digest,url,remoteId,uploadId,syncedDigest}
+        day,source:origin,group,collectedAt,digest,url,remoteId,uploadId,syncedDigest,sourceId,originalPath}
       this.items.push(record)
       await this.commit()
       return record
@@ -163,6 +164,10 @@ class Library {
     if(!stat.isFile()||!valid(name))throw Error('파일과 이름을 확인해 주세요.')
     const info=recordInfo(name,options.photoDay,options.source,options.now)
     if(options.url)info.url=options.url
+    if(options.sourceId){
+      info.sourceId=options.sourceId
+      info.originalPath=options.original
+    }
     if(this.prefs.daily||options.source||this.account){
       info.digest=await hashFile(source)
       for(const old of this.items.filter(f=>f.digest===info.digest&&!f.report)){
@@ -172,7 +177,7 @@ class Library {
       }
     }
     const make=this.mkdir.bind(this)
-    const dest=this.prefs.daily?await ensurePath(this.items,datedPath(info),make):
+    const dest=this.prefs.daily||options.dated?await ensurePath(this.items,datedPath(info),make):
       await destination(this.items,parent,name,auto,make)
     await this.copy(source,dest,name,info)
     return true
