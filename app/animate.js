@@ -102,8 +102,8 @@ export function poseDida(m,t,action='',p=0,aimX=0,aimY=0,reaching=0,turn=0,durat
   for(const [i,lid] of m.eyes.entries()){
     const s=i?1:-1
     const flick=pulse((t+.19*i)%6,1,1.12,1.48,1.83)*sin((t+.19*i)*24)
-    m.ears[i].rotation.z=-s*(.296+.018*breath+.123*flick+.248*sleep+.106*stash-.062*ready+.182*washing+.084*wipe*s-.088*search+.14*bury)
-    m.ears[i].rotation.y=s*(.25+.056*flick+.23*scanning*s)
+    m.ears[i].rotation.z=-s*(.296+.018*breath+.123*flick+.248*sleep+.106*stash-.19*ready+.182*washing+.084*wipe*s-.088*search+.14*bury)
+    m.ears[i].rotation.y=s*(.25+.056*flick+.23*scanning*s+.14*ready*aimX*s)
     lid.scale.y=1-.934*blink
     lid.scale.z=1-.44*blink
     lid.position.set(2.2*aimX,3*aimY-2.5*active,0)
@@ -184,6 +184,7 @@ export function stage(canvas,capture=false,software=false,density=capture?1:.28)
     const yaw=poseDida(m,t,action,elapsed,aimX,aimY,reaching,turn,duration)
     pivot.position.x=-162*cos(yaw)+68*sin(yaw)
     if(capture==='cutout')card.rotation.set(0,0,0)
+    if(!capture&&canvas.dataset.motion!==action)canvas.dataset.motion=action
     renderer.render(scene,camera)
   }
   const gl=renderer.getContext()
@@ -209,7 +210,7 @@ export function stage(canvas,capture=false,software=false,density=capture?1:.28)
     const resting=track&&panelSide?(panelSide>0?1.46:-.43):0
     aimX+=((idleTime<3?targetX:resting)-aimX)*weight
     aimY+=((idleTime<3?targetY:0)-aimY)*weight
-    reaching+=((drag?1:0)-reaching)*weight
+    reaching+=(Number(drag)-reaching)*weight
     if(action&&(elapsed+=delta)>duration){
       action=after
       after=''
@@ -269,18 +270,18 @@ export function stage(canvas,capture=false,software=false,density=capture?1:.28)
       card.setFile(file,count).then(()=>{dirty=true})
       action='receive';elapsed=(swap||reduced.matches) ? .5 : 0;duration=Infinity;dirty=true
     },
-    act(name,preview=false){
+    act(name,preview=false,follow=''){
       if(preview)turn=0
       dirty=true
       action=reduced.matches&&!preview?'':name
       elapsed=0
       duration=durationOf[name]||1
-      after=action==='stash'&&frequency!=='off'?'cache':''
+      after=action==='stash'?follow:''
       nextSnack=clock+duration+interval()
     },
     point(x,y,files=false){
       if(drag!==files)dirty=true
-      if(action==='sleep'||files)action=after=''
+      if(action==='sleep'||files&&action!=='receive')action=after=''
       drag=files
       if(!track&&!files)return
       targetX=clamp(x,-1,1)

@@ -14,7 +14,7 @@ function material(win,{app,nativeTheme}){
   function apply(){
     if(win.isDestroyed())return
     try{
-      const next=bridge.update(win.getNativeWindowHandle(),...(rect||[0,0,0,0,0]))
+      const next=bridge.update(win.getNativeWindowHandle(),...(rect||[0,0,0,0,0,1]))
       if(next!==mode){
         mode=next
         win.webContents.send('material-mode',mode)
@@ -27,10 +27,10 @@ function material(win,{app,nativeTheme}){
   win.once('closed',()=>nativeTheme.off('updated',apply))
   return bounds=>{
     if(bounds){
-      if(!Array.isArray(bounds)||bounds.length!==5||!bounds.every(Number.isFinite))return
-      const [x,y,w,h,r]=bounds
+      if(!Array.isArray(bounds)||bounds.length!==6||!bounds.every(Number.isFinite))return
+      const [x,y,w,h,r,alpha]=bounds
       const [width,height]=win.getContentSize()
-      if(x<0||y<0||w<1||h<1||x+w>width+1||y+h>height+1||r<0||r>40)return
+      if(x<0||y<0||w<1||h<1||x+w>width+1||y+h>height+1||r<0||r>40||alpha<.25||alpha>1)return
     }
     rect=bounds
     apply()

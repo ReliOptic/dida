@@ -1,3 +1,4 @@
+import {layout,petBase,headroom,panelBase} from '../app/layout.js'
 import {chromium} from 'playwright'
 import {resolve} from 'node:path'
 import {mkdir} from 'node:fs/promises'
@@ -8,11 +9,12 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--disable-webgl']})
 try{
   await mkdir('test-results',{recursive:true})
-  const page=await browser.newPage({viewport:{width:574,height:472},reducedMotion:'reduce'})
+  const pos=layout({x:0,y:0,width:1440,height:900},{x:1024,y:460,width:petBase,height:petBase+headroom},{},true)
+  const page=await browser.newPage({viewport:{width:pos.bounds.width,height:pos.bounds.height},reducedMotion:'reduce'})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.setDefaultTimeout(5000)
-  await page.addInitScript(()=>{
+  await page.addInitScript(position=>{
     const status={id:'library',label:'이 Mac',items:[],sources:[],options:{at:'22:00',notify:true,daily:false}}
     localStorage.setItem('dida-preferences',JSON.stringify({frequency:'often',auto:true,track:false}))
     let login=false
@@ -28,10 +30,10 @@ try{
         return structuredClone(status)
       },
       widget(kind,value){if(kind==='surface')window.frameSent=value},onError(){},onBrief(){},onFound(){},onNearby(){},
-      onPosition(f){window.reposition=f;f({left:true,x:336,y:234})},
+      onPosition(f){window.reposition=f;f(position)},
       onUpdate(f){window.refresh=patch=>f(structuredClone(Object.assign(status,patch)))}
     }
-  })
+  },pos)
   await page.route('**/*',route=>route.request().url()==='http://localhost/dida'?
     route.fulfill({path:resolve('release/Dida-6.html'),contentType:'text/html'}):route.abort())
   await page.goto('http://localhost/dida')
@@ -56,7 +58,7 @@ try{
   for(const action of shortcuts)assert(await page.isVisible('#'+action),action+' should be directly reachable')
   const baseline=await page.evaluate(()=>document.getElementById('squirrel').getBoundingClientRect().bottom-document.getElementById('box').getBoundingClientRect().bottom)
   assert(baseline>=0&&baseline<16)
-  await page.waitForFunction(()=>window.frameSent?.[2]===348)
+  await page.waitForFunction(width=>window.frameSent?.[2]===width,panelBase)
   await click('quickDrive')
   assert(await page.isVisible('#oauthSetup'))
   await escape()
@@ -79,6 +81,9 @@ try{
   await check('settings')
   await click('launchAtLogin')
   assert(await page.isChecked('#launchAtLogin'))
+  await click('openAppearance')
+  await check('appearance')
+  await escape()
   await click('openCharacter')
   assert.equal(await page.inputValue('#frequency'),'often')
   assert.equal(await page.isChecked('#track'),false)

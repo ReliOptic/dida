@@ -1,3 +1,4 @@
+import {petBase} from '../app/layout.js'
 import {_electron as electron} from 'playwright'
 import {resolve} from 'node:path'
 import {mkdir, mkdtemp, writeFile,readFile,rm} from 'node:fs/promises'
@@ -18,7 +19,7 @@ try{
   page.setDefaultTimeout(24000)
   await page.waitForTimeout(700)
   await page.screenshot({path:"test-results/native-idle.png",omitBackground:true})
-  assert.equal(await page.evaluate(()=>innerWidth),238)
+  assert.equal(await page.evaluate(()=>innerWidth),petBase)
   const direct=resolve(testHome,'direct.txt')
   await writeFile(direct,'file in hand')
   assert.equal(await drop(page,direct,.03,.02),false)

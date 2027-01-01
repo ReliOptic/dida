@@ -1,0 +1,7 @@
+Lucide 1.98.0 (ISC, includes MIT Feather icons) https://lucide.dev/
+Tabler Icons (MIT) https://github.com/tabler/tabler-icons/tree/main/icons/outline
+  acorn.svg and brand-finder.svg, recolored and stroked by Dida.
+Google Drive logo (2020) from https://github.com/gilbarbara/logos via
+  https://icon-sets.iconify.design/logos/google-drive-2020/ (CC0 collection).
+  Original shape and colors centered on the same 24-unit grid.
+Finder and Google Drive marks belong to Apple and Google respectively.

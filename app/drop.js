@@ -1,56 +1,62 @@
-// Finder exposes files only during "drop". Read the payload synchronously,
-// then let both targets use the same storage, deduplication and sign logic.
+// Finder exposes file bytes only during "drop". Look at the silhouette
+// before DOM order: the popover overlaps part of the transparent canvas.
 export function connectDrop(pet,inbox,actor,accept,reject,available,share){
   let active,timeout,origin
   function position(event){
     const rect=pet.getBoundingClientRect()
     return [(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height]
   }
-  function target(event){
+  function target(event,[x,y]){
     const transfer=event.dataTransfer
     if(!transfer||!available())return
     if(!transfer.types.includes('Files')&&!transfer.files.length&&
       !(share&&transfer.types.some(t=>t==='text/uri-list'||t==='text/plain')))return
+    // Keep the original grip while a reaching paw moves under the cursor.
+    if(x>=0&&x<=1&&y>=0&&y<=1&&
+      (actor.hit(x,y)||(active===pet&&Math.hypot(x-origin[0],y-origin[1])<.048)))return pet
     if(inbox.contains(event.target)&&inbox.getClientRects().length)return inbox
-    if(!pet.contains(event.target))return
-    const [x,y]=position(event)
-    // Accept the original point while a reaching paw moves under the cursor.
-    if(actor.hit(x,y)||(active===pet&&Math.hypot(x-origin[0],y-origin[1])<.048))return pet
+    // A near miss primes the ears and paws, but the transparent margin
+    // can never claim a file or show a copy cursor.
+    if(pet.contains(event.target)&&Math.hypot((x-.5)/.47,(y-.5)/.54)<1)return 'near'
   }
   function leave(){
     clearTimeout(timeout)
     if(!active)return
-    active.removeAttribute('data-receiving')
+    if(active==='near')delete pet.dataset.anticipating
+    else active.removeAttribute('data-receiving')
     active=null
     actor.stop()
   }
   function approach(event){
     event.preventDefault()
-    const over=target(event)
-    if(event.dataTransfer)event.dataTransfer.dropEffect=over?'copy':'none'
+    const coords=position(event)
+    const over=target(event,coords)
+    if(event.dataTransfer)event.dataTransfer.dropEffect=over&&over!=='near'?'copy':'none'
     if(!over)return leave()
     if(active!==over){
       leave()
-      origin=position(event)
+      origin=coords
       active=over
-      active.setAttribute('data-receiving','')
+      if(over==='near')pet.dataset.anticipating=''
+      else active.setAttribute('data-receiving','')
     }
-    const [x,y]=position(event)
-    actor.point((x-.4)*2,(.5-y)*2,true)
+    const [x,y]=coords
+    actor.point((x-.4)*2,(.5-y)*2,over==='near'?.52:1)
     clearTimeout(timeout)
     timeout=setTimeout(leave,1200)
   }
   window.addEventListener('dragenter',approach)
   window.addEventListener('dragover',approach)
   window.addEventListener('dragleave',event=>{
-    if(active?.contains(event.target)&&!active.contains(event.relatedTarget))leave()
+    const node=active==='near'?pet:active
+    if(node?.contains(event.target)&&!node.contains(event.relatedTarget))leave()
   })
   window.addEventListener('dragend',leave)
   window.addEventListener('drop',event=>{
     event.preventDefault()
-    const hit=target(event)
+    const hit=target(event,position(event))
     leave()
-    if(!hit)return
+    if(hit!==pet&&hit!==inbox)return
     const transfer=event.dataTransfer
     if([...transfer.items].some(item=>item.webkitGetAsEntry?.()?.isDirectory)){
       return reject(Error('폴더 안에서 파일을 선택해 주세요.'))

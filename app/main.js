@@ -1,4 +1,5 @@
-import {couplePanel} from './panel.js'
+import {appearance} from './layout.js'
+import {couplePanel,bindAppearance} from './panel.js'
 import {connectDrop} from './drop.js'
 import {inside,plan,join,category} from './files.js'
 import {dayOf,briefFor,validDay,linkInfo} from './archive.js'
@@ -7,6 +8,7 @@ import {player} from './player.js'
 import {preview,exportPreview} from './preview.js'
 import {signs,paintSign} from './sign.js'
 import {durationOf} from './animate.js'
+import {tap} from './feedback.js'
 import {icon} from './icons.js'
 
 const $=id=>document.getElementById(id)
@@ -17,26 +19,36 @@ if(mac){
   for(const id of ['reveal','quit','quickSources','openSources','openSchedule'])$(id).hidden=false
 }
 const dida=player($('character'),$('still'))
-const placePanel=couplePanel(mac,stage,pet,box,dida)
+const panel=couplePanel(mac,stage,pet,box,dida)
 $('quickDrive').prepend(icon(mac?'drive':'folder'))
 $('quickDrive').querySelector('span').textContent=mac?'Google Drive':'저장 폴더'
-mac?.onNearby((x,y)=>{if(!holding&&!pet.hasAttribute('data-receiving'))dida.point(x,y)})
+mac?.onNearby((x,y)=>{if(!holding&&!pet.matches('[data-receiving],[data-anticipating]'))dida.point(x,y)})
 let state={items:[],label:''},parent='',page='home',busy=false
 let toastTimer,holding=false,demoTimer,sourceId,shortcut=false
-const preferences={track:true,frequency:'normal',auto:false,daily:false}
+const preferences={...appearance(),track:true,feedbackSound:true,frequency:'normal',auto:false,daily:false}
 try{
   const saved=JSON.parse(localStorage.getItem('dida-preferences'))||{}
   if([...$('frequency').options].some(opt=>opt.value===saved.frequency))preferences.frequency=saved.frequency
-  for(const id of ['track','auto','daily'])if(typeof saved[id]==='boolean')preferences[id]=saved[id]
+  Object.assign(preferences,appearance(saved))
+  for(const id of ['track','auto','daily','feedbackSound'])if(typeof saved[id]==='boolean')preferences[id]=saved[id]
 }catch{}
 function applySettings(save=false){
   $('frequency').value=preferences.frequency
   $('track').checked=preferences.track
+  $('feedbackSound').checked=preferences.feedbackSound
   dida.configure?.(preferences)
-  if(save)try{localStorage.setItem('dida-preferences',JSON.stringify(preferences))}
+  if(save)saveSettings()
+}
+function saveSettings(){
+  try{localStorage.setItem('dida-preferences',JSON.stringify(preferences))}
   catch{message('이번 실행에만 적용돼요')}
 }
 applySettings()
+bindAppearance(preferences,panel.preview,saveSettings)
+$('feedbackSound').onchange=()=>{
+  preferences.feedbackSound=$('feedbackSound').checked
+  saveSettings()
+}
 $('frequency').onchange=()=>{
   preferences.frequency=$('frequency').value
   applySettings(true)
@@ -86,9 +98,13 @@ function shortLocation(){
   return state.external?state.label.split('/').slice(-2).map(x=>x.trim()).join(' / '):state.label
 }
 
-function message(text,ms=2100){
+function message(text,ms=2100,receipt=false){
   clearTimeout(toastTimer)
-  $('notice').textContent=text
+  $('notice').replaceChildren(item('span',text))
+  if(receipt){
+    $('notice').prepend(icon('acorn'))
+    if(preferences.feedbackSound)tap()
+  }
   $('notice').hidden=!text
   toastTimer=setTimeout(()=>$('notice').hidden=true,ms)
 }
@@ -108,13 +124,14 @@ function item(tag,text,cls){
 }
 // A single path per task. Refreshing a view never navigates or resets a form.
 const titles={
-  preferences:'디다 설정',drive:'저장 및 정리',behavior:'캐릭터',schedule:'브리프 예약',
+  preferences:'디다 설정',appearance:'크기와 투명도',drive:'저장 및 정리',behavior:'캐릭터',schedule:'브리프 예약',
   connections:'자동 수집',connection:'수집 설정',sourceForm:'수집할 곳 추가',
   shareForm:'링크 추가',brief:'데일리 브리프',make:'새 폴더',
   migration:'폴더에 저장',account:'계정 관리',oauthSetup:'Google Drive 연결'
 }
 const views=[...box.querySelectorAll('[data-page]')]
 const parents={
+  appearance:['preferences','openAppearance'],
   drive:['preferences','prefsStorage'],behavior:['preferences','openCharacter'],
   schedule:['preferences','openSchedule'],connections:['preferences','openSources'],
   connection:['connections'],account:['drive','manage'],migration:['drive','chooseFolder'],
@@ -381,7 +398,9 @@ function renderBrief(){
       button.onclick=()=>run(mac?'openEntry':'file',{id:entry.id})
       row.append(button)
       if(entry.url||entry.sourceId&&state.sources?.some(x=>x.id===entry.sourceId)){
-        const open=item('button','↗','origin')
+        const open=item('button','','origin')
+        open.append(icon('original'))
+        open.setAttribute('aria-label',entry.name+' 원본 열기')
         open.title=entry.name+' 원본 열기'
         open.onclick=()=>mac?run('openEntry',{id:entry.id,origin:true}):window.open(entry.url,'_blank','noopener,noreferrer')
         row.append(open)
@@ -434,7 +453,7 @@ function toggle(open){
     stage.style.removeProperty('--y')
     pet.focus({preventScroll:true})
   }
-  placePanel()
+  panel.place()
 }
 const command=mac?.command||preview
 async function run(cmd,args={}){
@@ -462,12 +481,12 @@ async function run(cmd,args={}){
       const where=args.auto&&types.size===1?[...types][0]:parent?parent.split('/').at(-1):shortLocation()
       const count=args.files.length-(result.skipped||0)
       if(!count)message('이미 보관한 파일이에요')
-      else if(state.cloud)message('기기 저장 · '+count+'개 전송 대기')
-      else message((isDaily()?'날짜별 보관':where)+' · '+count+'개 저장'+(result.skipped?' · 중복 '+result.skipped+'개 제외':''))
+      else if(state.cloud)message('기기 저장 · '+count+'개 전송 대기',2800,true)
+      else message(count+'개 저장 · '+(isDaily()?'날짜별 보관':where)+(result.skipped?' · 중복 '+result.skipped+'개 제외':''),2800,true)
     }
     if(cmd==='report')message(mac?(state.cloud?'Drive에 브리프 저장 완료':'브리프 저장 완료'):'브리프 내려받기')
     if(cmd==='share'){
-      message(result.skipped?'이미 보관한 링크예요':state.cloud?'링크 저장 · Drive 전송 대기':'링크를 보관했어요')
+      message(result.skipped?'이미 보관한 링크예요':state.cloud?'링크 1개 저장 · Drive 전송 대기':'링크 1개 저장',2800,!result.skipped)
       $('shareForm').reset()
     }
     if(cmd==='sourcePause')message(args.paused?'자동 수집을 멈췄어요':'다시 살펴볼게요')
@@ -482,6 +501,8 @@ async function run(cmd,args={}){
     if(cmd==='sourceAdd'||cmd==='sourceRemove')render(state.sources.length?'connections':parents.connections[0])
     else if(['mkdir','organize','share','connect','local','authorize','google','disconnect'].includes(cmd))render()
     else render(page)
+    if(cmd==='add')return args.files.length-(result.skipped||0)
+    if(cmd==='share')return !result.skipped
     return true
   }catch(e){
     if(['add','share','sourceAdd','sourceSync'].includes(cmd))message('')
@@ -514,6 +535,7 @@ $('quickDrive').onclick=()=>{
   parents.oauthSetup=['home','quickDrive']
   render('oauthSetup')
 }
+$('openAppearance').onclick=()=>render('appearance')
 $('openCharacter').onclick=()=>render('behavior')
 $('openSchedule').onclick=()=>render('schedule')
 $('authorize').onclick=()=>run('authorize')
@@ -554,7 +576,7 @@ mac?.onFound(({root,added,found,cloud})=>{
   dida.act('scout')
   const before=lastDrop
   setTimeout(()=>{
-    if(before===lastDrop&&!holding&&!grab&&box.hidden&&preferences.frequency!=='off'&&!pet.hasAttribute('data-receiving'))dida.act('cache')
+    if(before===lastDrop&&!holding&&!grab&&box.hidden&&preferences.frequency!=='off'&&!pet.matches('[data-receiving],[data-anticipating]'))dida.act('cache')
   },durationOf.scout*1000)
 })
 mac?.onUpdate(next=>{
@@ -613,7 +635,7 @@ function aim(e,files=false){
   dida.point(((e.clientX-b.x)/b.width-.41)*1.64,(.48-(e.clientY-b.y)/b.height)*1.64,files)
 }
 window.addEventListener('pointermove',e=>{
-  if(!grab||!box.hidden){if(!pet.hasAttribute('data-receiving')&&!holding)aim(e);return}
+  if(!grab||!box.hidden){if(!pet.matches('[data-receiving],[data-anticipating]')&&!holding)aim(e);return}
   if(!moved&&Math.hypot(e.screenX-grab.sx,e.screenY-grab.sy)<5)return
   moved=true
   if(grab.rotate){
@@ -646,7 +668,7 @@ connectDrop(pet,$('inbox'),dida,accept,error,()=>!busy,async url=>{
   const [ok]=await Promise.all([
     run('share',{url,...filingArgs()}),displaySigns(signs([file]),id)
   ])
-  if(id===lastDrop)releaseSigns(ok?'stash':'look')
+  if(id===lastDrop)releaseSigns(ok?'stash':'look','scout')
 })
 $('input').onchange=e=>{accept([...e.target.files]);e.target.value=''}
 
@@ -682,12 +704,14 @@ async function accept(files){
   endDemo()
   message(files.length+'개 저장 중…',60000)
   // Keep the whole batch together for storage. Only the placards are grouped.
+  const groups=signs(files)
   const [saved]=await Promise.all([
-    run('add',{files,...filingArgs()}),displaySigns(signs(files),id)
+    run('add',{files,...filingArgs()}),displaySigns(groups,id)
   ])
-  if(id===lastDrop)releaseSigns(saved?'stash':'look')
+  const reaction=groups.length===1?({'사진':'wash','PDF':'cache','문서':'cache','동영상':'scout'}[groups[0].label]||'snack'):'cache'
+  if(id===lastDrop)releaseSigns(saved?'stash':'look',reaction)
 }
-function releaseSigns(action){
+function releaseSigns(action,reaction){
   lastDrop++
   holding=false
   delete pet.dataset.sign
@@ -698,6 +722,6 @@ function releaseSigns(action){
     $('still').hidden=false
   }
   dida.stop()
-  dida.act(action||'')
+  dida.act(action||'',false,reaction)
 }
 run('status')

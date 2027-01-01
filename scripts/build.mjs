@@ -9,7 +9,7 @@ async function bundle(){
   await mkdir('dist',{recursive:true})
   const result = await build({
     entryPoints:['app/main.js'], bundle:true, target:'es2022', format:'iife',
-    minify:true, write:false, legalComments:'inline'
+    loader:{'.svg':'text'}, minify:true, write:false, legalComments:'inline'
   })
   await copyFile('app/index.html','dist/index.html')
   await copyFile('app/style.css','dist/style.css')
@@ -24,6 +24,8 @@ for(const name of ['dida.png','grip.png'])await copyFile('app/assets/'+name,'dis
 await copyFile('node_modules/three/LICENSE','dist/THREE-LICENSE.txt')
 await copyFile('node_modules/exifr/LICENSE','dist/EXIFR-LICENSE.txt')
 await copyFile('node_modules/@noble/hashes/LICENSE','dist/HASHES-LICENSE.txt')
+const iconLicenses=['app/icons/SOURCES.txt','app/icons/TABLER-LICENSE.txt','node_modules/lucide/LICENSE']
+await writeFile('dist/ICONS-LICENSE.txt',(await Promise.all(iconLicenses.map(p=>readFile(p,'utf8')))).join('\n'))
 await bundle()
 if(process.argv.includes('--serve')){
   let timer

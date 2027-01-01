@@ -28,25 +28,39 @@ button:hover{background-color:var(--hover)}
 button:enabled:active{transform:scale(.966)}
 button:disabled{opacity:.48;cursor:default}
 :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-svg{display:block;flex:none;width:19px;height:19px}
-#stage{height:100dvh;display:flex;align-items:center;justify-content:center}
-#squirrel{width:min(96vw,75dvh,570px);aspect-ratio:1;background:transparent;position:relative;flex:none;cursor:grab;touch-action:none;isolation:isolate;transition:none}
+.icon{display:block;flex:none;width:19px;height:19px;align-self:center;pointer-events:none}
+.icon-acorn{stroke:#763f22}
+.icon-acorn path:first-child{fill:#e9a54f}
+.icon-acorn path:last-child{fill:#a76031}
+.icon-finder{stroke:#175482}
+.icon-finder path:first-child{fill:#8bd3ff;stroke:#338bd6}
+@media(prefers-color-scheme:dark){
+  .icon-acorn{stroke:#fac881}
+  .icon-acorn path:first-child{fill:#bb692a}
+}
+#stage{--panel-scale:1;--pet-scale:1;height:100dvh;display:flex;align-items:center;justify-content:center}
+#squirrel{width:min(96vw,90dvh,75dvh * var(--pet-scale),570px * var(--pet-scale));opacity:var(--pet-opacity,1);aspect-ratio:1;background:transparent;position:relative;flex:none;cursor:grab;touch-action:none;isolation:isolate;transition:none}
 #squirrel:focus-visible{border-radius:50%}
 #squirrel:enabled:active{cursor:grabbing;transform:none}
 #squirrel img,#character{display:block;width:100%;height:100%;pointer-events:none;position:absolute;inset:0}
 #still.face-right{transform:scaleX(-1)}
 #fallbackSign{position:absolute;left:32.6%;top:44.4%;width:15.6%;height:15.6%;pointer-events:none}
 #notice{position:absolute;max-width:94%;width:max-content;top:-14px;left:50%;transform:translateX(-50%);font-size:12px;background:var(--paper);color:var(--ink);box-shadow:0 4px 12px #03181028,0 0 0 1px var(--rim);font-weight:600;padding:6px 12px;border-radius:16px;pointer-events:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#squirrel[data-receiving] :is(#character,#still){filter:drop-shadow(0 0 6px #56e4bfaa)}
+#notice{display:flex;align-items:center;gap:var(--u);font-variant-numeric:tabular-nums}
+#notice span{overflow:hidden;text-overflow:ellipsis}
+#notice .icon{width:16px;height:16px}
+#squirrel[data-anticipating] :is(#character,#still){filter:drop-shadow(0 0 6px #61dab675)}
+#squirrel[data-receiving] :is(#character,#still,#grip){filter:drop-shadow(0 0 9px #56e4bfcc) drop-shadow(0 0 2px #effffa91)}
 #stage[data-busy] #box{pointer-events:none;cursor:wait}
 
 /* Web layout. Keep the two objects in one row, with their feet level. */
-#stage.open{display:grid;align-content:center;grid-template-columns:auto auto;align-items:end;--pet:min(46vw,68dvh,465px)}
+#stage.open{display:grid;align-content:center;grid-template-columns:auto auto;align-items:end;--pet:min(100vw - var(--panel-width) * var(--panel-scale) - 28px,86dvh,46vw * var(--pet-scale),68dvh * var(--pet-scale),465px * var(--pet-scale))}
 .open #squirrel{width:var(--pet);order:2}
-#popover{width:min(348px,calc(100vw - 32px));position:relative;z-index:3;margin:0 calc(var(--pet)*-.14) calc(var(--pet)*.039) 0}
+#popover{width:var(--panel-width);zoom:var(--panel-scale);opacity:var(--panel-opacity,1);position:relative;z-index:3;
+  margin:0 calc(var(--pet) * -.16 / var(--panel-scale)) calc(var(--pet) * .038 / var(--panel-scale)) 0}
 #box{
   color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.018em;
-  max-height:calc(100dvh - 48px);overflow:auto;padding:var(--inset);padding-bottom:var(--space);
+  max-height:calc((100dvh - 48px) / var(--panel-scale));overflow:auto;padding:var(--inset);padding-bottom:var(--space);
   scrollbar-width:thin;scrollbar-color:var(--line) transparent;border-radius:var(--radius);
   background:
     radial-gradient(ellipse 84% 58% at 7% -12%,rgb(255 255 255 / var(--sheen)),transparent),
@@ -70,20 +84,20 @@ svg{display:block;flex:none;width:19px;height:19px}
 .tail{position:absolute;top:calc(var(--tip,60%) - 16px);right:-15px;width:16px;height:32px;pointer-events:none;fill:rgb(var(--tint) / .84);stroke:var(--rim);stroke-width:1px;filter:drop-shadow(2px 3px 2px #0e22221c)}
 @keyframes appear{from{opacity:.35}}
 @media(max-width:680px){
-  #stage.open{--pet:min(62vw,35dvh);grid-template-columns:auto;justify-items:center;gap:var(--inset)}
+  #stage.open{--pet:min(92vw,43dvh,62vw * var(--pet-scale),35dvh * var(--pet-scale));grid-template-columns:auto;justify-items:center;gap:var(--inset)}
   .open #squirrel{order:0}
   #popover{margin:0}
-  #box{max-height:calc(100dvh - var(--pet) - 44px)}
+  #box{max-height:calc((100dvh - var(--pet) - 44px) / var(--panel-scale))}
   .tail{top:-23px;right:48%;transform:rotate(-90deg)}
 }
 
 /* Desktop. Only the measured panel has an NSGlassEffectView behind it. */
 .native #stage{display:block}
-.native #squirrel{position:absolute;left:var(--x,0px);top:var(--y,31px);width:238px}
+.native #squirrel{position:absolute;left:var(--x,0px);top:var(--y,var(--headroom));width:var(--pet-size)}
 .native #notice{top:-26px}
-.native #popover{position:absolute;left:20px;bottom:9px;margin:0}
-.native .right-panel #popover{left:auto;right:20px}
-.native #box{max-height:440px}
+.native #popover{position:absolute;left:calc(var(--inset-x) / var(--panel-scale));bottom:10px;margin:0}
+.native .right-panel #popover{left:auto;right:calc(var(--inset-x) / var(--panel-scale))}
+.native #box{max-height:var(--max-panel-height)}
 .native .tail{top:calc(var(--tip,60%) - 16px);left:auto;right:-15px;transform:none}
 .native .right-panel .tail{left:-15px;right:auto;transform:scaleX(-1)}
 body:is([data-material=glass],[data-material=vibrancy]) #box{
@@ -95,13 +109,13 @@ body:is([data-material=glass],[data-material=vibrancy]) #box{
 
 /* Header and shared controls */
 header,.row,.tools,.between,.file,.check{display:flex;align-items:center;gap:var(--gap)}
-header{height:40px;gap:var(--u);margin-bottom:var(--inset)}
+header{height:40px;gap:var(--u);margin-bottom:var(--space)}
 header>button{width:32px;height:32px;flex:none;color:var(--muted);border-radius:50%}
 header>button:hover{background-color:var(--field);color:var(--ink)}
 #quit:hover{color:var(--danger)}
 #close{background-color:var(--surface);margin-left:var(--u);box-shadow:inset 0 1px var(--rim),0 1px 3px #0000000a}
 #close:hover{background-color:var(--field)}
-#close svg{width:17px}
+header .icon{width:19px;height:19px}
 #back{margin-left:-6px;margin-right:var(--u)}
 .brand{width:36px;margin-right:var(--u);display:grid;place-items:center}
 .brand svg{width:32px;height:32px;transform:rotate(-16deg);filter:drop-shadow(0 2px 1px #3d1e1421)}
@@ -131,7 +145,7 @@ p{margin:var(--space) var(--u);line-height:1.6;word-break:keep-all;overflow-wrap
 .row small,.row i,.row select,.row input{margin-left:auto}
 .row small{font-weight:450;min-width:0;max-width:54%}
 .row small+i{margin-left:0}
-.row i svg,.connection>svg,.file svg:last-child{width:15px;color:var(--muted)}
+.row i svg,.connection>svg,.file svg:last-child{width:16px;height:16px;color:var(--muted)}
 label{cursor:pointer}
 input:not([type]),input[type=url],input[type=password],textarea,select,#at{
   width:100%;min-width:0;display:block;padding:9px 10px;background-color:var(--field);border:1px solid var(--line);
@@ -153,31 +167,28 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
 #files,#briefRows,#connectionsList{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .group .row:focus-visible,.file:focus-visible,.connection:focus-visible{outline-offset:-3px}
 
-/* One working drop target even while browsing existing files. */
-#inbox{position:relative;border-radius:18px;background-color:var(--surface)}
-#dropzone{height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--gap);font-size:13px;color:var(--muted);font-weight:520;border-radius:inherit;border:1.4px dashed color-mix(in srgb,var(--accent) 46%,transparent);pointer-events:none;transition:transform .32s var(--spring),background .16s,box-shadow .2s}
-.pocket{width:70px;height:49px;filter:drop-shadow(0 3px 3px #0e413a21)}
-.pocket .paper,.pocket .arrow{transition:transform .32s var(--spring);transform-origin:50% 60%}
-#inbox:not([data-receiving]):hover #dropzone{transform:scale(1.01);background-color:var(--surface);box-shadow:0 0 12px #55c7ae26}
-#inbox:hover .paper{transform:translateY(-3px)}
-#inbox:hover .arrow{transform:translateY(1px)}
+/* The companion receives files. The quiet hint also accepts a drop. */
+#inbox{position:relative;border-radius:12px;color:var(--muted)}
+#dropzone{min-height:32px;display:flex;align-items:center;justify-content:center;gap:var(--gap);
+  border-radius:inherit;font-size:12px;font-weight:500;pointer-events:none;transition:background .16s}
+#dropzone .icon{width:16px;height:16px;color:var(--accent)}
+#inbox:hover #dropzone,#inbox.populated{background:var(--surface)}
 #inbox.populated #dropzone{display:none}
-#inbox[data-receiving] #dropzone{display:flex;position:absolute;inset:0;height:auto;z-index:1;background:color-mix(in srgb,var(--paper),#80e7be 25%);border:2px solid var(--accent);box-shadow:0 0 0 4px #58c9bc31,0 0 22px #46af8c66;transform:scale(1.024);color:var(--accent);animation:receive .3s var(--spring)}
-#inbox.populated[data-receiving] #dropzone{flex-direction:row}
-#inbox.populated[data-receiving] .pocket{width:44px;height:36px}
+#inbox[data-receiving]{min-height:32px}
+#inbox[data-receiving] #dropzone{display:flex;position:absolute;inset:0;background:color-mix(in srgb,var(--paper),#80e7be 20%);
+  outline:1px dashed var(--accent);box-shadow:0 0 12px #46af8c40;color:var(--accent);animation:receive .3s var(--spring)}
 #inbox[data-receiving] #files{visibility:hidden}
-#inbox[data-receiving]:not(.populated){height:112px}
-#inbox[data-receiving] .arrow{transform:translateY(2px) scale(1.08)}
-@keyframes receive{from{transform:scale(.98)}to{transform:scale(1.024)}}
-.tools{margin:var(--space) 0 var(--gap)}
+@keyframes receive{from{transform:scale(.98)}to{transform:scale(1)}}
+.tools{margin:var(--gap) 0}
 .tools button{flex:1;gap:6px;font-size:13px;font-weight:580;min-height:40px;white-space:nowrap;border-radius:20px}
-.tools #pick{flex:1.32}
+.tools #pick{flex:1.2}
+.tools #oneLink{flex:1.14}
 .tools svg{width:17px;height:17px}
-.tools #pick svg{width:19px;height:19px;stroke-width:2.2}
+.tools #pick svg{width:19px;height:19px}
 .shortcuts{display:flex;align-items:stretch;gap:var(--u)}
 .shortcuts button{position:relative;flex:1 1 0;min-width:0;height:64px;flex-direction:column;gap:6px;color:var(--muted);font-size:12px;white-space:nowrap;font-weight:540}
 .shortcuts button:hover{background-color:var(--surface);color:var(--ink)}
-.shortcuts svg{width:21px;height:21px;color:var(--accent);stroke-width:1.7}
+.shortcuts svg{width:20px;height:20px;color:var(--accent)}
 .shortcuts button.connected:after{content:"";position:absolute;top:10px;left:calc(50% + 12px);width:6px;height:6px;border-radius:50%;background:#26ab80;box-shadow:0 0 0 1px var(--rim)}
 #files:empty{display:none}
 #files{max-height:148px;min-height:78px;padding:var(--u);border-radius:inherit}
@@ -191,6 +202,14 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
 
 /* Preferences, sources and brief */
 #loginSetting{margin-top:var(--gap)}
+#appearance fieldset{margin:0;padding:var(--space);border:none;min-width:0}
+#appearance fieldset+fieldset{margin-top:var(--space)}
+#appearance legend{float:left;width:100%;font-size:13px;font-weight:650;margin-bottom:var(--u);padding:0}
+#appearance label{clear:both;display:grid;align-items:center;grid-template-columns:40px 1fr 48px;gap:var(--gap);height:36px;font-size:12px;color:var(--muted)}
+#appearance input{accent-color:var(--primary);width:100%;min-width:0;margin:0;cursor:pointer;height:28px;touch-action:none}
+#appearance output{text-align:right;font-weight:580;color:var(--ink)}
+#resetAppearance{margin-top:var(--gap);font-size:12px}
+#resetAppearance .icon{width:16px;height:16px}
 #play{width:96px;flex:none}
 #play.playing{box-shadow:0 0 0 4px #80d9bb45}
 #play svg{width:15px;height:15px}
@@ -241,7 +260,6 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
-  button:enabled:active,#inbox[data-receiving] #dropzone,#inbox:not([data-receiving]):hover #dropzone,
-  #inbox .pocket :is(.arrow,.paper){transform:none}
+  button:enabled:active,#inbox[data-receiving] #dropzone{transform:none}
   input[role=switch]:active:before{scale:1}
 }

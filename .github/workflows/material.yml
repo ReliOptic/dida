@@ -2,7 +2,7 @@ name: AppKit panel
 on:
   push:
     branches-ignore: [main]
-    paths: ['app/panel.js', 'desktop/glass.m', 'desktop/material.cjs', 'scripts/glass.mjs', 'test/material.mjs', '.github/workflows/material.yml']
+    paths: ['app/**', 'desktop/**', 'scripts/**', 'package*.json', 'test/**', '.github/workflows/material.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,3 +35,12 @@ jobs:
             export DIDA_BUNDLE="$PWD/release/Dida-darwin-$(node -p process.arch)/Dida.app/Contents/MacOS/Dida"
             node test/material.mjs
           fi
+
+      - name: Save transparent renderer captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dida-panel-${{ matrix.os }}
+          path: test-results/appkit
+          if-no-files-found: error
+          retention-days: 30

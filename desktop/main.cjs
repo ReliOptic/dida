@@ -6,34 +6,21 @@ const {Library}=require('./store.cjs')
 const {Service,friendly}=require('./service.cjs')
 const {linkInfo,sharedNote}=require('../app/archive.js')
 
-const size=238, panel=336, tall=472, headroom=31
+const {appearance,fit,layout,petBase,headroom}=require('../app/layout.js')
+let visual=appearance(),position
 let win, library, service, anchor, panelOpen=false, dragging
 let queue=Promise.resolve()
 if(!app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance',()=>win?.show())
 
-function fit(rect,area){
-  return {
-    ...rect,
-    x:Math.max(area.x,Math.min(rect.x,area.x+area.width-rect.width)),
-    y:Math.max(area.y,Math.min(rect.y,area.y+area.height-rect.height))
-  }
-}
-function showPanel(open){
-  if(panelOpen===open)return
+function resize(open=panelOpen){
+  if(!panelOpen)anchor=win.getBounds()
+  const work=screen.getDisplayMatching(anchor).workArea
+  const side=panelOpen&&open?position.left:undefined
+  position=layout(work,anchor,visual,open,side)
   panelOpen=open
-  if(!open){
-    win.setBounds(anchor)
-    return
-  }
-  anchor=win.getBounds()
-  const area=screen.getDisplayMatching(anchor).workArea
-  const left=anchor.x-area.x>=panel
-  const bounds=fit({x:anchor.x-(left?panel:0),y:anchor.y+headroom+size-tall,width:size+panel,height:tall},area)
-  win.setBounds(bounds)
-  win.webContents.send('panel-position',{
-    x:anchor.x-bounds.x,y:anchor.y+headroom-bounds.y,left
-  })
+  win.setBounds(position.bounds,false)
+  win.webContents.send('panel-position',position)
 }
 
 async function run(command,payload){
@@ -135,7 +122,8 @@ async function run(command,payload){
 
 function initWindow(){
   const area=screen.getPrimaryDisplay().workArea
-  anchor={width:size,height:size+headroom,x:area.x+area.width-size-36,y:area.y+area.height-size-headroom-32}
+  anchor=fit({width:petBase,height:petBase+headroom,
+    x:area.x+area.width-petBase-36,y:area.y+area.height-petBase-headroom-32},area)
   win=new BrowserWindow({
     ...anchor,show:false,frame:false,transparent:true,backgroundColor:'#00000000',
     hasShadow:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,fullscreenable:false,
@@ -147,6 +135,13 @@ function initWindow(){
   win.webContents.on('will-attach-webview',e=>e.preventDefault())
   win.once('ready-to-show',()=>win.showInactive())
   win.loadFile(path.join(__dirname,'../dist/index.html'))
+  const refit=()=>resize()
+  screen.on('display-metrics-changed',refit)
+  screen.on('display-removed',refit)
+  win.once('closed',()=>{
+    screen.off('display-metrics-changed',refit)
+    screen.off('display-removed',refit)
+  })
   const surface=require('./material.cjs').material(win,require('electron'))
   const trusted=e=>e.sender===win.webContents && e.senderFrame===win.webContents.mainFrame
   let pending=false
@@ -175,7 +170,11 @@ function initWindow(){
     switch(cmd){
       case 'menu':
         if(!data)surface(null)
-        showPanel(!!data)
+        resize(!!data)
+        break
+      case 'appearance':
+        visual=appearance(data)
+        resize()
         break
       case 'surface':if(panelOpen)surface(data);break
       case 'exit':app.quit();break
@@ -198,7 +197,8 @@ function initWindow(){
       if(win.isDestroyed())return clearInterval(watch)
       if(panelOpen||dragging)return
       const p=screen.getCursorScreenPoint(), b=win.getBounds()
-      const x=(p.x-b.x)/size, y=(p.y-b.y-headroom)/size, key=p.x+' '+p.y
+      const size=b.width
+      const x=(p.x-b.x)/size, y=(p.y-b.y-headroom)/size, key=x+' '+y
       if(previous!==key&&x>-.6&&x<1.6&&y>-.6&&y<1.6){
         win.webContents.send('nearby',(x-.41)*1.5,(.5-y)*1.5)
       }

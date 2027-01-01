@@ -1,44 +1,71 @@
-// The actor and panel share a transparent window. Anchor the panel to the
-// feet when there's room, and keep its point aimed at the chest near edges.
+import {appearance,ranges,clamp,petBase,panelBase,panelHeight,headroom,inset} from './layout.js'
+
+// Keep the character, measured glass surface and arrow in the same system
+// of screen points. CSS zoom lays out text at the selected scale.
 export function couplePanel(mac,stage,pet,box,dida){
   const popover=box.parentElement
   const reduce=matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)')
-  let last='',left=true
-  const clamp=(v,low,high)=>Math.max(low,Math.min(high,v))
+  const stacked=matchMedia('(max-width: 680px)')
+  const set=(name,v)=>stage.style.setProperty('--'+name,v)
+  set('panel-width',panelBase+'px')
+  set('pet-size',petBase+'px')
+  set('headroom',headroom+'px')
+  set('inset-x',inset+'px')
+  let last='',position,values=appearance()
   function place(){
     if(box.hidden){
       last=''
       dida.companion?.(0)
       return
     }
-    // Opening the widget sends a resize and a separate anchor event. Do not
-    // attach an underlay at the old collapsed window's dimensions.
-    if(mac&&(innerWidth<348||!stage.style.getPropertyValue('--x')))return
-    const b=pet.getBoundingClientRect()
-    const h=box.offsetHeight
-    const stacked=!mac&&matchMedia('(max-width: 680px)').matches
-    dida.companion?.(stacked?0:left?-1:1)
+    // A window resize and its IPC message can arrive in either order.
+    if(mac&&(!position?.open||innerWidth!==position.bounds.width||innerHeight!==position.bounds.height))return
+    const scale=mac?position.scale:Math.min(values.panelScale,(innerWidth-32)/panelBase)
+    const column=!mac&&stacked.matches
+    set('panel-scale',scale)
+    dida.companion?.(column?0:position?.left===false?1:-1)
+    const petRect=pet.getBoundingClientRect()
+    const chest=petRect.top+petRect.height*.43
+    const guard=32*scale
     if(mac){
-      const bottom=clamp(innerHeight-b.bottom+9,9,innerHeight-h-12)
-      popover.style.bottom=bottom+'px'
+      const h=box.getBoundingClientRect().height
+      // With a large pet and small menu the chest can be above the menu.
+      // Lift the menu just enough to keep the tail off the rounded corners.
+      const base=innerHeight-petRect.bottom+petRect.height*.038
+      const bottom=clamp(clamp(base,innerHeight-chest-h+guard,innerHeight-chest-guard),10,innerHeight-h-12)
+      popover.style.bottom=Math.round(bottom)/scale+'px'
     }
-    const rect=box.getBoundingClientRect()
-    const tip=clamp(b.top+b.height*.43-rect.top,36,h-36)
-    popover.style.setProperty('--tip',tip+'px')
+    const r=box.getBoundingClientRect()
+    popover.style.setProperty('--tip',clamp(chest-r.top,guard,r.height-guard)/scale+'px')
     if(!mac)return
-    const radius=parseFloat(getComputedStyle(box).borderRadius)
-    const bounds=reduce.matches?null:[rect.x,rect.y,rect.width,rect.height,radius].map(Math.round)
-    const key=JSON.stringify(bounds)
+    const radius=parseFloat(getComputedStyle(box).borderRadius)*scale
+    const surface=reduce.matches?null:[...[r.x,r.y,r.width,r.height,radius].map(Math.round),values.panelOpacity]
+    const key=JSON.stringify(surface)
     if(key!==last){
-      mac.widget('surface',bounds)
+      mac.widget('surface',surface)
       last=key
     }
   }
+  function preview(settings){
+    const next=appearance(settings)
+    const resized=!position||values.petScale!==next.petScale||values.panelScale!==next.panelScale
+    values=next
+    set('pet-opacity',values.petOpacity)
+    set('panel-opacity',values.panelOpacity)
+    set('pet-scale',values.petScale)
+    if(mac&&resized)mac.widget('appearance',values)
+    else place()
+  }
   mac?.onPosition(pos=>{
-    left=pos.left
-    stage.style.setProperty('--x',pos.x+'px')
-    stage.style.setProperty('--y',pos.y+'px')
-    stage.classList.toggle('right-panel',!left)
+    position=pos
+    set('pet-size',pos.size+'px')
+    set('x',pos.x+'px')
+    set('y',pos.y+'px')
+    if(pos.open){
+      set('panel-scale',pos.scale)
+      set('max-panel-height',Math.min(panelHeight,(pos.bounds.height-headroom)/pos.scale)+'px')
+      stage.classList.toggle('right-panel',!pos.left)
+    }
     last=''
     place()
   })
@@ -48,5 +75,36 @@ export function couplePanel(mac,stage,pet,box,dida){
   observer.observe(pet)
   reduce.addEventListener('change',place)
   window.addEventListener('resize',place)
-  return place
+  return {place,preview}
+}
+
+export function bindAppearance(settings,preview,save){
+  const inputs=Object.keys(ranges).map(id=>document.getElementById(id))
+  const factor=v=>v.toFixed(2)+'×'
+  function update(){
+    for(const input of inputs){
+      const v=settings[input.id]
+      input.value=v
+      const label=input.id.endsWith('Scale')?factor(v):Math.round(v*100)+'%'
+      input.setAttribute('aria-valuetext',label)
+      input.nextElementSibling.value=label
+    }
+    document.getElementById('scaleSummary').textContent=factor(settings.petScale)+' / '+factor(settings.panelScale)
+    preview(settings)
+  }
+  for(const input of inputs){
+    const [min,max]=ranges[input.id]
+    Object.assign(input,{min,max,step:.05})
+    input.oninput=()=>{
+      settings[input.id]=input.valueAsNumber
+      update()
+      save()
+    }
+  }
+  document.getElementById('resetAppearance').onclick=()=>{
+    Object.assign(settings,appearance())
+    update()
+    save()
+  }
+  update()
 }

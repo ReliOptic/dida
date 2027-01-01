@@ -7,7 +7,7 @@ import {rm} from 'node:fs/promises'
 for(const arch of ['arm64','x64']){
   const [dir]=await packager({
     dir:'.',out:'release',overwrite:true,name:'Dida',platform:'darwin',arch,
-    appVersion:'0.6.0',buildVersion:'6005',
+    appVersion:'0.6.0',buildVersion:'6006',
     appBundleId:'com.relioptic.dida',appCategoryType:'public.app-category.productivity',
     extendInfo:{
       LSUIElement:true,
@@ -17,7 +17,7 @@ for(const arch of ['arm64','x64']){
     },
     asar:true,icon:'art/Dida.icns',electronZipDir:process.env.ELECTRON_ZIP_DIR,
     ignore:[/^\/dist\/glass\.node$/,/^\/(?!(?:app|desktop|dist)(?:\/|$)|package\.json$)/,
-      /^\/app\/(?!(?:files|archive)\.js$)/,/^\/desktop\/(?![a-z]+\.cjs$)/],
+      /^\/app\/(?!(?:files|archive|layout)\.js$)/,/^\/desktop\/(?![a-z]+\.cjs$)/],
     prune:false
   })
   if(process.platform==='darwin'){

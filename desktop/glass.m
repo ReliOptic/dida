@@ -46,31 +46,38 @@ static const char *updateSurface(NSView *host, double *p) {
   }
   if ([surface isKindOfClass:NSVisualEffectView.class]) surface.layer.cornerRadius = radius;
   surface.frame = frame;
+  surface.alphaValue = p[5];
   if (!surface.superview) {
     [host addSubview:surface positioned:NSWindowBelow relativeTo:nil];
     objc_setAssociatedObject(host, &surfaceKey, surface, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   }
   [CATransaction commit];
-  return surface.window && surface.superview == host && !NSIsEmptyRect(frame) ? material : "off";
+  const BOOL attached = surface.window && surface.superview == host && !NSIsEmptyRect(frame);
+  const BOOL aligned = NSEqualRects(surface.frame, frame) && fabs(surface.alphaValue - p[5]) < 0.001;
+  return attached && aligned ? material : "off";
 }
 
 static napi_value update(napi_env env, napi_callback_info info) {
-  size_t argc = 6, length = 0;
-  napi_value args[6], result;
+  size_t argc = 7, length = 0;
+  napi_value args[7], result;
   void *buffer = NULL, *handle = NULL;
-  double p[5];
+  double p[6];
   if (![NSThread isMainThread] ||
-      napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok || argc != 6 ||
+      napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok || argc != 7 ||
       napi_get_buffer_info(env, args[0], &buffer, &length) != napi_ok || length != sizeof(handle)) {
     napi_throw_type_error(env, NULL, "Expected an Electron window on the main thread");
     return NULL;
   }
   memcpy(&handle, buffer, sizeof(handle));
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 6; i++) {
     if (napi_get_value_double(env, args[i+1], &p[i]) != napi_ok || !isfinite(p[i])) {
       napi_throw_type_error(env, NULL, "Invalid panel geometry");
       return NULL;
     }
+  }
+  if (p[5] < 0.25 || p[5] > 1) {
+    napi_throw_range_error(env, NULL, "Invalid panel opacity");
+    return NULL;
   }
   @autoreleasepool {
     NSView *host = (__bridge NSView *)handle;
