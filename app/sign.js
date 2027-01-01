@@ -3,6 +3,7 @@ import {category} from './files.js'
 export function kind(file){
   const ext=file.name.split('.').at(-1).toLowerCase()
   const type=(file.type||'').toLowerCase()
+  if(type==='text/uri-list'||ext==='webloc'||ext==='url')return '링크'
   if(type==='application/pdf'||ext==='pdf')return 'PDF'
   if(type.startsWith('image/')||category(file.name)==='이미지')return '사진'
   if(type.startsWith('video/'))return '동영상'

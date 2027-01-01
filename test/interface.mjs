@@ -54,6 +54,27 @@ try{
   await ready()
   await click('squirrel')
   await check('home')
+  const invalid=await page.evaluate(()=>[...document.querySelectorAll('svg.icon')].filter(svg=>{
+    if(svg.getAttribute('viewBox')!=='0 0 24 24')return true
+    if(svg.classList.contains('icon-drive'))return false
+    const style=getComputedStyle(svg)
+    return parseFloat(style.strokeWidth)!==1.75||style.strokeLinecap!=='round'||style.strokeLinejoin!=='round'
+  }).map(svg=>svg.getAttribute('class')))
+  assert.deepEqual(invalid,[])
+  assert(await page.locator('#inbox').evaluate(el=>el.offsetHeight<=36))
+  // Force an overlap in the hit test. The silhouette must win even if
+  // Chromium dispatches dragover to the foreground inbox.
+  const priority=await page.evaluate(()=>{
+    const pet=document.querySelector('#squirrel'),inbox=document.querySelector('#inbox')
+    const b=pet.getBoundingClientRect(),dataTransfer=new DataTransfer()
+    dataTransfer.items.add(new File(['test'],'test.pdf'))
+    inbox.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer,
+      clientX:b.left+b.width*.41,clientY:b.top+b.height*.45}))
+    const flags=[pet,inbox].map(el=>el.hasAttribute('data-receiving'))
+    window.dispatchEvent(new Event('dragend'))
+    return flags
+  })
+  assert.deepEqual(priority,[true,false])
   const shortcuts=['pick','folder','oneLink','reveal','sort','quickDrive','quickSources','settings','quit','close']
   for(const action of shortcuts)assert(await page.isVisible('#'+action),action+' should be directly reachable')
   const baseline=await page.evaluate(()=>document.getElementById('squirrel').getBoundingClientRect().bottom-document.getElementById('box').getBoundingClientRect().bottom)
@@ -83,6 +104,7 @@ try{
   assert(await page.isChecked('#launchAtLogin'))
   await click('openAppearance')
   await check('appearance')
+  assert.equal(await page.locator('#appearance input[type=range]').count(),4)
   await escape()
   await click('openCharacter')
   assert.equal(await page.inputValue('#frequency'),'often')

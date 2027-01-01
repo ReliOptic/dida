@@ -153,6 +153,15 @@ async function launch(restart=false){
     await click('openAppearance')
     await check('sliders')
     await captures('controls')
+    // Press and move the real thumb. Read the DOM during capture, before
+    // pointerup, to ensure the preview is not deferred until change/blur.
+    const opacity=await page.locator('#panelOpacity').boundingBox()
+    await page.mouse.move(opacity.x+opacity.width-8,opacity.y+opacity.height/2)
+    await page.mouse.down()
+    await page.mouse.move(opacity.x+8,opacity.y+opacity.height/2,{steps:6})
+    await check('opacity while dragging',{...defaults,panelOpacity:.25})
+    await page.mouse.up()
+    await click('resetAppearance')
     await page.locator('#petOpacity').press('ArrowLeft')
     await check('pet opacity only',{...defaults,petOpacity:.95})
     const biggest={petScale:1.50,petOpacity:.5,panelScale:1.25,panelOpacity:1}

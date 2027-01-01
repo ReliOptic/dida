@@ -1,12 +1,12 @@
 // One quiet, dry impact. Generate only a short burst of filtered noise.
 let context
-export function tap(){
+export async function tap(){
   if(!window.AudioContext)return
   try{
     context??=new AudioContext({latencyHint:'interactive'})
     if(context.state!=='running'){
       // Do not queue sounds that might play on a later user gesture.
-      context.resume().catch(()=>{})
+      await Promise.race([context.resume(),new Promise(resolve=>setTimeout(resolve,150))])
       if(context.state!=='running')return
     }
     const buffer=context.createBuffer(1,Math.floor(.072*context.sampleRate),context.sampleRate)

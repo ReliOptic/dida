@@ -41,7 +41,7 @@ export function connectDrop(pet,inbox,actor,accept,reject,available,share){
       else active.setAttribute('data-receiving','')
     }
     const [x,y]=coords
-    actor.point((x-.4)*2,(.5-y)*2,over==='near'?.52:1)
+    actor.point((x-.4)*2,(.5-y)*2,over==='near' ? .52 : 1)
     clearTimeout(timeout)
     timeout=setTimeout(leave,1200)
   }

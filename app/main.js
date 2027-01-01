@@ -664,7 +664,7 @@ connectDrop(pet,$('inbox'),dida,accept,error,()=>!busy,async url=>{
   const id=++lastDrop
   holding=true
   endDemo()
-  const file=new File([],source+'.md',{type:'text/markdown'})
+  const file=new File([],source+'.url',{type:'text/uri-list'})
   const [ok]=await Promise.all([
     run('share',{url,...filingArgs()}),displaySigns(signs([file]),id)
   ])
@@ -697,6 +697,7 @@ async function displaySigns(groups,id){
   }
 }
 const petHint=pet.getAttribute('aria-description')
+const fileReactions={사진:'wash',PDF:'cache',문서:'cache',동영상:'scout',링크:'scout'}
 async function accept(files){
   if(!files.length||busy)return
   const id=++lastDrop
@@ -708,7 +709,7 @@ async function accept(files){
   const [saved]=await Promise.all([
     run('add',{files,...filingArgs()}),displaySigns(groups,id)
   ])
-  const reaction=groups.length===1?({'사진':'wash','PDF':'cache','문서':'cache','동영상':'scout'}[groups[0].label]||'snack'):'cache'
+  const reaction=groups.length>1?'cache':fileReactions[groups[0].label]||'snack'
   if(id===lastDrop)releaseSigns(saved?'stash':'look',reaction)
 }
 function releaseSigns(action,reaction){

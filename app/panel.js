@@ -95,6 +95,7 @@ export function bindAppearance(settings,preview,save){
   for(const input of inputs){
     const [min,max]=ranges[input.id]
     Object.assign(input,{min,max,step:.05})
+    if(input.id.endsWith('Scale'))anchorSlider(input,min,max)
     input.oninput=()=>{
       settings[input.id]=input.valueAsNumber
       update()
@@ -107,4 +108,32 @@ export function bindAppearance(settings,preview,save){
     save()
   }
   update()
+}
+
+// Resizing moves both the window and the range under the pointer. Use the
+// original track in screen coordinates for one gesture. Arrow keys, VoiceOver
+// and regular opacity controls retain their native range behaviour.
+function anchorSlider(input,min,max){
+  input.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary)return
+    e.preventDefault()
+    input.focus({preventScroll:true})
+    const rect=input.getBoundingClientRect()
+    const edge=8*rect.width/input.offsetWidth
+    const start=e.screenX-e.clientX+rect.left+edge
+    const span=rect.width-2*edge
+    function move(event){
+      if(event.pointerId!==e.pointerId)return
+      const previous=input.value
+      input.valueAsNumber=clamp(min+(max-min)*(event.screenX-start)/span,min,max)
+      if(input.value!==previous)input.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+    input.setPointerCapture(e.pointerId)
+    input.addEventListener('pointermove',move)
+    input.addEventListener('lostpointercapture',()=>{
+      input.removeEventListener('pointermove',move)
+      input.dispatchEvent(new Event('change',{bubbles:true}))
+    },{once:true})
+    move(e)
+  })
 }
