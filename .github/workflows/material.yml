@@ -1,0 +1,34 @@
+name: AppKit panel
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['app/panel.js', 'desktop/glass.m', 'desktop/material.cjs', 'scripts/glass.mjs', 'test/material.mjs', '.github/workflows/material.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  panel:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Check the native material and panel bounds
+        run: |
+          npm ci --ignore-scripts
+          node node_modules/electron/install.js
+          npm run build
+          node test/material.mjs
+          if [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 26 ]; then
+            npm run mac
+            export DIDA_BUNDLE="$PWD/release/Dida-darwin-$(node -p process.arch)/Dida.app/Contents/MacOS/Dida"
+            node test/material.mjs
+          fi
