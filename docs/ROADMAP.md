@@ -26,11 +26,15 @@ Mac 파일, iPhone 사진, Obsidian 노트, Notion 페이지, Slack 메시지를
 
 ## 베타 실행 화면
 
-테스트 자료를 넣은 Electron 보관함에서 캡처했습니다.
+테스트 자료를 넣은 Electron 보관함과 iPhone 시뮬레이터에서 캡처했습니다.
 
 | 데일리 브리프 | Obsidian 자동 수집 |
 | --- | --- |
 | <img src="screens/daily-brief.png" width="430" alt="파일과 링크를 원본으로 열 수 있는 날짜별 브리프"> | <img src="screens/daily-sources.png" width="430" alt="Obsidian의 마지막 확인 시각과 폴더 연결 설정"> |
+
+| iPhone 첫 실행 | 오늘 사진 선별 |
+| --- | --- |
+| <img src="screens/first-launch.png" width="275" alt="사진 접근 권한 요청 전 안내"> | <img src="screens/today.png" width="275" alt="오늘 사진 선택과 Google Drive 연결 버튼"> |
 
 ## 개발 순서와 0.6 베타 범위
 
