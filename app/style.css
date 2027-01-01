@@ -3,10 +3,10 @@
   font:13px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;
   color-scheme:light dark;
   --u:4px;--gap:8px;--space:12px;--inset:16px;--radius:26px;
-  --ink:#132d29;--muted:#40534f;--accent:#14594e;--primary:#106552;--on-primary:#fff;
+  --ink:#132d29;--muted:#324740;--accent:#14594e;--primary:#106552;--on-primary:#fff;
   --line:#19373224;--surface:#ffffff55;--field:#ffffff8c;--hover:#174f4512;
   --glint:#ffffffd9;--rim:#ffffff9c;--edge:#002d2b2a;--danger:#972810;
-  --paper:#f2f6f5;--tint:248 253 252;--opacity:.77;--sheen:.37;--tint-bottom:.025;
+  --paper:#f2f6f5;--tint:248 253 252;--opacity:.71;--sheen:.37;--tint-bottom:.025;
   --spring:cubic-bezier(.2,1.5,.4,1)
 }
 @supports (transition-timing-function:linear(0,1)){
@@ -17,7 +17,7 @@
     --ink:#f2faf7;--muted:#c8d8d6;--accent:#aff4dc;--primary:#93e8cc;--on-primary:#082f28;
     --line:#eefffd2a;--surface:#ffffff12;--field:#ffffff18;--hover:#ccfff81c;
     --glint:#ffffff5c;--rim:#ffffff33;--edge:#020c1461;--danger:#ffb9a8;
-    --paper:#1d2829;--tint:24 34 37;--opacity:.81;--sheen:.095;--tint-bottom:.0
+    --paper:#1d2829;--tint:24 34 37;--opacity:.76;--sheen:.095;--tint-bottom:.0
   }
 }
 [hidden],#stage:not(.open) #popover{display:none!important}
@@ -30,7 +30,7 @@ button:disabled{opacity:.48;cursor:default}
 :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 svg{display:block;flex:none;width:19px;height:19px}
 #stage{height:100dvh;display:flex;align-items:center;justify-content:center}
-#squirrel{width:min(96vw,75dvh,570px);aspect-ratio:1;background:transparent;position:relative;flex:none;cursor:grab;touch-action:none;isolation:isolate}
+#squirrel{width:min(96vw,75dvh,570px);aspect-ratio:1;background:transparent;position:relative;flex:none;cursor:grab;touch-action:none;isolation:isolate;transition:none}
 #squirrel:focus-visible{border-radius:50%}
 #squirrel:enabled:active{cursor:grabbing;transform:none}
 #squirrel img,#character{display:block;width:100%;height:100%;pointer-events:none;position:absolute;inset:0}
@@ -58,6 +58,15 @@ svg{display:block;flex:none;width:19px;height:19px}
     inset 0 0 10px var(--surface),0 0 0 .65px var(--edge),0 3px 6px #05171412,0 9px 21px -6px #071b1e36;
   animation:appear .15s ease-out
 }
+/* A one-pixel specular rim, kept out of AppKit's hit and blur regions. */
+#popover::after{
+  content:"";position:absolute;inset:0;border-radius:var(--radius);pointer-events:none;padding:1.35px;
+  background:linear-gradient(142deg,var(--glint) 4%,transparent 24%,var(--rim) 38%,transparent 56%,transparent 73%,var(--glint));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude
+}
+@supports not (mask-composite:exclude){#popover::after{display:none}}
 .tail{position:absolute;top:calc(var(--tip,60%) - 16px);right:-15px;width:16px;height:32px;pointer-events:none;fill:rgb(var(--tint) / .84);stroke:var(--rim);stroke-width:1px;filter:drop-shadow(2px 3px 2px #0e22221c)}
 @keyframes appear{from{opacity:.35}}
 @media(max-width:680px){
@@ -149,10 +158,13 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
 #dropzone{height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--gap);font-size:13px;color:var(--muted);font-weight:520;border-radius:inherit;border:1.4px dashed color-mix(in srgb,var(--accent) 46%,transparent);pointer-events:none;transition:transform .32s var(--spring),background .16s,box-shadow .2s}
 .pocket{width:70px;height:49px;filter:drop-shadow(0 3px 3px #0e413a21)}
 .pocket .paper,.pocket .arrow{transition:transform .32s var(--spring);transform-origin:50% 60%}
+#inbox:not([data-receiving]):hover #dropzone{transform:scale(1.01);background-color:var(--surface);box-shadow:0 0 12px #55c7ae26}
 #inbox:hover .paper{transform:translateY(-3px)}
 #inbox:hover .arrow{transform:translateY(1px)}
 #inbox.populated #dropzone{display:none}
 #inbox[data-receiving] #dropzone{display:flex;position:absolute;inset:0;height:auto;z-index:1;background:color-mix(in srgb,var(--paper),#80e7be 25%);border:2px solid var(--accent);box-shadow:0 0 0 4px #58c9bc31,0 0 22px #46af8c66;transform:scale(1.024);color:var(--accent);animation:receive .3s var(--spring)}
+#inbox.populated[data-receiving] #dropzone{flex-direction:row}
+#inbox.populated[data-receiving] .pocket{width:44px;height:36px}
 #inbox[data-receiving] #files{visibility:hidden}
 #inbox[data-receiving]:not(.populated){height:112px}
 #inbox[data-receiving] .arrow{transform:translateY(2px) scale(1.08)}
@@ -168,7 +180,7 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
 .shortcuts svg{width:21px;height:21px;color:var(--accent);stroke-width:1.7}
 .shortcuts button.connected:after{content:"";position:absolute;top:10px;left:calc(50% + 12px);width:6px;height:6px;border-radius:50%;background:#26ab80;box-shadow:0 0 0 1px var(--rim)}
 #files:empty{display:none}
-#files{max-height:148px;min-height:112px;padding:var(--u);border-radius:inherit}
+#files{max-height:148px;min-height:78px;padding:var(--u);border-radius:inherit}
 .file{width:100%;justify-content:flex-start;min-height:35px;padding:6px var(--gap)}
 .file span{flex:1;text-align:left}
 .file svg:first-child{color:var(--accent)}
@@ -229,6 +241,7 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
-  button:enabled:active,#inbox[data-receiving] #dropzone,#inbox .pocket :is(.arrow,.paper){transform:none}
+  button:enabled:active,#inbox[data-receiving] #dropzone,#inbox:not([data-receiving]):hover #dropzone,
+  #inbox .pocket :is(.arrow,.paper){transform:none}
   input[role=switch]:active:before{scale:1}
 }

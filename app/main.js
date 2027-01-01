@@ -202,7 +202,10 @@ function renderHome(){
   $('repair').textContent=state.locked?'폴더 권한 확인':'Drive 연결 확인'
   const focused=document.activeElement?.dataset.file
   const jobs=plan(state.items,parent)
-  $('sort').title=jobs.length?'현재 폴더의 파일 '+jobs.length+'개를 종류별로 정리':'새 파일 정리 방식 선택'
+  const groups=new Map()
+  for(const job of jobs)groups.set(job.to,1+(groups.get(job.to)||0))
+  $('sort').title=jobs.length?'현재 폴더에서 바로 정리 · '+[...groups].map(([name,n])=>name+' '+n+'개').join(', '):
+    state.cloud?'Drive 날짜별 보관 상태':'새 파일 정리 방식 선택'
   $('quickDrive').title=mac?state.cloud?'Google Drive 관리':'Google Drive 연결':'저장 폴더 선택'
   const active=state.sources?.filter(s=>!s.paused).length||0
   $('quickSources').title=active?active+'곳 자동 수집 중':'자동 수집 설정'

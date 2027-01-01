@@ -70,6 +70,7 @@ try{
   assert(await page.isVisible('#url'))
   await escape()
   assert(await page.locator('#oneLink').evaluate(el=>el===document.activeElement))
+  await page.click('#heading')
   await page.emulateMedia({colorScheme:'dark'})
   await check('dark')
   await click('settings')

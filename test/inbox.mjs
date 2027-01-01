@@ -1,0 +1,73 @@
+import {_electron as electron} from 'playwright'
+import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
+import {resolve,join} from 'node:path'
+import assert from 'node:assert/strict'
+
+const out=resolve('test-results')
+await mkdir(out,{recursive:true})
+const root=await mkdtemp(join(out,'inbox-'))
+const app=await electron.launch({
+  executablePath:process.env.ELECTRON_BIN,
+  args:[...(process.env.HEADLESS?['--no-sandbox','--ozone-platform=headless','--screen-info={1440x900}','--disable-gpu']:[]),'--user-data-dir='+root,'.']
+})
+try{
+  await app.evaluate(({shell})=>{
+    shell.openPath=async path=>{globalThis.lastRevealed=path;return ''}
+  })
+  const page=await app.firstWindow()
+  page.setDefaultTimeout(12000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  const ready=()=>page.waitForSelector('#stage:not([data-busy])')
+  const click=async id=>{await page.click('#'+id);await ready()}
+  const session=await page.context().newCDPSession(page)
+  const drag=async(data,record=false)=>{
+    const box=await page.locator('#inbox').boundingBox()
+    const event={data:{items:[],dragOperationsMask:1,...data},x:box.x+box.width*.44,y:box.y+22}
+    const send=type=>session.send('Input.dispatchDragEvent',{...event,type})
+    await send('dragEnter')
+    await send('dragOver')
+    await page.waitForSelector('#inbox[data-receiving]')
+    if(record){
+      await page.waitForTimeout(390)
+      await send('dragOver')
+      await page.screenshot({path:join(out,'inbox-hover.png'),omitBackground:true})
+    }
+    await send('drop')
+    await ready()
+    assert(await page.isHidden('#inbox[data-receiving]'))
+  }
+  await ready()
+  await page.waitForTimeout(600)
+  await click('squirrel')
+  await page.waitForSelector('#inbox:visible')
+  await page.waitForTimeout(300)
+  await click('reveal')
+  assert.equal(await app.evaluate(()=>globalThis.lastRevealed),join(root,'Dida'))
+  const pdf=join(root,'리서치.pdf')
+  await writeFile(pdf,'research')
+  await drag({files:[pdf]},true)
+  assert.equal(await page.getAttribute('#squirrel','data-sign'),'PDF')
+  assert.equal(await readFile(join(root,'Dida','리서치.pdf'),'utf8'),'research')
+  await drag({items:[{mimeType:'text/uri-list',data:'https://example.org/research'}]})
+  assert.equal(await page.locator('#files button').count(),2)
+  await click('sort')
+  assert.equal(await readFile(join(root,'Dida','문서','리서치.pdf'),'utf8'),'research')
+  assert.equal(await readFile(pdf,'utf8'),'research')
+  const picking=page.waitForEvent('filechooser')
+  await click('pick')
+  const picker=await picking
+  await picker.setFiles(resolve('app/assets/dida.png'))
+  await ready()
+  assert.equal(await page.getAttribute('#squirrel','data-sign'),'사진')
+  assert.equal(await page.locator('#files button').count(),2)
+  await click('folder')
+  assert(await page.isVisible('#name'))
+  await page.keyboard.press('Escape')
+  assert(await page.isVisible('#home'))
+  assert.deepEqual(errors,[])
+  console.log('Single-click Finder, automatic filing, folder and picker. Empty and full inbox accepted real files and links.')
+}finally{
+  await app.close()
+  await rm(root,{recursive:true,force:true})
+}
