@@ -120,8 +120,8 @@ async function run(command,payload){
     case 'connect':{
       const location=path.join(app.getPath('home'),'Library','CloudStorage')
       const answer=await dialog.showOpenDialog(win,{
-        title:'Google Drive 안의 저장 위치를 선택하세요',
-        message:'Google Drive에서 Dida 폴더를 만들 위치를 선택하세요. 원본은 그대로 남아요.',
+        title:'보관함을 만들 폴더 선택',
+        message:'선택한 위치에 Dida 폴더를 만들어요. 데스크톱용 Google Drive 폴더도 선택할 수 있어요.',
         defaultPath:await driveStart(location),
         properties:['openDirectory','createDirectory'],buttonLabel:'여기에 보관'
       })

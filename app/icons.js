@@ -1,4 +1,11 @@
 const paths={
+  more:'<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></g>',
+  open:'<path d="M13 4h7v7m0-7L10 14M9 5H5q-2 0-2 2v12q0 2 2 2h12q2 0 2-2v-4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  disk:'<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M3 13h18M16 16h1"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  play:'<path fill="currentColor" stroke="none" d="M6 5q0-3 3-1.5l11 7q2 1.5 0 3l-11 7Q6 22 6 19z"/>',
+  sync:'<path d="M20 5v5h-5m-11 9v-5h5m11-4a8 8 0 0 0-15-2m-1 6a8 8 0 0 0 15 2"/>',
   brief:'<path d="M4 3h13v15a3 3 0 0 0 3 3H6a3 3 0 0 1-3-3V3ZM17 8h4v10q0 3-2 3M7 7h6M7 11h6M7 15h4"/>',
   link:'<path d="m9 15 6-6M8.5 10 6 12.5a4 4 0 1 0 5.5 5.5l2.5-2.5M15.5 14 18 11.5A4 4 0 1 0 12.5 6L10 8.5"/>',
   settings:'<path d="m9 4 1-2h4l1 2 2 1 2.3-.2 2 3.5L20 10v4l1.3 1.7-2 3.5L17 19l-2 1-1 2h-4l-1-2-2-1-2.3.2-2-3.5L4 14v-4L2.7 8.3l2-3.5L7 5z"/><circle cx="12" cy="12" r="3.5"/>',
