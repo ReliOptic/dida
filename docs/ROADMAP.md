@@ -10,6 +10,12 @@ Dida는 맥, 아이폰, 여러 작업 도구에서 사용자가 고른 자료를
 
 ![맥의 파일 드롭, 보관함, 저장 위치 및 동기화 설정](wireframes/01-mac.png)
 
+## 디다가 먼저 찾는 자료
+
+Mac에 디다를 띄워 두고 폴더와 파일 종류를 한 번 선택합니다. 예를 들어 다운로드 폴더에서는 PDF를, 데스크탑에서는 스크린샷만 가져올 수 있습니다. 디다가 파일을 발견하면 탐색하고 숨기는 동작과 함께 수집한 곳과 개수를 알려 줍니다. 데일리 브리프에는 출처와 원본 위치를 확인할 수 있는 링크가 남습니다.
+
+자동 수집은 사용자가 연결한 위치와 규칙에 따라 동작합니다. Mac 폴더는 1분마다, Obsidian·Notion·Slack은 기본 15분마다 확인합니다. Mac 폴더는 한 번에 세 개까지 수집합니다. 자동 수집을 잠시 멈추거나 연결을 해제할 수 있습니다.
+
 ## iPhone에서 오늘 사진 고르기
 
 Apple 단축어의 개인용 자동화에서 원하는 시간을 지정하면, 그날의 사진을 검토할 수 있도록 알립니다. 알림을 눌러 사진을 열고, 제외할 사진만 선택 해제한 뒤 나머지를 Drive에 저장합니다. 저녁 9시는 예시입니다. 사진 선별과 App Intents를 iOS 앱에 구현했습니다. 아래 원안의 홈 화면 위젯은 Claude에서 별도로 개발할 예정입니다.
@@ -28,6 +34,14 @@ Mac 파일, iPhone 사진, Obsidian 노트, Notion 페이지, Slack 메시지를
 
 테스트 자료를 넣은 Electron 보관함과 iPhone 시뮬레이터에서 캡처했습니다.
 
+| Mac 수집 범위 | 연결 상태 |
+| --- | --- |
+| <img src="screens/auto-pick.png" width="430" alt="Mac 폴더의 PDF만 선택"> | <img src="screens/auto-watching.png" width="430" alt="폴더별 일시 정지와 연결 해제"> |
+
+| 새 파일 발견 | 원본 위치 확인 |
+| --- | --- |
+| <img src="screens/auto-found.png" width="238" alt="리서치 폴더에서 한 건을 모은 디다"> | <img src="screens/auto-brief.png" width="430" alt="브리프에서 Mac의 원본 보기"> |
+
 | 데일리 브리프 | Obsidian 자동 수집 |
 | --- | --- |
 | <img src="screens/daily-brief.png" width="430" alt="파일과 링크를 원본으로 열 수 있는 날짜별 브리프"> | <img src="screens/daily-sources.png" width="430" alt="Obsidian의 마지막 확인 시각과 폴더 연결 설정"> |
@@ -44,6 +58,7 @@ Mac 파일, iPhone 사진, Obsidian 노트, Notion 페이지, Slack 메시지를
 | 0.4 | iPhone 사진 선별, 단축어 자동화와 알림. 위젯은 별도 진행 |
 | 0.5 | Mac 데일리 브리프 예약 저장과 알림, iPhone에서 같은 브리프 열기 |
 | 0.6 | Obsidian 폴더, Notion 페이지, Slack 메시지와 채널 새 글 수집 |
+| 0.6 베타 3 | 지정한 Mac 폴더의 새 자료 탐색, 소량씩 자동 보관, 원본 찾기 |
 
 [연결 및 검증 안내](SETUP.md) · [iPhone 연동 규칙](DRIVE.md)
 

@@ -6,9 +6,14 @@ import {rm} from 'node:fs/promises'
 for(const arch of ['arm64','x64']){
   const [dir]=await packager({
     dir:'.',out:'release',overwrite:true,name:'Dida',platform:'darwin',arch,
-    appVersion:'0.6.0',buildVersion:'6002',
+    appVersion:'0.6.0',buildVersion:'6003',
     appBundleId:'com.relioptic.dida',appCategoryType:'public.app-category.productivity',
-    extendInfo:{LSUIElement:true,NSDocumentsFolderUsageDescription:'선택한 파일을 Dida에 보관합니다.'},
+    extendInfo:{
+      LSUIElement:true,
+      NSDesktopFolderUsageDescription:'직접 선택한 데스크탑 폴더에서 지정한 종류의 새 자료를 찾아 복사합니다.',
+      NSDownloadsFolderUsageDescription:'직접 선택한 다운로드 폴더에서 지정한 종류의 새 자료를 찾아 복사합니다.',
+      NSDocumentsFolderUsageDescription:'선택한 문서와 폴더의 자료를 Dida에 보관합니다.'
+    },
     asar:true,icon:'art/Dida.icns',electronZipDir:process.env.ELECTRON_ZIP_DIR,
     ignore:[/^\/(?!(?:app|desktop|dist)(?:\/|$)|package\.json$)/,
       /^\/app\/(?!(?:files|archive)\.js$)/,/^\/desktop\/(?![a-z]+\.cjs$)/],
