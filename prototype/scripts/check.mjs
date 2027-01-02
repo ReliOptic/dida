@@ -174,6 +174,22 @@ jobs['ahead, sources and shortcuts']=async()=>{
   await open('flow');await phone.getByRole('button',{name:/^Try it now/}).first().click();await page.waitForTimeout(1800);await open('flows');assert.match(await phone.locator('[data-flow=shot]').textContent(),/Just now/)
   assert.deepEqual(errors,[]);await close()
 }
+jobs['brief goes somewhere']=async()=>{
+  const {page,errors,close}=await visit({},'#phone'),phone=page.locator('.device'),open=async id=>{await page.evaluate(id=>didaGo(id),id);await page.waitForTimeout(900)},exit=n=>phone.locator('[data-exit='+n+']')
+  await open('brief');for(const n of ['read','tiffin','ai']){const b=await exit(n).boundingBox();assert.ok(b.height>=44&&b.width>=44,n)}
+  const head=await phone.locator('[data-part=stage]').boundingBox();assert.ok(head.height<=180,'the day starts near the top')
+  const over=async()=>page.evaluate(()=>{const r=q=>document.querySelector('.device '+q).getBoundingClientRect(),pet=r('[data-part=pet] img');return [pet.left-r('[data-part=day]').right,pet.left-r('[data-part=count]').right,r('[data-part=sync]').left-pet.right]})
+  assert.ok((await over()).every(x=>x>=0),'Dida stands clear '+await over())
+  await phone.locator('[data-part=strip] [aria-pressed=false]:not([data-later])').last().click();await page.waitForTimeout(600);assert.ok((await over()).every(x=>x>=0),'and next to Yesterday '+await over())
+  await open('ahead');assert.ok((await over()).every(x=>x>=0),'and next to a day ahead '+await over());assert.equal(await phone.locator('[data-part=exits]').count(),0)
+  await open('brief');assert.ok(await phone.locator('[data-part=exits] button').count()<=3);await exit('tiffin').click();await page.waitForTimeout(900)
+  const work=phone.locator('[data-part=work]'),bar=()=>work.locator('i i').evaluate(x=>x.getBoundingClientRect().width),was=await bar();await page.waitForTimeout(600);assert.ok(await bar()>was,'it plays as it opens')
+  const wide=await work.boundingBox();await page.mouse.click(wide.x+wide.width*.9,wide.y+200);await page.waitForTimeout(200);assert.match(await work.textContent(),/Dinner/);await phone.getByLabel('Close').click();await page.waitForTimeout(900);assert.equal(await work.count(),0)
+  await open('hand');const text=await phone.locator('[data-part=hand-text]').textContent();await phone.getByRole('button',{name:'Claude'}).click();assert.match(text,/^Here is my Dida brief/)
+  await page.evaluate(()=>didaGo('brief'));await page.waitForTimeout(600)
+  await page.evaluate(()=>didaGo('read'));await page.waitForTimeout(600);assert.ok(await phone.locator('[data-part=read] .card').count());assert.equal(await phone.locator('[data-part=read] [data-exit]').count()>0,true)
+  assert.deepEqual(errors,[]);await close()
+}
 // Keyboard and file picker only, the way an agent's browser works.
 jobs['web for people and agents']=async()=>{
   for(const width of [1280,400]){

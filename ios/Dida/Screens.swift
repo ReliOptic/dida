@@ -73,22 +73,21 @@ struct Stage<Title: View, Ledge: View, Content: View>: View {
                     VStack(alignment: .leading, spacing: 0) {
                         title
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(figure, format: .number).font(.system(size: 72, weight: .medium)).tracking(-2)
+                            Text(figure, format: .number).font(.system(size: 52, weight: .medium)).tracking(-1.5)
                                 .contentTransition(.numericText())
-                            Text(unit).font(.title2.weight(.medium))
+                            Text(unit).font(.title3.weight(.medium))
                         }
                         .animation(.snappy, value: figure)
                         .accessibilityElement(children: .combine)
                     }
                     .foregroundStyle(Color.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 8).padding(.bottom, 12)
-                    // Its ears stay clear of the corner buttons.
-                    Squirrel(height: 148, arrivals: figure)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.trailing, 48).padding(.bottom, -4)
+                    .padding(.leading, 8).padding(.bottom, 8)
+                    // Between the day and the corner buttons, clear of both.
+                    Squirrel(height: 120, arrivals: figure).offset(x: 32).padding(.bottom, -4)
                 }
-                .frame(height: 196, alignment: .bottom).zIndex(1)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .frame(height: 118, alignment: .bottom).zIndex(1)
                 ledge.glass(in: RoundedRectangle(cornerRadius: 28, style: .continuous), interactive: false)
                 content.padding(.top, 12)
             }

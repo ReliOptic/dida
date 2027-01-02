@@ -13,6 +13,7 @@ import {SETTLE,spring,still,useDrag} from './feel.js'
 import {Preferences,SyncButton} from './sync'
 import {ahead,eventsOn,planned} from './plan'
 import {Plan} from './ahead'
+import {Exits} from './exits'
 import {fileOf,samples} from './files'
 
 export function Squirrel({height=164,bump=0}){
@@ -27,7 +28,7 @@ function Stage({title,figure,unit,bump,children,ledge}){
   return <div className="scroll">
     <i data-part="bg" className="pointer-events-none absolute inset-x-0 top-0 h-[60px]"/>
     <div className="absolute top-[56px] right-4 z-10"><Menu/></div>
-    <div className="flex h-[248px] items-end justify-between pt-[54px] pl-1"><div className="pb-5">{title}<p data-part="count" className="num m-0 flex items-baseline gap-1.5"><b className="text-[56px] leading-[60px] font-medium tracking-[-.03em]">{figure}</b><span className="text-[20px]">{unit}</span></p></div><div data-part="pet" className="mr-6"><Squirrel height={144} bump={bump}/></div></div>
+    <div data-part="stage" className="relative flex h-[172px] items-end pl-1"><div className="pb-3">{title}<p data-part="count" className="num m-0 flex items-baseline gap-1.5"><b className="text-[48px] leading-[48px] font-medium tracking-[-.03em]">{figure}</b><span className="text-[20px]">{unit}</span></p></div><div data-part="pet" className="absolute bottom-0 left-[58%] -translate-x-1/2"><Squirrel height={120} bump={bump}/></div></div>
     <div data-part="ledge" className="group relative" style={{borderRadius:28}}>{ledge}</div>
     <div className="pt-3">{children}</div>
   </div>
@@ -36,10 +37,10 @@ function Stage({title,figure,unit,bump,children,ledge}){
 // The line above the tab bar says where things are, and what to do when they are not.
 export function Banner({day=today()}){
   const s=useStore(),left=waiting(s.items)
-  const later=day>today()
+  const later=day>today(),read=s.phone.tab==='brief'&&briefOn(s.items,day).entries.length>0
   const [icon,title,line,act]=later&&s.linked&&s.condition==='ready'?[CalendarDays,'Google Calendar',s.calendar?'Updated just now':'Off']:!s.linked?[HardDrive,'Connect Google Drive','Make a folder your agents can read',()=>phone({cover:'connect'})]:
     s.condition==='error'?[RefreshCw,'Couldn’t reach Drive','Try again',()=>{set({condition:'ready'});resume()}]:
-    s.condition==='offline'?[CloudOff,'Offline',left?left+' waiting for a connection':'Showing what’s kept on this iPhone']:
+    s.condition==='offline'?[CloudOff,'Offline',left?left+' waiting for a connection':'Showing what’s kept on this iPhone',read&&(()=>push('read'))]:
     s.condition==='loading'?[RefreshCw,'Dida/'+day.replaceAll('-','/'),'Syncing']:
     left?[CloudUpload,'Uploading '+left,'Dida/'+day.replaceAll('-','/')]:
     [CloudCheck,'Dida/'+day.replaceAll('-','/'),'Updated just now · Ready for your agents']
@@ -63,7 +64,7 @@ export function Photos(){
   }
   const n=none?0:chosen.length
   return <>
-    <Stage bump={saved} title={<h2 className="text-[20px] leading-7 font-semibold">Today</h2>} figure={none?0:roll.length} unit="photos" ledge={<div className="flex h-14 items-center justify-between px-4"><span className="num font-medium">{when(today(),{weekday:'long',month:'short',day:'numeric'})}</span>{!none&&<button data-part="all" className="h-11 border-0! px-2 font-semibold text-pine" onClick={()=>set({chosen:chosen.length===roll.length?[]:roll.map((_,i)=>i)})}>{chosen.length===roll.length?'Deselect all':'Select all'}</button>}</div>}>
+    <Stage bump={saved} title={<h2 className="pb-1 text-[17px] leading-6 font-semibold">Today</h2>} figure={none?0:roll.length} unit="photos" ledge={<div className="flex h-14 items-center justify-between px-4"><span className="num font-medium">{when(today(),{weekday:'long',month:'short',day:'numeric'})}</span>{!none&&<button data-part="all" className="h-11 border-0! px-2 font-semibold text-pine" onClick={()=>set({chosen:chosen.length===roll.length?[]:roll.map((_,i)=>i)})}>{chosen.length===roll.length?'Deselect all':'Select all'}</button>}</div>}>
       {none?<Empty line="Photos you take today appear here"/>:<div className="grid grid-cols-2 gap-3">{roll.map((name,i)=>wait?<div key={i} className="ghost aspect-[3/4]"/>:<button key={name} aria-pressed={chosen.includes(i)} aria-label={'Photo '+(i+1)} onClick={()=>pick(i)} className="card aspect-[3/4]"><img src={name==='shot'?grab:'./media/'+name+'.jpg'} alt="" draggable="false" className={'size-full '+(name==='shot'?'bg-well object-contain':'object-cover')}/><span className={'absolute right-3 bottom-3 grid size-7 place-items-center rounded-full '+(chosen.includes(i)?'bg-action text-white':'bg-black/20 ring-2 ring-white')}>{chosen.includes(i)&&<Icon of={Check} size={16}/>}</span></button>)}</div>}
     </Stage>
     {s.condition==='status'&&<div data-part="status" className="absolute bottom-[168px] left-1/2 z-10 -translate-x-1/2 rounded-full bg-surface/90 px-4 py-3 text-[13px] leading-[18px] font-medium whitespace-nowrap shadow-sm">2 saved · 1 already in Drive</div>}
@@ -133,14 +134,14 @@ export function Brief({open,shown}){
   if(rest.length%2)rows.push([rest.shift()])
   while(rest.length)rows.push(rest.splice(0,2))
   return <>
-    <Stage bump={list.length-(Brief.base??=list.length)} title={<button data-part="day" aria-expanded={!!s.phone.month} onClick={()=>phone({month:!s.phone.month})} className="num flex h-11 items-center gap-1.5 text-[20px] font-semibold whitespace-nowrap">{dayName(s.day)}<span className="font-medium opacity-70">{when(s.day,{month:'short',day:'numeric'})}</span><Icon of={ChevronDown} size={16} style={{transition:'transform .2s',transform:s.phone.month?'rotate(180deg)':''}}/></button>} figure={later?events.length:items.length} unit={later?'planned':items.length===1?'item':'items'} ledge={<Ledge counts={empty?{}:counts}/>}>
+    <Stage bump={list.length-(Brief.base??=list.length)} title={<button data-part="day" aria-expanded={!!s.phone.month} onClick={()=>phone({month:!s.phone.month})} className="num -mb-1.5 flex h-11 items-center gap-1.5 text-[17px] font-semibold whitespace-nowrap">{[-1,0,1].some(n=>s.day===shift(today(),n))?dayName(s.day):when(s.day,{weekday:'short'})}<span className="font-medium opacity-70">{when(s.day,{month:'short',day:'numeric'})}</span><Icon of={ChevronDown} size={16} style={{transition:'transform .2s',transform:s.phone.month?'rotate(180deg)':''}}/></button>} figure={later?events.length:items.length} unit={later?'planned':items.length===1?'item':'items'} ledge={<Ledge counts={empty?{}:counts}/>}>
       <div key={s.day} className="fade flex flex-col gap-3">{!wait&&s.condition!=='earlier'&&<Plan day={s.day}/>}{wait?<><div className="ghost h-[188px]"/><div className="flex gap-3"><div className="ghost h-[180px] flex-1"/><div className="ghost h-[180px] flex-1"/></div></>:
         s.condition==='earlier'?<div data-part="earlier" className="group p-5"><b className="block text-[17px] leading-6 font-semibold">Files</b><p className="mt-2 mb-4">Lease renewal.pdf<br/>Trip budget.xlsx</p><b className="block text-[17px] leading-6 font-semibold">Notes and links</b><p className="mt-2 mb-0">Ferry Building hours</p></div>:
         items.length?rows.map(r=><div key={r[0].id} className="grid auto-cols-fr grid-flow-col gap-3">{r.map(x=><Card key={x.id} item={x} wide={r.length===1} onOpen={open} hidden={shown===x.id}/>)}</div>):
         later?!events.length&&planned()&&<Empty line="Nothing planned" label="Go to today" act={()=>set({day:today()})}/>:
         <Empty line="Nothing saved yet" label={s.day===today()?'Pick today’s photos':'Go to today'} act={()=>s.day===today()?phone({tab:'photos'}):set({day:today()})}/>}</div>
     </Stage>
-    <Banner day={s.day}/>
+    {items.length>0&&!later&&s.linked&&!['loading','error','offline'].includes(s.condition)?<Exits day={s.day}/>:<Banner day={s.day}/>}
   </>
 }
 

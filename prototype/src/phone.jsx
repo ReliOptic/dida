@@ -10,6 +10,7 @@ import {Brief,Filter,Library,Photos} from './screens'
 import {Connect,Consent,Home,Shortcuts,Welcome} from './outside'
 import {pages,Disconnect,Pair} from './settings'
 import {Share} from './flows'
+import {Hand,PlayDrawer} from './exits'
 
 export function StatusBar(){
   const {condition}=useStore()
@@ -52,7 +53,7 @@ export function Header({title}){
   return <header className="absolute inset-x-0 top-0 z-20 flex h-[112px] items-end bg-ground px-4 pb-3"><Round label="Back" icon={ChevronLeft} onClick={back}/><h2 className="flex-1 pr-11 text-center text-[17px] leading-[44px] font-semibold">{title}</h2></header>
 }
 
-export function Sheet({title,children,close=()=>phone({sheet:null}),tall}){
+export function Sheet({title,children,close=()=>phone({sheet:null}),tall,dark,tools}){
   const ref=useRef(),veil=useRef(),move=useRef(),grab=useRef(0)
   const height=()=>ref.current.offsetHeight
   useLayoutEffect(()=>{
@@ -74,9 +75,9 @@ export function Sheet({title,children,close=()=>phone({sheet:null}),tall}){
     end:(by,speed)=>speed>500||(speed>-200&&move.current.x>height()*.4)?leave(speed):move.current.to(0,{speed})})
   return <>
     <div ref={veil} onClick={()=>leave()} className="absolute inset-0 z-40 bg-black/40" style={{opacity:0}}/>
-    <section ref={ref} role="dialog" aria-label={title} tabIndex={-1} onKeyDown={e=>e.key==='Escape'&&leave()} className={'absolute inset-x-0 bottom-0 z-40 flex flex-col rounded-t-[32px] bg-ground pb-8 outline-none '+(tall?'h-[88%]':'max-h-[88%]')}>
-      <div data-grip="" className="flex shrink-0 touch-none flex-col items-center pt-2 select-none"><span className="h-1 w-9 rounded-full bg-ink/20"/><div className="flex w-full items-center px-4 pt-2"><h2 className="flex-1 pl-1 text-[20px] leading-7 font-semibold">{title}</h2><Round label="Close" icon={X} onClick={()=>leave()}/></div></div>
-      <div className="min-h-0 flex-1 overflow-auto px-4 pt-4">{children}</div>
+    <section ref={ref} role="dialog" aria-label={title} tabIndex={-1} onKeyDown={e=>e.key==='Escape'&&leave()} className={'absolute inset-x-0 bottom-0 z-40 flex flex-col rounded-t-[32px] outline-none '+(dark?'h-[88%] bg-[#111112] text-white':'bg-ground pb-8 '+(tall?'h-[88%]':'max-h-[88%]'))}>
+      <div data-grip="" className="flex shrink-0 touch-none flex-col items-center pt-2 select-none"><span className={'h-1 w-9 rounded-full '+(dark?'bg-white/40':'bg-ink/20')}/><div className="flex w-full items-center px-4 pt-2"><h2 className="flex-1 pl-1 text-[20px] leading-7 font-semibold">{title}</h2>{tools}{dark?<button aria-label="Close" className="grid size-11 place-items-center rounded-full" onClick={()=>leave()}><Icon of={X}/></button>:<Round label="Close" icon={X} onClick={()=>leave()}/>}</div></div>
+      <div className={'min-h-0 flex-1 '+(dark?'pt-2':'overflow-auto px-4 pt-4')}>{children}</div>
     </section>
   </>
 }
@@ -144,7 +145,7 @@ function Detail({entry,frame}){
 }
 
 const covers={welcome:Welcome,connect:Connect}
-const sheets={consent:Consent,filter:Filter,disconnect:Disconnect,pair:Pair}
+const sheets={consent:Consent,filter:Filter,disconnect:Disconnect,pair:Pair,hand:Hand,play:PlayDrawer}
 export function Device(){
   const s=useStore(),p=s.phone,frame=useRef()
   const tabs=[['photos','Photos',Images],['brief','Brief',BookOpen],...(s.scope==='next'?[['library','Library',FolderOpen]]:[])]

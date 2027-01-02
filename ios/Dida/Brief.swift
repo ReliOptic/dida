@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 struct BriefScreen: View {
     @Bindable var library: Library
@@ -10,7 +11,7 @@ struct BriefScreen: View {
         if Calendar.current.isDateInToday(library.day) { return "Today" }
         if Calendar.current.isDateInYesterday(library.day) { return "Yesterday" }
         if Calendar.current.isDateInTomorrow(library.day) { return "Tomorrow" }
-        return library.day.formatted(.dateTime.weekday(.wide))
+        return library.day.formatted(.dateTime.weekday(.abbreviated))
     }
 
     var body: some View {
@@ -22,10 +23,10 @@ struct BriefScreen: View {
                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).opacity(0.6)
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }
-                .font(.title3).lineLimit(1).fixedSize()
+                .font(.headline).lineLimit(1).fixedSize()
                 .frame(minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).padding(.bottom, -12)
             .accessibilityIdentifier("day")
             .accessibilityHint(open ? "Closes the month" : "Opens the month")
         } ledge: {
@@ -49,7 +50,13 @@ struct BriefScreen: View {
             await library.countDays()
         }
         .overlay(alignment: .topTrailing) { Corner(library: library) }
-        .safeAreaInset(edge: .bottom, spacing: 0) { DriveBanner(library: library, readingBrief: true) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if library.linked, !library.failed, let brief = library.brief, !brief.items.isEmpty {
+                Exits(library: library, brief: brief)
+            } else {
+                DriveBanner(library: library, readingBrief: true)
+            }
+        }
     }
 
     // Briefs saved by Mac versions before daily-brief.json.
@@ -498,5 +505,271 @@ struct EmptyDay: View {
         }
         .padding(.horizontal, 24).padding(.vertical, 32).frame(maxWidth: .infinity)
         .card()
+    }
+}
+
+// Where a brief goes once it is made: read it here, play it in Tiffin, or hand it to an AI.
+// Never more than three buttons. Whatever else a day needs goes in a drawer.
+struct Exits: View {
+    let library: Library
+    let brief: DailyBrief
+    @State private var reading = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            StatusPill(text: library.status)
+            HStack(spacing: 8) {
+                Button { reading = true } label: {
+                    Label("Read", systemImage: "book").foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(Color.action, in: Capsule()).contentShape(Capsule())
+                }
+                .buttonStyle(Press())
+                Away(brief: brief, folder: library.place?.folder)
+            }
+            .font(.subheadline.weight(.semibold)).lineLimit(1)
+        }
+        .padding(.horizontal, 16).padding(.bottom, 8)
+        .animation(.easeOut(duration: 0.16), value: library.status)
+        .sheet(isPresented: $reading) { Reader(library: library, brief: brief, open: $reading) }
+    }
+}
+
+// The share sheet shows what leaves, and offers every assistant on this iPhone.
+struct Away: View {
+    let brief: DailyBrief
+    let folder: String?
+    var wide = false
+    @State private var playing = false
+
+    var body: some View {
+        let works = brief.works
+        if !works.isEmpty {
+            Button { playing = true } label: {
+                Label("Tiffin", systemImage: "play.fill").exit(wide)
+            }
+            .buttonStyle(Press()).accessibilityIdentifier("tiffin")
+            .sheet(isPresented: $playing) { TiffinDrawer(works: works, open: $playing) }
+        } else if brief.day == DailyBrief.key(Date()) {
+            Link(destination: URL(string: "https://app.tiffin.club")!) {
+                HStack(spacing: 6) {
+                    Text("Tiffin")
+                    Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold))
+                }
+                .exit(wide)
+            }
+            .buttonStyle(Press()).accessibilityIdentifier("tiffin")
+        }
+        ShareLink(item: brief.handoff(folder: folder), subject: Text("Dida brief")) {
+            Label("Your AI", systemImage: "bubble").exit(wide)
+        }
+        .buttonStyle(Press())
+    }
+}
+
+private extension View {
+    func exit(_ wide: Bool) -> some View {
+        foregroundStyle(Color.ink).padding(.horizontal, 16)
+            .frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
+            .contentShape(Capsule()).glass(in: Capsule())
+    }
+}
+
+extension DailyBrief {
+    var title: String { Self.noon(day)?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? day }
+
+    private static func noon(_ day: String) -> Date? {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+
+    struct Work: Identifiable, Hashable { let id, title: String; let url: URL }
+
+    // The day's Tiffin links, in the order they were saved.
+    var works: [Work] {
+        let found = items.compactMap { item in
+            DidaRoute.destination(item.launchUrl).flatMap { Tiffin.plays($0) ? Work(id: item.id, title: item.title, url: $0) : nil }
+        }
+        #if DEBUG
+        if Sample.connected, found.isEmpty { return [Work(id: "sample", title: "Tiffin", url: URL(string: "https://tiffin.club")!)] }
+        #endif
+        return found
+    }
+
+    func handoff(folder: String?) -> String {
+        let rows = items.map { item in
+            (["- " + item.title, item.excerpt].filter { !$0.isEmpty }.joined(separator: ": "))
+                + (item.launchUrl.hasPrefix("https://") ? "\n  " + item.launchUrl : "")
+        }
+        let place = folder.map { "https://drive.google.com/drive/folders/" + $0 }
+            ?? "my Google Drive, Dida/" + day.replacingOccurrences(of: "-", with: "/")
+        return "Here is my Dida brief for \(title). Tell me what matters most, then what to prepare.\n\n"
+            + rows.joined(separator: "\n") + "\n\nFiles: " + place
+    }
+}
+
+// The whole day in one pass, top to bottom. Nothing has to be opened to know what it says.
+struct Reader: View {
+    let library: Library
+    let brief: DailyBrief
+    @Binding var open: Bool
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 32) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(brief.title).font(.title.weight(.semibold)).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
+                        if !brief.summary.isEmpty { Text(brief.summary).font(.body).foregroundStyle(.secondary) }
+                    }
+                    ForEach(brief.items) { item in
+                        VStack(alignment: .leading, spacing: 12) {
+                            BriefCard(item: item, wide: true, library: library).frame(height: 200)
+                            if !item.excerpt.isEmpty, Medium(item) != .note {
+                                Text(item.excerpt).font(.body).foregroundStyle(Color.ink).padding(.horizontal, 4)
+                            }
+                        }
+                    }
+                    HStack(spacing: 8) { Away(brief: brief, folder: library.place?.folder, wide: true) }
+                        .font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
+            }
+            .background(Color.ground)
+            .accessibilityIdentifier("reader")
+            .navigationTitle("Brief").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { open = false }.tint(.pine) }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { DriveBanner(library: library, readingBrief: true) }
+        }
+    }
+}
+
+enum Tiffin {
+    static let floor = Color(red: 17 / 255, green: 17 / 255, blue: 18 / 255)
+    static func plays(_ url: URL) -> Bool {
+        guard url.scheme == "https", let host = url.host?.lowercased() else { return false }
+        return host == "tiffin.club" || host.hasSuffix(".tiffin.club")
+    }
+}
+
+// A dark floor, the work to its edges, playing as it opens. Pull the top down to go back to the brief.
+struct TiffinDrawer: View {
+    let works: [DailyBrief.Work]
+    @Binding var open: Bool
+    @State private var chosen: DailyBrief.Work
+    @State private var failed = false
+    @State private var turn = 0
+
+    init(works: [DailyBrief.Work], open: Binding<Bool>) {
+        self.works = works
+        _open = open
+        _chosen = State(initialValue: works[0])
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                if works.count > 1 {
+                    Menu {
+                        Picker("Play", selection: $chosen) { ForEach(works) { Text($0.title).tag($0) } }
+                    } label: {
+                        HStack(spacing: 6) { Text(chosen.title).lineLimit(1); Image(systemName: "chevron.down").font(.footnote) }
+                            .frame(minHeight: 44)
+                    }
+                } else {
+                    Text(chosen.title).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Link(destination: chosen.url) { Image(systemName: "arrow.up.right").frame(width: 44, height: 44) }
+                    .accessibilityLabel("Open in Tiffin")
+                Button { open = false } label: { Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("Close")
+            }
+            .font(.headline).foregroundStyle(.white)
+            .padding(.leading, 20).padding(.trailing, 8).padding(.top, 16).padding(.bottom, 4)
+            ZStack {
+                Tiffin.floor
+                WorkView(url: chosen.url, failed: $failed).id(chosen.id + String(turn)).opacity(failed ? 0 : 1)
+                if failed {
+                    VStack(spacing: 12) {
+                        Text("This didn’t load").font(.headline)
+                        Button("Try again") { failed = false; turn += 1 }.frame(minHeight: 44)
+                    }
+                    .foregroundStyle(.white)
+                }
+            }
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
+            .ignoresSafeArea(edges: .bottom)
+        }
+        .background(Tiffin.floor.ignoresSafeArea())
+        .environment(\.colorScheme, .dark)
+        .onChange(of: chosen) { _, _ in failed = false }
+        .presentationDetents([.large]).presentationDragIndicator(.visible)
+        .presentationCornerRadius(32).presentationContentInteraction(.scrolls)
+        .accessibilityIdentifier("tiffin-drawer")
+    }
+}
+
+// Only Tiffin plays here. Any other address leaves through the system.
+struct WorkView: UIViewRepresentable {
+    let url: URL
+    @Binding var failed: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator(failed: $failed) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let setup = WKWebViewConfiguration()
+        setup.allowsInlineMediaPlayback = true
+        setup.mediaTypesRequiringUserActionForPlayback = []
+        let view = WKWebView(frame: .zero, configuration: setup)
+        view.navigationDelegate = context.coordinator
+        view.uiDelegate = context.coordinator
+        view.isOpaque = false
+        view.backgroundColor = UIColor(Tiffin.floor)
+        view.scrollView.backgroundColor = UIColor(Tiffin.floor)
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.load(URLRequest(url: url))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        view.stopLoading()
+        view.pauseAllMediaPlayback(completionHandler: nil)
+        view.loadHTMLString("", baseURL: nil)
+    }
+
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        private let failed: Binding<Bool>
+        init(failed: Binding<Bool>) { self.failed = failed }
+
+        private func leave(_ url: URL?) {
+            guard let url, DidaRoute.destination(url.absoluteString) != nil else { return }
+            UIApplication.shared.open(url)
+        }
+
+        func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction,
+                     decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+            guard action.targetFrame?.isMainFrame == true, let url = action.request.url,
+                  url.absoluteString != "about:blank", !Tiffin.plays(url) else { return decisionHandler(.allow) }
+            if action.navigationType == .linkActivated { leave(url) }
+            decisionHandler(.cancel)
+        }
+
+        func webView(_ view: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                     for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            leave(action.request.url)
+            return nil
+        }
+
+        private func stop(_ error: Error) {
+            if (error as NSError).code != NSURLErrorCancelled { failed.wrappedValue = true }
+        }
+        func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { stop(error) }
+        func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { stop(error) }
     }
 }

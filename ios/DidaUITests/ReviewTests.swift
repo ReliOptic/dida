@@ -64,6 +64,25 @@ final class ReviewTests: XCTestCase {
             XCTAssertTrue(sample(in: app).waitForExistence(timeout: 40))
             sleep(8)
             capture("Review Connected \(look)")
+
+            // The brief can be read, opened in Tiffin or handed on, each in one tap.
+            XCTAssertTrue(app.buttons["Your AI"].firstMatch.exists)
+            XCTAssertTrue(app.descendants(matching: .any)["tiffin"].firstMatch.exists)
+            app.buttons["Read"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 20))
+            sleep(2)
+            capture("Review Read \(look)")
+            app.buttons["Done"].tap()
+            XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 20))
+            app.descendants(matching: .any)["tiffin"].firstMatch.tap()
+            XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 30))
+            sleep(6)
+            capture("Review Tiffin \(look)")
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(app.webViews.firstMatch.waitForNonExistence(timeout: 20))
+            app.buttons["Your AI"].firstMatch.tap()
+            sleep(4)
+            capture("Review Your AI \(look)")
         }
 
         // Yesterday has its own brief. A day without one offers a way forward.

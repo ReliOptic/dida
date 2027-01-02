@@ -13,6 +13,7 @@ import {Header,Sheet} from './phone'
 import {Widget} from './outside'
 import {Calendars,Event} from './ahead'
 import {Flow,Flows} from './flows'
+import {Read} from './exits'
 import {eventsOn} from './plan'
 
 export const Screen=({title,children})=><><Header title={title}/><div className="scroll" style={{paddingTop:112,paddingBottom:48}}>{children}</div></>
@@ -152,4 +153,4 @@ function About(){
   return <Screen title="About"><div className="flex flex-col items-center gap-2 pt-6"><img src="./dida.png" alt="" className="h-40"/><b className="text-[20px] font-semibold">Dida</b><span className="num text-soft">{product.version}</span></div>
     <Group head="More"><button className="row">Report a problem</button><button className="row">Licenses</button></Group></Screen>
 }
-export const pages={settings:Root,account:Account,agents:Agents,agent:Agent,collect:Collect,macs:Macs,gcal:Calendars,event:Event,flows:Flows,flow:Flow,sync:Sync,notifications:Notifications,widget:Look,privacy:Privacy,about:About}
+export const pages={settings:Root,account:Account,agents:Agents,agent:Agent,collect:Collect,macs:Macs,gcal:Calendars,event:Event,read:Read,flows:Flows,flow:Flow,sync:Sync,notifications:Notifications,widget:Look,privacy:Privacy,about:About}
