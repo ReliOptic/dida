@@ -31,10 +31,19 @@ jobs:
           xcrun simctl addmedia "$device" app/assets/dida.png art/concepts/Dida-B.png
       - name: Exercise permission, review and daily brief
         run: |
+          # The tests ask for light or dark through this file.
+          echo light > /tmp/dida-appearance
+          while sleep 1; do
+            want=$(cat /tmp/dida-appearance)
+            [ "$want" = "$have" ] || { xcrun simctl ui "$DEVICE" appearance "$want"; have=$want; }
+          done &
+          trap 'kill %1' EXIT
           xcodebuild -project ios/Dida.xcodeproj -scheme Dida -configuration Debug \
             -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/Dida" \
             -resultBundlePath "$RUNNER_TEMP/Dida.xcresult" -parallel-testing-enabled NO \
-            ONLY_ACTIVE_ARCH=YES -quiet test
+            ONLY_ACTIVE_ARCH=YES test > "$RUNNER_TEMP/build.log" 2>&1 || {
+              grep -E 'error:|    t = |Test Case' "$RUNNER_TEMP/build.log" | cut -c1-400 | tail -150; exit 1; }
+          grep -E 'Test Case|TEST SUCCEEDED' "$RUNNER_TEMP/build.log"
           test -x "$RUNNER_TEMP/Dida/Build/Products/Debug-iphonesimulator/Dida.app/PlugIns/DidaWidget.appex/DidaWidget"
       - name: Export UI screenshots
         if: always()

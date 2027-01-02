@@ -234,11 +234,11 @@ struct PhotosScreen: View {
                 } label: { Tile(asset: asset, included: included) }
                 .buttonStyle(.plain)
                 .allowsHitTesting(!library.busy)
-                .sensoryFeedback(.selection, trigger: included)
                 .accessibilityLabel("사진 \(asset.creationDate?.formatted(date: .omitted, time: .shortened) ?? "")")
                 .accessibilityValue(included ? "선택" : "제외")
             }
         }
+        .sensoryFeedback(.selection, trigger: library.excluded)
     }
 }
 

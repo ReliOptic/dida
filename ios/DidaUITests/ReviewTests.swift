@@ -102,11 +102,15 @@ final class ReviewTests: XCTestCase {
     @MainActor
     private func both(_ name: String) {
         capture(name + " light")
-        XCUIDevice.shared.appearance = .dark
-        sleep(2)
+        appearance("dark")
         capture(name + " dark")
-        XCUIDevice.shared.appearance = .light
-        sleep(2)
+        appearance("light")
+    }
+
+    // The workflow applies this with simctl, which also restyles the Home Screen.
+    private func appearance(_ value: String) {
+        try? Data(value.utf8).write(to: URL(fileURLWithPath: "/tmp/dida-appearance"))
+        sleep(4)
     }
 
     @MainActor

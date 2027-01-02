@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     init() {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-DidaSample") { try? BriefCache.save(.sample) }
+        if ProcessInfo.processInfo.arguments.contains("-DidaSample") { BriefCache.publish(.sample) }
         #endif
     }
 
