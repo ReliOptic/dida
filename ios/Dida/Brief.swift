@@ -136,7 +136,7 @@ private extension View {
 private func monthName(_ date: Date, short: Bool = false) -> String {
     let now = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
     let style: Date.FormatStyle = .dateTime.month(short ? .abbreviated : .wide)
-    return date.formatted(now || short ? style : style.year())
+    return date.formatted(now ? style : style.year())
 }
 
 // Days run left to right, past today into the weeks ahead. Each month's name holds on to the
@@ -191,7 +191,8 @@ struct DayStrip: View {
 
     private func name(of days: [Date]) -> some View {
         let width = CGFloat(days.count) * 48 - 4
-        return Text(monthName(days[0], short: days.count < 3))
+        return Text(Calendar.current.isDate(days[0], equalTo: Date(), toGranularity: .year)
+                    ? monthName(days[0], short: days.count < 3) : days[0].formatted(.dateTime.month(.abbreviated).year()))
             .font(.footnote.weight(.semibold)).foregroundStyle(Color.ink).fixedSize()
             .padding(.horizontal, 10).frame(height: 24)
             .visualEffect { label, place in

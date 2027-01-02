@@ -15,6 +15,8 @@ final class ReviewTests: XCTestCase {
             allow.tap()
             let titles = ["Allow Full Access", "Allow Access to All Photos", "전체 접근 허용", "모든 사진에 대한 접근 허용", "모든 사진에 접근 허용"]
             let grant = home.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
+            // A busy simulator can swallow the first tap, so ask once more when nothing came up.
+            if !grant.waitForExistence(timeout: 30), !clear.exists, allow.isHittable { allow.tap() }
             if grant.waitForExistence(timeout: 60) { grant.tap() }
         }
         guard clear.waitForExistence(timeout: 45) else {
@@ -84,6 +86,12 @@ final class ReviewTests: XCTestCase {
             sleep(4)
             capture("Review Your AI \(look)")
         }
+
+        // Start again without the share sheet in the way.
+        app.launch()
+        XCTAssertTrue(app.buttons["Brief"].firstMatch.waitForExistence(timeout: 60))
+        app.buttons["Brief"].firstMatch.tap()
+        XCTAssertTrue(sample(in: app).waitForExistence(timeout: 40))
 
         // Yesterday has its own brief. A day without one offers a way forward.
         func day(_ back: Int) -> XCUIElement {

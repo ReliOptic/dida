@@ -138,7 +138,7 @@ const phoneNow=[
     part('ios-card-link','링크 카드','[data-look=link]','ios/Dida/Brief.swift site',I,'주소와 그림이 함께 나온다',{box:[207,570,179,160]}),
     part('ios-card-note','노트 카드','[data-look=note]','ios/Dida/Brief.swift note',I,'본문이 바로 읽힌다'),
     part('ios-card-video','영상 카드','[data-look=video]','ios/Dida/Brief.swift picture',I,'사진과 같은 틀이라 가볍다'),
-    same('ios-banner'),same('ios-tabs')]},
+    same('ios-tabs')]},
   {id:'empty',title:'빈 날',real:'empty',parts:[
     part('ios-empty','빈 날 안내','[data-part=empty]','ios/Dida/Brief.swift EmptyDay',I,'돌아갈 길이 하나 있다',{box:[16,369,370,148]})]},
   {id:'earlier',title:'예전 브리프',parts:[part('ios-earlier','예전 브리프 카드','[data-part=earlier]','ios/Dida/Brief.swift earlier',O,'예전 Mac 버전이 남긴 글만 보여 준다')]},
@@ -155,8 +155,7 @@ const n=(id,name,at,rec,why,more)=>part('new-'+id,name,at,'',rec,why,more)
 const phoneNext=[
   {id:'connect',title:'Drive 연결',parts:[n('tree','날짜별 묶음','[data-part=days]',I,'무엇이 생기는지 모양으로 안다'),n('connect','연결 버튼과 나중에','.device .screen>button, .screen>[data-slot], .screen button',I,'건너뛸 수 있다')]},
   {id:'photos',title:'사진',parts:[n('gear','설정 버튼','[data-part=menu]',O,'점 셋을 대신한다'),n('tabs','탭 셋','[aria-label=Tabs]',O,'Library 탭이 늘어난다'),n('merge','물방울 저장 버튼','[data-part=save]',I,'저장이 끝난 것을 모양으로 안다')]},
-  {id:'brief',title:'오늘과 일정',parts:[n('plan','오늘 일정','[data-part=plan]',O,'다음 일정이 먼저 펼쳐지고 맞는 파일이 옆에 있다')]},
-  {id:'brief',title:'브리프에서 나가는 길',parts:[n('exits','읽기, Tiffin, 내 AI','[data-part=exits]',O,'상태 줄 자리에 바로 쓰는 버튼이 온다'),n('hero-tight','낮춘 첫머리','[data-part=stage]',O,'일정과 카드가 더 위로 올라온다')]},
+  {id:'brief',title:'오늘과 일정',parts:[n('plan','오늘 일정','[data-part=plan]',O,'다음 일정이 먼저 펼쳐지고 맞는 파일이 옆에 있다'),n('exits','읽기, Tiffin, 내 AI','[data-part=exits]',O,'상태 줄 자리에 바로 쓰는 버튼이 온다'),n('hero-tight','낮춘 첫머리','[data-part=stage]',O,'일정과 카드가 더 위로 올라온다')]},
   {id:'read',title:'브리프 읽기',parts:[n('read','이어 읽는 하루','[data-part=read]',O,'열지 않고도 내용을 안다')]},
   {id:'play',title:'Tiffin 드로어',parts:[n('play','바로 재생되는 드로어','[data-part=work]',O,'앱을 떠나지 않고 본다')]},
   {id:'hand',title:'내 AI에 넘기기',parts:[n('hand','넘길 글 미리 보기','[data-part=hand-text]',O,'무엇이 나가는지 보인다')]},

@@ -33,6 +33,6 @@ export const push=(id,more)=>phone(p=>({stack:[...p.stack,{id,key:++n,...more}]}
 export const back=()=>phone(p=>({stack:p.stack.map((x,i)=>i===p.stack.findLastIndex(y=>!y.leaving)?{...x,leaving:true}:x)}))
 export const keep=key=>phone(p=>({stack:p.stack.map(x=>x.key===key?{...x,leaving:false}:x)}))
 export const gone=key=>phone(p=>({stack:p.stack.filter(x=>x.key!==key)}))
-export function whereIs({phone:p}){
-  return p.sheet||p.outside||p.cover||p.stack.findLast(x=>!x.leaving)?.id||(p.search?'search':p.month&&p.tab==='brief'?'calendar':p.tab)
+export function whereIs({phone:p,day}){
+  return p.sheet||p.outside||p.cover||p.stack.findLast(x=>!x.leaving)?.id||(p.search?'search':p.tab!=='brief'?p.tab:p.month?'calendar':day>today()?'ahead':'brief')
 }
