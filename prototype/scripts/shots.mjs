@@ -21,7 +21,7 @@ await Promise.all(['light','dark','wire'].map(async look=>{
   for(const id of only.length?only:screens){
     await page.evaluate(id=>window.didaGo(id),id)
     await page.waitForTimeout(1100)
-    if(id==='search'){await page.locator('.device input').first().click();await page.waitForTimeout(1900)}
+    if(id==='search'){await page.locator('.device input').first().click();await page.waitForTimeout(1200)}
     const png=await page.locator('.device').screenshot()
     const data=await page.evaluate(async b64=>{
       const img=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob()),c=new OffscreenCanvas(img.width,img.height)

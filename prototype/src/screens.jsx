@@ -114,7 +114,8 @@ export function Library({open,shown}){
   return <>
     <div className="absolute inset-x-0 top-0 z-10 px-4 pt-[56px]">
       <div className="flex h-12 items-center gap-2"><h2 className="flex-1 pl-1 text-[28px] leading-8 font-semibold">{p.search?'Search':'Library'}</h2>{p.search?<button onClick={()=>phone({search:false})} className="h-11 px-2 font-semibold text-pine">Cancel</button>:<><Round label="Search" icon={Search} onClick={()=>phone({search:true})}/><Menu/></>}</div>
-      {p.search&&<GlassSearch arrive label="Search everything" placeholder="Name, source or day" layers={layers} layersAfter={600} limit={8} empty="No matches" className="mt-4 w-full" onAction={hit=>{const item=s.items.find(x=>x.id===hit.value);phone({search:false});open(item)}}/>}
+      {/* With reduced motion the kit makes room for its droplets but never lets them out, so they stay in. */}
+      {p.search&&<GlassSearch arrive label="Search everything" placeholder="Name, source or day" layers={layers} layersAfter={still()?2e9:600} limit={8} empty="No matches" className="mt-4 w-full" onAction={hit=>{const item=s.items.find(x=>x.id===hit.value);phone({search:false});open(item)}}/>}
     </div>
     <div className="scroll" style={{paddingTop:120,maskImage:'linear-gradient(transparent 88px,#000 120px)'}}>
       <div className="flex items-center justify-between pb-2" style={{visibility:p.search?'hidden':undefined}}><GlassTabs aria-label="Type" options={kinds.map(([value,label])=>({value,label}))} value={filter.kind} onValueChange={kind=>set({filter:{...filter,kind}})}/><Round label={narrowed?'Filter, on':'Filter'} icon={SlidersHorizontal} onClick={()=>phone({sheet:'filter'})} {...(narrowed?{material:'tinted',className:'size-11 px-0 bg-action text-white'}:{})}/></div>

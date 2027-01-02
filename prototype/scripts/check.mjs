@@ -72,6 +72,12 @@ jobs['gestures']=async()=>{
   assert.equal(await on(),'settings');assert.match(await page.locator('.device').innerText(),/Not connected/)
   assert.deepEqual(errors,[]);await close()
 }
+jobs['search, reduced motion']=async()=>{
+  const {page,errors,close}=await visit({reducedMotion:'reduce'},'#phone')
+  await page.evaluate(()=>didaGo('search'));await page.waitForTimeout(800);await page.locator('.device input').first().click();await page.waitForTimeout(1500)
+  const row=await page.evaluate(()=>{const i=document.querySelector('.device input').getBoundingClientRect();return i.width});assert.ok(row>280,'field keeps its width, '+row)
+  await page.keyboard.type('coffee');await page.getByText('Coffee at Andytown.jpg').first().waitFor();assert.deepEqual(errors,[]);await close()
+}
 jobs['widths']=async()=>{
   for(const [width,height] of [[390,844],[700,900],[1024,768]]){
     const {page,errors,close}=await visit({viewport:{width,height}})
