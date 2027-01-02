@@ -15,6 +15,13 @@ import UserNotifications
     var brief: DailyBrief?
     var markdown = ""
 
+    var linked: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-DidaConnected") { return true }
+        #endif
+        return user != nil
+    }
+
     var chosen: [PHAsset] { photos.filter { !excluded.contains($0.localIdentifier) } }
 
     func refresh() {

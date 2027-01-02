@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         WindowGroup {
             LibraryScreen()
                 .tint(.pine)
+                .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-DidaDark") ? .dark : nil)
         }
         .onChange(of: phase) { _, current in if current == .background { Background.schedule() } }
         .backgroundTask(.appRefresh(Background.id)) { await Background.refresh() }

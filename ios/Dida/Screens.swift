@@ -212,7 +212,7 @@ struct PhotosScreen: View {
         }
         .refreshable { library.refresh() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if library.user == nil {
+            if !library.linked {
                 ActionBar(library: library, title: "Connect Google Drive") { await library.connect(readingBrief: false) }
             } else {
                 ActionBar(library: library, title: library.photos.isEmpty ? nil : library.chosen.count == 1 ? "Save 1 photo" : "Save \(library.chosen.count) photos",
@@ -267,7 +267,7 @@ struct BriefScreen: View {
         .refreshable { await library.showBrief() }
         .overlay(alignment: .topTrailing) { AccountMenu(library: library) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ActionBar(library: library, title: library.user == nil ? "Connect Google Drive" : nil) {
+            ActionBar(library: library, title: !library.linked ? "Connect Google Drive" : nil) {
                 await library.connect(readingBrief: true)
             }
         }

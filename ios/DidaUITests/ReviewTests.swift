@@ -40,6 +40,47 @@ final class ReviewTests: XCTestCase {
         XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 40), app.debugDescription)
     }
 
+    // The same five states before and after a redesign: both tabs in light and
+    // dark, and the brief with Drive connected. Each is a fresh launch.
+    @MainActor
+    func testTodayReview() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        for look in ["light", "dark"] {
+            appearance(look)
+            app.launchArguments = ["-DidaSample"]
+            app.launch()
+            XCTAssertTrue(app.buttons["Deselect all"].waitForExistence(timeout: 60))
+            var forced = ""
+            if look == "dark", !settles({ self.brightness() < 0.4 }) {
+                // The simulator ignored the system switch. Ask the app instead.
+                forced = " forced"
+                app.launchArguments.append("-DidaDark")
+                app.launch()
+                XCTAssertTrue(app.buttons["Deselect all"].waitForExistence(timeout: 60))
+                XCTAssertTrue(settles { self.brightness() < 0.4 })
+            }
+            sleep(3)
+            capture("Review Photos \(look)\(forced)")
+            app.buttons["Brief"].firstMatch.tap()
+            XCTAssertTrue(sample(in: app).waitForExistence(timeout: 40))
+            sleep(8)
+            capture("Review Brief \(look)\(forced)")
+            app.launchArguments.append("-DidaConnected")
+            app.launch()
+            XCTAssertTrue(app.buttons["Brief"].firstMatch.waitForExistence(timeout: 60))
+            app.buttons["Brief"].firstMatch.tap()
+            XCTAssertTrue(sample(in: app).waitForExistence(timeout: 40))
+            sleep(8)
+            capture("Review Connected \(look)\(forced)")
+        }
+        appearance("light")
+    }
+
+    private func sample(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'How squirrels store acorns'")).firstMatch
+    }
+
     // Tap 1: widget to today's brief. Tap 2: the original on its platform.
     @MainActor
     func testWidgetTwoTaps() {
