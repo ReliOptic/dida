@@ -1,8 +1,7 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Check,ChevronDown,ChevronLeft,ChevronRight,CloudCheck,CloudOff,CloudUpload,Ellipsis,File,HardDrive,Image as Picture,Link2,RefreshCw,Search,Settings,SlidersHorizontal} from 'lucide-react'
 import {GlassActionButton,GlassButton,GlassTabs} from '@/components/liquid-glass'
 import {GlassSearch} from '@/components/liquid-glass/glass-search'
-import {GlassDropdownMenu,GlassDropdownMenuContent,GlassDropdownMenuItem,GlassDropdownMenuTrigger} from '@/components/liquid-glass/glass-dropdown-menu'
 import {Checkbox} from '@/components/liquid-glass/controls/Checkbox'
 import {groupOf} from 'product/archive.js'
 import {active,add,briefOn,dayName,resume,set,shift,today,useStore,waiting,when} from './store'
@@ -10,22 +9,22 @@ import {phone,push} from './nav'
 import {Card,host,Icon,symbolOf,typeOf} from './cards'
 import {medium} from './store'
 import {Round,Sheet} from './phone'
-import {still} from './feel.js'
+import {SETTLE,spring,still,useDrag} from './feel.js'
+import {Preferences,SyncButton} from './sync'
 
 export function Squirrel({height=164,bump=0}){
   const [n,setN]=useState(0)
   return <button aria-label="Dida" onClick={()=>setN(n+1)} className="block shrink-0 rounded-3xl"><img key={n+':'+bump} src="./dida.png" alt="" draggable="false" className={n+bump?'hop':''} style={{height,transformOrigin:'50% 100%'}}/></button>
 }
 const Menu=()=>{
-  const {scope,linked}=useStore()
-  if(scope==='next')return <Round label="Settings" icon={Settings} onClick={()=>push('settings')}/>
-  return <GlassDropdownMenu><GlassDropdownMenuTrigger aria-label="Menu" className="size-11 px-0"><Icon of={Ellipsis}/></GlassDropdownMenuTrigger><GlassDropdownMenuContent><GlassDropdownMenuItem>Photo and notification settings</GlassDropdownMenuItem>{linked&&<GlassDropdownMenuItem onClick={()=>set({linked:false})}>Disconnect Google Drive</GlassDropdownMenuItem>}</GlassDropdownMenuContent></GlassDropdownMenu>
+  const {scope,phone:p}=useStore()
+  return <div className="flex gap-2"><SyncButton/><span data-part="menu">{scope==='next'?<Round label="Settings" icon={Settings} onClick={()=>push('settings')}/>:<Round label="Settings" icon={Ellipsis} aria-expanded={!!p.menu} onClick={()=>phone({menu:!p.menu})}/>}</span>{scope==='now'&&p.menu&&<Preferences/>}</div>
 }
 function Stage({title,figure,unit,bump,children,ledge}){
   return <div className="scroll">
     <i data-part="bg" className="pointer-events-none absolute inset-x-0 top-0 h-[60px]"/>
-    <div data-part="menu" className="absolute top-[56px] right-4 z-10"><Menu/></div>
-    <div className="flex h-[224px] items-end justify-between pt-[54px] pl-1"><div className="pb-5">{title}<p data-part="count" className="num m-0 flex items-baseline gap-1.5"><b className="text-[56px] leading-[60px] font-medium tracking-[-.03em]">{figure}</b><span className="text-[20px]">{unit}</span></p></div><div data-part="pet" className="mr-8"><Squirrel bump={bump}/></div></div>
+    <div className="absolute top-[56px] right-4 z-10"><Menu/></div>
+    <div className="flex h-[248px] items-end justify-between pt-[54px] pl-1"><div className="pb-5">{title}<p data-part="count" className="num m-0 flex items-baseline gap-1.5"><b className="text-[56px] leading-[60px] font-medium tracking-[-.03em]">{figure}</b><span className="text-[20px]">{unit}</span></p></div><div data-part="pet" className="mr-6"><Squirrel height={144} bump={bump}/></div></div>
     <div data-part="ledge" className="group relative" style={{borderRadius:28}}>{ledge}</div>
     <div className="pt-3">{children}</div>
   </div>
@@ -67,20 +66,51 @@ export function Photos(){
 
 const Empty=({line,act,label})=><div data-part="empty" className="flex flex-col items-center gap-4 pt-16 text-center"><p className="m-0 max-w-[240px] text-[17px] leading-6 text-soft">{line}</p>{act&&<GlassButton onClick={act}>{label}</GlassButton>}</div>
 
-// Days run left to right and end today. A dot grows with what the day holds.
+const firstOf=day=>day.slice(0,7)+'-01',monthOf=(day,short)=>when(day,{month:short?'short':'long',...(!short&&day.slice(0,4)!==today().slice(0,4)?{year:'numeric'}:{})})
+function Day({d,n,on,week,off,...rest}){
+  const size=n===0?4:n<3?5:n<6?7:9
+  return <button disabled={off} aria-pressed={on} aria-label={when(d)+', '+(n===1?'1 item':n+' items')} {...rest} className={'flex w-11 shrink-0 flex-col items-center justify-center border-0! transition-colors duration-150 '+(week?'h-[60px] rounded-[20px] ':'h-11 rounded-2xl ')+(on?'bg-action text-white':d===today()?'text-pine':off?'opacity-30':'')}>
+    {week&&<span className="text-[11px] leading-[13px] font-medium opacity-80">{when(d,{weekday:'narrow'})}</span>}<span className={'num text-[17px] leading-[22px] '+(on||d===today()?'font-semibold':'')}>{+d.slice(8)}</span><span className="grid h-2.5 place-items-center"><i className={'block rounded-full '+(on?'bg-white':n?'bg-pine':'bg-ink/20')} style={{width:size,height:size}}/></span>
+  </button>
+}
+// Days run left to right and end today. Each month's name holds on to the
+// leading edge while its days go by, and the next one pushes it away.
 function DayStrip({counts}){
-  const s=useStore(),strip=useRef(),days=useMemo(()=>Array.from({length:60},(_,i)=>shift(today(),i-59)),[])
-  const place=useRef(true)
-  useEffect(()=>{
+  const s=useStore(),strip=useRef(),place=useRef(true)
+  const months=useMemo(()=>{
+    const back=Math.round((new Date(today())-new Date(s.day))/864e5),from=back>150?back+45:Math.max(59,back+7),to=back>150?back-45:0
+    return [...Map.groupBy(Array.from({length:from-to+1},(_,i)=>shift(today(),i-from)),d=>d.slice(0,7)).values()]
+  },[s.day])
+  useLayoutEffect(()=>{
     const el=strip.current,cell=el.querySelector('[aria-pressed=true]')
-    if(cell)el.scrollTo({left:cell.offsetLeft-el.clientWidth/2+24,behavior:place.current?'instant':'smooth'})
+    if(cell)el.scrollTo({left:cell.getBoundingClientRect().left-el.getBoundingClientRect().left+el.scrollLeft-el.clientWidth/2+22,behavior:place.current||still()?'instant':'smooth'})
     place.current=false
   },[s.day])
-  return <div ref={strip} data-part="strip" className={'strip '+(s.condition==='loading'?'ghost':'')} style={{borderRadius:28}}>{days.map(d=>{
-    const n=counts[d]||0,on=d===s.day,size=n===0?4:n<3?5:n<6?7:9
-    return <button key={d} aria-pressed={on} aria-label={when(d)+', '+(n===1?'1 item':n+' items')} onClick={()=>set({day:d})} className={'flex h-[60px] w-11 shrink-0 flex-col items-center justify-center rounded-[20px] border-0! transition-colors duration-150 '+(on?'bg-action text-white':d===today()?'text-pine':'')} style={{scrollSnapAlign:'center'}}>
-      <span className="text-[11px] leading-[13px] font-medium opacity-80">{when(d,{weekday:'narrow'})}</span><span className={'num text-[17px] leading-[22px] '+(on||d===today()?'font-semibold':'')}>{+d.slice(8)}</span><span className="grid h-2.5 place-items-center"><i className={'block rounded-full '+(on?'bg-white':n?'bg-pine':'bg-ink/20')} style={{width:size,height:size}}/></span>
-    </button>})}</div>
+  return <div ref={strip} data-part="strip" className={'strip '+(s.condition==='loading'?'ghost':'')}>{months.map(days=><section key={days[0].slice(0,7)} className="shrink-0"><h3 className="month">{monthOf(days[0],days.length<3)}</h3><div className="flex gap-1">{days.map(d=><Day key={d} week d={d} n={counts[d]||0} on={d===s.day} onClick={()=>set({day:d})}/>)}</div></section>)}</div>
+}
+// The strip unfolds into its month right where it is.
+function Month({counts}){
+  const s=useStore(),[[first,way],setAt]=useState([firstOf(s.day),0]),ref=useRef()
+  const date=new Date(first+'T12:00:00'),size=new Date(date.getFullYear(),date.getMonth()+1,0).getDate(),last=first===firstOf(today())
+  const step=by=>{if(by>0&&last)return;const d=new Date(date);d.setMonth(d.getMonth()+by);setAt([d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01',by])}
+  const pick=day=>{set({day});phone({month:false})}
+  useDrag(ref,{axis:'x',start:()=>true,move(){},end:by=>{if(Math.abs(by)>48)step(by<0?1:-1)}})
+  return <div ref={ref} data-part="month" className="touch-pan-y px-2 pb-3 select-none">
+    <div className="flex h-12 items-center pl-2"><b className="flex-1 text-[17px] font-semibold">{monthOf(first)}</b>{(s.day!==today()||!last)&&<button className="h-11 px-2 font-semibold text-pine" onClick={()=>pick(today())}>Today</button>}<button aria-label="Previous month" className="grid size-11 place-items-center rounded-full" onClick={()=>step(-1)}><Icon of={ChevronLeft}/></button><button aria-label="Next month" disabled={last} className="grid size-11 place-items-center rounded-full disabled:opacity-30" onClick={()=>step(1)}><Icon of={ChevronRight}/></button></div>
+    <div className="grid grid-cols-7 justify-items-center">{'SMTWTFS'.split('').map((d,i)=><span key={i} aria-hidden className="h-5 text-[11px] font-medium text-soft">{d}</span>)}</div>
+    <div key={first} className="turnmonth grid grid-cols-7 justify-items-center gap-y-0.5" style={{'--way':way*48+'px'}}>{Array.from({length:size},(_,i)=>{const d=first.slice(0,8)+String(i+1).padStart(2,'0');return <Day key={d} d={d} n={counts[d]||0} on={d===s.day} off={d>today()} onClick={()=>pick(d)} style={i?undefined:{gridColumnStart:date.getDay()+1}}/>})}</div>
+  </div>
+}
+function Ledge({counts}){
+  const {month}=useStore().phone,box=useRef(),inner=useRef(),move=useRef()
+  useLayoutEffect(()=>{
+    const el=box.current
+    move.current=spring(inner.current.offsetHeight,h=>{el.style.height=h+'px'})
+    const ro=new ResizeObserver(()=>move.current.to(inner.current.offsetHeight,{with:SETTLE}))
+    ro.observe(inner.current)
+    return ()=>{ro.disconnect();move.current.stop()}
+  },[])
+  return <div ref={box} className="overflow-hidden" style={{borderRadius:28}}><div ref={inner}><div key={month?'m':'s'} className="fade">{month?<Month counts={counts}/>:<DayStrip counts={counts}/>}</div></div></div>
 }
 const rank=['photo','video','document','link','note']
 export function Brief({open,shown}){
@@ -92,7 +122,7 @@ export function Brief({open,shown}){
   if(rest.length%2)rows.push([rest.shift()])
   while(rest.length)rows.push(rest.splice(0,2))
   return <>
-    <Stage bump={list.length-(Brief.base??=list.length)} title={<button data-part="day" onClick={()=>phone({sheet:'calendar'})} className="flex h-11 items-center gap-1 text-[20px] font-semibold">{dayName(s.day)}<Icon of={ChevronDown} size={16}/></button>} figure={items.length} unit={items.length===1?'item':'items'} ledge={<DayStrip counts={empty?{}:counts}/>}>
+    <Stage bump={list.length-(Brief.base??=list.length)} title={<button data-part="day" aria-expanded={!!s.phone.month} onClick={()=>phone({month:!s.phone.month})} className="num flex h-11 items-center gap-1.5 text-[20px] font-semibold whitespace-nowrap">{dayName(s.day)}<span className="font-medium opacity-70">{when(s.day,{month:'short',day:'numeric'})}</span><Icon of={ChevronDown} size={16} style={{transition:'transform .2s',transform:s.phone.month?'rotate(180deg)':''}}/></button>} figure={items.length} unit={items.length===1?'item':'items'} ledge={<Ledge counts={empty?{}:counts}/>}>
       <div key={s.day} className="fade flex flex-col gap-3">{wait?<><div className="ghost h-[188px]"/><div className="flex gap-3"><div className="ghost h-[180px] flex-1"/><div className="ghost h-[180px] flex-1"/></div></>:
         s.condition==='earlier'?<div data-part="earlier" className="group p-5"><b className="block text-[17px] leading-6 font-semibold">Files</b><p className="mt-2 mb-4">Lease renewal.pdf<br/>Trip budget.xlsx</p><b className="block text-[17px] leading-6 font-semibold">Notes and links</b><p className="mt-2 mb-0">Ferry Building hours</p></div>:
         items.length?rows.map(r=><div key={r[0].id} className="grid auto-cols-fr grid-flow-col gap-3">{r.map(x=><Card key={x.id} item={x} wide={r.length===1} onOpen={open} hidden={shown===x.id}/>)}</div>):
@@ -143,16 +173,5 @@ export function Filter(){
     <h3 className="grouphead">From</h3>
     <div className="group">{[['Mac','Your Mac'],['Link','Web links'],['Obsidian','Obsidian'],['Notion','Notion'],['Slack','Slack']].map(([k,label])=><div key={k} className="row ck"><Checkbox label={label} checked={filter.sources.includes(k)} onChange={()=>toggle(k)} color="#17604a"/></div>)}</div>
     <GlassButton size="lg" material="tinted" className="mt-6 w-full bg-action text-white" onClick={()=>phone({sheet:null})}>{n===1?'Show 1 item':'Show '+n+' items'}</GlassButton>
-  </Sheet>
-}
-
-export function Calendar(){
-  const s=useStore(),[month,setMonth]=useState(s.day.slice(0,7))
-  const first=new Date(month+'-01T12:00:00'),size=new Date(first.getFullYear(),first.getMonth()+1,0).getDate()
-  const has=new Set(active(s.items).map(x=>x.day)),step=by=>{const d=new Date(first);d.setMonth(d.getMonth()+by);setMonth(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
-  return <Sheet title={first.toLocaleDateString('en-US',{month:'long',year:'numeric'})}>
-    <div className="num grid grid-cols-7 justify-items-center gap-y-1 text-center">{'SMTWTFS'.split('').map((d,i)=><span key={i} className="pb-1 text-[12px] font-medium text-soft">{d}</span>)}
-      {Array.from({length:size},(_,i)=>{const d=month+'-'+String(i+1).padStart(2,'0'),on=d===s.day,off=d>today();return <button key={d} disabled={off} aria-pressed={on} aria-label={when(d)} onClick={()=>{set({day:d});phone({sheet:null})}} style={i?undefined:{gridColumnStart:first.getDay()+1}} className={'relative size-11 rounded-full text-[17px] '+(on?'bg-action font-semibold text-white':off?'text-soft opacity-40':d===today()?'font-semibold text-pine':'')}>{i+1}{has.has(d)&&<i className={'absolute bottom-1.5 left-1/2 size-1 -translate-x-1/2 rounded-full '+(on?'bg-white':'bg-pine')}/>}</button>})}</div>
-    <div className="flex justify-between pt-4"><Round label="Previous month" icon={ChevronLeft} onClick={()=>step(-1)}/><GlassButton className="h-11" onClick={()=>{set({day:today()});phone({sheet:null})}}>Today</GlassButton><Round label="Next month" icon={ChevronRight} disabled={month===today().slice(0,7)} onClick={()=>step(1)}/></div>
   </Sheet>
 }

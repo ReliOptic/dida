@@ -1,22 +1,22 @@
-import {useState} from 'react'
-import {Bell,Bot,ChevronRight,Cloud,Ellipsis,FolderOpen,Info,Palette,RefreshCw,Shield,Sparkles} from 'lucide-react'
+import {Bell,ChevronRight,Download,Info,Monitor,RefreshCw,Shield,Sparkles} from 'lucide-react'
 import {GlassActionButton,GlassButton,GlassSlideToConfirm,GlassTabs} from '@/components/liquid-glass'
 import {GlassSelect} from '@/components/liquid-glass/glass-select'
 import {GlassDateReel} from '@/components/liquid-glass/glass-date-reel'
 import {GlassAccordion,GlassAccordionContent,GlassAccordionItem,GlassAccordionTrigger} from '@/components/liquid-glass/glass-accordion'
 import {Switch} from '@/components/liquid-glass/controls/Switch'
 import product from '../../package.json'
-import {active,resume,set,setting,today,useStore,waiting} from './store'
+import {active,resume,set,setting,today,useStore,waiting,when} from './store'
 import {go,phone,push} from './nav'
-import {Icon} from './cards'
+import {Icon,symbolOf} from './cards'
+import {Mark,SyncButton,health as standing} from './sync'
 import {Header,Sheet} from './phone'
 import {Widget} from './outside'
 
 const Screen=({title,children})=><><Header title={title}/><div className="scroll" style={{paddingTop:112,paddingBottom:48}}>{children}</div></>
 const Group=({head,hint,children})=><section data-group={head}><h3 className="grouphead">{head}</h3><div className="group">{children}</div>{hint&&<p className="hint">{hint}</p>}</section>
 const Value=({name,children})=><div className="row num justify-between"><span>{name}</span><span className="text-right text-soft">{children}</span></div>
-const Toggle=({name,line,on,set:put,disabled})=><div className="row sw"><Switch label={name} description={line} labelSide="left" color="#2f9e62" checked={on} onChange={put} disabled={disabled}/></div>
-const Link=({to,more,icon,children,value})=><button className="row" onClick={()=>push(to,more)}>{icon&&<Icon of={icon} className="text-pine"/>}<span className="flex-1">{children}</span>{value&&<span className="num text-soft">{value}</span>}<Icon of={ChevronRight} size={16} className="text-soft"/></button>
+const Toggle=({name,line,on,set:put,disabled,lead})=><div className="row sw">{lead}<Switch label={name} description={line} labelSide="left" color="#2f9e62" checked={on} onChange={put} disabled={disabled}/></div>
+const Link=({to,more,icon,mark,children,value})=><button className="row" onClick={()=>push(to,more)}>{icon&&<Icon of={icon} className="text-pine"/>}{mark&&<Mark of={mark}/>}<span className="flex-1">{children}</span>{value&&<span className="num text-soft">{value}</span>}<Icon of={ChevronRight} size={16} className="text-soft"/></button>
 
 export const agents=[['claude','Claude'],['chatgpt','ChatGPT'],['gemini','Gemini'],['grok','Grok']]
 const keeps={7:'7 days',30:'30 days',60:'60 days'},rates={hour:'About hourly',day:'About daily',open:'When opened'}
@@ -29,29 +29,42 @@ function health({linked,condition,items}){
   return [n?'Uploading '+n:'Up to date',null]
 }
 
+const Pane=({name,line,onClick,children,wide})=><button onClick={onClick} className={'pane '+(wide?'col-span-2':'')}>{children}<span className="mt-auto min-w-0"><b className="block text-[15px] leading-5 font-semibold">{name}</b><span className="num block truncate text-[13px] leading-[18px] text-soft">{line}</span></span></button>
 function Root(){
-  const s=useStore(),{settings:t}=s,[now,act]=health(s),on=agents.filter(([k])=>t.agents[k])
-  return <Screen title="Settings">
-    <button className="group row mt-4 h-20" style={{borderRadius:24}} onClick={()=>s.linked?push('account'):phone({cover:'connect'})}>
-      <span className="grid size-12 place-items-center rounded-full bg-well text-pine"><Icon of={Cloud} size={24}/></span>
-      <span className="min-w-0 flex-1 border-0!"><b className="block font-semibold">{s.linked?'maya@example.com':'Google Drive'}</b><span className={'num flex items-center gap-2 text-[13px] '+(s.condition==='error'&&s.linked?'text-warn':'text-soft')}>{!act&&<i className="size-1.5 rounded-full bg-live"/>}{now}{act&&' · '+act}</span></span>
-      <span className="border-0!"><Icon of={ChevronRight} size={16} className="text-soft"/></span>
-    </button>
-    <Group head="Your files"><Link to="agents" icon={Bot} value={on.length?on.map(x=>x[1]).join(', '):'Off'}>Agents and sources</Link><Link to="sync" icon={RefreshCw} value={keeps[t.keep]+' offline'}>Sync and offline</Link></Group>
-    <Group head="This iPhone"><Link to="notifications" icon={Bell} value={t.nudge?clock(t.at):t.ready?'On':'Off'}>Notifications</Link><Link to="widget" icon={Palette} value={{both:'Brief, photos',brief:'Brief',photos:'Photos'}[t.show]}>Widget and look</Link><button className="row" onClick={()=>go('shortcuts')}><Icon of={Sparkles} className="text-pine"/><span className="flex-1">Shortcuts</span><Icon of={ChevronRight} size={16} className="text-soft"/></button></Group>
-    <Group head="Dida"><Link to="privacy" icon={Shield}>Privacy</Link><Link to="about" icon={Info} value={product.version}>About</Link></Group>
-  </Screen>
+  const s=useStore(),{settings:t}=s,[kind,now]=standing(s)
+  const flip=id=>setting('agents',{...t.agents,[id]:!t.agents[id]})
+  return <Screen title="Settings"><div className="flex flex-col gap-3 pt-4">
+    <div data-group="Drive" className="pane h-20! flex-row! items-center gap-3">
+      <button className="flex min-w-0 flex-1 items-center gap-3 self-stretch text-left" onClick={()=>s.linked?push('account'):phone({cover:'connect'})}><Mark of="drive" size={32}/><span className="min-w-0"><b className="block truncate text-[15px] leading-5 font-semibold">{s.linked?'maya@example.com':'Google Drive'}</b><span className={'num block text-[13px] leading-[18px] '+(kind==='error'?'text-warn':'text-soft')}>{now}</span></span></button><SyncButton flat/>
+    </div>
+    <div data-group="Your files" className="grid grid-cols-2 gap-3">
+      <div className="pane col-span-2"><div role="group" aria-label="Agents" className="flex gap-3">{agents.map(([id,name])=><button key={id} aria-label={name} aria-pressed={!!t.agents[id]} onClick={()=>flip(id)} className="agent"><Mark of={id}/></button>)}</div><button className="mt-auto flex h-11 items-center justify-between text-left text-[15px] font-semibold" onClick={()=>push('agents')}>Agents and sources<Icon of={ChevronRight} size={16} className="text-soft"/></button></div>
+      <Pane name="Sync and offline" line={keeps[t.keep]+' kept here'} onClick={()=>push('sync')}><Icon of={RefreshCw} size={24} className="text-pine"/></Pane>
+      <Pane name="Notifications" line={t.nudge?clock(t.at):t.ready?'On':'Off'} onClick={()=>push('notifications')}><Icon of={Bell} size={24} className="text-pine"/></Pane>
+    </div>
+    <div data-group="This iPhone" className="grid grid-cols-2 gap-3">
+      <Pane name="Widget and look" line={{both:'Brief, photos',brief:'Brief',photos:'Photos'}[t.show]} onClick={()=>push('widget')}><span className="flex h-8 w-16 items-end justify-end overflow-hidden rounded-lg" style={{background:'linear-gradient(135deg,var(--canopy),var(--clearing))'}}><img src="./dida.png" alt="" className="h-7"/></span></Pane>
+      <Pane name="Shortcuts" line="Siri and widgets" onClick={()=>go('shortcuts')}><Icon of={Sparkles} size={24} className="text-pine"/></Pane>
+    </div>
+    <div data-group="Dida" className="flex gap-3">{[['privacy','Privacy',Shield],['about','About',Info]].map(([to,name,icon])=><button key={to} onClick={()=>push(to)} className="pane h-12! flex-1 flex-row! items-center gap-2 text-[15px] font-medium"><Icon of={icon} className="text-pine"/><span className="num">{name}</span></button>)}</div>
+  </div></Screen>
 }
 function Account(){
   const s=useStore(),[now,act]=health(s),list=active(s.items)
   const size=list.reduce((n,x)=>n+x.size,0)/1e6
   return <Screen title="Account and folder">
     <Group head="Google Drive"><Value name="Account">maya@example.com</Value><Value name="Status"><span className={s.condition==='error'?'text-warn':''}>{now}</span></Value>{act&&<button className="row font-semibold text-pine" onClick={()=>s.condition==='error'?(set({condition:'ready'}),resume()):null}>{act}</button>}</Group>
-    <Group head="Folder" hint="Dida can only see files it saved. The rest of your Drive stays out of reach."><div className="p-4"><Tree/></div><Value name="Items">{list.length}</Value><Value name="Space used">{size.toFixed(1)} MB</Value><button className="row font-semibold text-pine">Open in Google Drive</button></Group>
+    <Group head="Folder" hint="Dida can only see files it saved. The rest of your Drive stays out of reach."><div data-part="days" className="px-4 pt-5 pb-4"><Days/></div><Value name="Items">{list.length}</Value><Value name="Space used">{size.toFixed(1)} MB</Value><button className="row font-semibold text-pine">Open in Google Drive</button></Group>
     <div className="group mt-6"><button className="row justify-center font-medium text-warn" onClick={()=>phone({sheet:'disconnect'})}>Disconnect</button></div>
   </Screen>
 }
-export const Tree=()=><ol className="num m-0 flex list-none flex-col gap-1 p-0">{['Dida',...today().split('-')].map((name,i)=><li key={i} className={'flex h-7 items-center gap-2 '+(i===3?'font-semibold':'text-soft')} style={{paddingLeft:i*20}}><Icon of={FolderOpen} size={16} className="text-pine"/>{name}</li>)}</ol>
+// What is in the folder, as it will look: one stack for every day.
+export function Days(){
+  const {items}=useStore(),byDay=[...Map.groupBy(active(items).toSorted((a,b)=>b.day.localeCompare(a.day)),x=>x.day)].slice(0,3).reverse()
+  return <ol aria-label="Dida, a folder for every day" className="num m-0 grid list-none grid-cols-3 gap-3 p-0 text-center">{byDay.map(([day,xs])=>{
+    const show=xs.toSorted((a,b)=>!!b.peek?.image-!!a.peek?.image).slice(0,3)
+    return <li key={day}><span className="stack">{show.toReversed().map((x,i)=><span key={x.id} style={{transform:'rotate('+(show.length-1-i)*-7+'deg) translate('+(show.length-1-i)*-5+'px,0)'}}>{x.peek?.image?<img src={x.peek.image} alt="" draggable="false"/>:<Icon of={symbolOf(x)} size={24}/>}</span>)}</span><b className="mt-3 block text-[13px] leading-4 font-semibold">{day===today()?'Today':when(day,{month:'short',day:'numeric'})}</b><span className="text-[12px] leading-4 text-soft">{xs.length}</span></li>})}</ol>
+}
 export function Disconnect(){
   return <Sheet title="Disconnect Google Drive">
     <div className="group"><Value name="Files in your Drive">Stay</Value><Value name="Photos on this iPhone">Stay</Value><Value name="New uploads">Stop</Value><Value name="Agents">Keep reading the folder</Value></div>
@@ -61,8 +74,8 @@ export function Disconnect(){
 function Agents(){
   const {settings:t,condition}=useStore(),wait=condition==='loading'
   return <Screen title="Agents and sources">
-    <Group head="Who reads your folder" hint={condition==='error'?'Couldn’t check. Try again in a moment.':'Each agent reads through its own Google Drive connection. Dida never holds its password.'}>{agents.map(([id,name])=><Link key={id} to="agent" more={{agent:id}} value={wait?'…':t.agents[id]?'On':'Off'}>{name}</Link>)}</Group>
-    <Group head="Collected for you" hint="These run on your Mac. Changes here reach it the next time it’s awake.">{[['downloads','Downloads'],['screenshots','Screenshots'],['obsidian','Obsidian vault']].map(([k,name])=><Toggle key={k} name={name} disabled={wait} on={!!t.sources[k]} set={v=>setting('sources',{...t.sources,[k]:v})}/>)}</Group>
+    <Group head="Who reads your folder" hint={condition==='error'?'Couldn’t check. Try again in a moment.':'Each agent reads through its own Google Drive connection. Dida never holds its password.'}>{agents.map(([id,name])=><Link key={id} to="agent" mark={id} more={{agent:id}} value={wait?'…':t.agents[id]?'On':'Off'}>{name}</Link>)}</Group>
+    <Group head="Collected for you" hint="These run on your Mac. Changes here reach it the next time it’s awake.">{[['downloads','Downloads',<Icon of={Download} className="text-pine"/>],['screenshots','Screenshots',<Icon of={Monitor} className="text-pine"/>],['obsidian','Obsidian vault',<Mark of="obsidian" size={20}/>]].map(([k,name,lead])=><Toggle key={k} name={name} lead={lead} disabled={wait} on={!!t.sources[k]} set={v=>setting('sources',{...t.sources,[k]:v})}/>)}</Group>
   </Screen>
 }
 function Agent({entry}){

@@ -916,7 +916,7 @@ $('make').onsubmit=e=>{
 // while the bubble is closed, and shows what is going on there.
 function bindPrompt(){
   const pill=$('prompt'),said=$('promptSaid'),form=$('composer'),field=$('promptText'),send=$('promptSend')
-  const view=conversation($('turns'),{mac,open:openItem,choose:ask,keep:keepFiles,keepText:x=>run('keepText',x)})
+  const view=conversation($('turns'),{mac,resized:()=>panel.place(),open:openItem,choose:ask,keep:keepFiles,keepText:x=>run('keepText',x)})
   let asking=0,current,search,asked='',about='',place=''
   pill.hidden=false
   const seen=()=>!box.hidden&&page==='answer'

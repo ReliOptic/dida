@@ -37,23 +37,23 @@
 | stl | Acorn.stl | model/stl | STL | Files | 기호와 확장자 | 도토리를 먹는다 | 문서 | 문서 |
 | 없음 | LICENSE | – | File | Files | 기호와 확장자 | 도토리를 먹는다 | 문서 | 문서 |
 | 5개 | Mixed drop | – | 5종 차례로 | 각자 | 첫 파일 | 땅에 묻는다 | – | – |
-| 폴더 | Trip folder | – | – | 거절 | – | 들여다보고 만다 | – | – |
+| 폴더 | Trip folder | – | – | 지켜보기 | – | 폴짝 뛴다 | – | – |
 
 ## iPhone 화면
 
 | 화면 | 지금 | 들어가는 길 | 하는 일 | 유리 컴포넌트 | SwiftUI |
 |---|---|---|---|---|---|
 | Welcome | 있음 | 첫 실행 | 첫 실행. 사진 권한 하나만 묻는다. | GlassActionButton | glassProminent |
-| Connect Drive | 제안 | 사진 권한 허용 뒤 | 연결하면 무엇이 생기는지 폴더 모양으로 먼저 보여 준다. | GlassActionButton | ASWebAuthenticationSession |
+| Connect Drive | 제안 | 사진 권한 허용 뒤 | 연결하면 무엇이 생기는지 날짜별 묶음으로 먼저 보여 준다. | GlassActionButton | ASWebAuthenticationSession |
 | Google sign-in | 있음 | Connect Google Drive | 시스템 브라우저의 Google 화면. 여기서는 모형이며 아무것도 입력받지 않는다. | – | GoogleSignIn |
 | Photos | 있음 | 첫 탭 | 오늘 찍은 사진을 골라 한 번에 저장한다. | GlassActionButton, GlassTabBar | PhotoKit, LazyVGrid |
-| Brief | 있음 | 둘째 탭, 위젯, 알림 | 날짜별 피드. 날짜 띠가 그날의 양을 점 크기로 보여 준다. | GlassTabBar | matchedGeometryEffect |
-| Calendar | 있음 | Brief의 날짜 제목 | 60일보다 먼 날로 바로 간다. | – | sheet, presentationDetents |
+| Brief | 있음 | 둘째 탭, 위젯, 알림 | 날짜별 피드. 띠를 넘기는 동안에도 몇 월인지 늘 보인다. | GlassTabBar | matchedGeometryEffect |
+| Calendar | 있음 | Brief의 날짜 제목 | 날짜 띠가 그 자리에서 한 달로 펼쳐진다. 옆으로 넘기면 지난달이다. | – | LazyVGrid, contentTransition |
 | Library | 제안 | 셋째 탭 | 종류별 피드. 날짜를 몰라도 찾는다. | GlassTabs, GlassSearch | List, sections by day |
 | Search | 제안 | Library의 돋보기 | 비워 두면 갈래가 물방울로 돋고, 쓰면 결과로 자란다. | GlassSearch | searchable, searchScopes |
 | Filter | 제안 | Library의 필터 | 출처와 기간. 결과 수가 버튼에 바로 나온다. | Checkbox, GlassButton | sheet, Toggle |
 | Item | 제안 | 모든 카드와 줄 | 카드가 그 자리에서 커진다. 아래로 끌면 중간에도 되돌아간다. | GlassButton | navigationTransition(.zoom) |
-| Settings | 제안 | 모든 탭의 오른쪽 위 | 현재 상태가 값으로 보이는 한 장. 자세한 것은 한 단계 안에. | GlassButton | List, insetGrouped |
+| Settings | 제안 | 모든 탭의 오른쪽 위 | 켜고 끄는 것은 여기서 바로. 자세한 것은 한 단계 안에. | GlassButton | List, insetGrouped |
 | Account and folder | 제안 | 설정 맨 위 계정 | 연결 계정, 폴더 위치, 저장 공간. | GlassButton | NavigationStack |
 | Disconnect | 제안 | 계정의 Disconnect | 무엇이 남고 무엇이 멈추는지 말한 뒤, 밀어서 확정한다. | GlassSlideToConfirm | DragGesture, sheet |
 | Agents and sources | 제안 | 설정 | 폴더를 읽는 에이전트와 자동으로 모으는 곳. | Switch | Toggle |
@@ -150,9 +150,9 @@
    - 다른 안: 문서 카드 (지금)
    - 근거: Mac은 Notes and links로 분류하는데 iPhone은 문서로 그린다.
 6. **폴더째 놓으면**
-   - 정한 안: 안의 파일을 받고 개수를 확인 (시제품 기본안)
-   - 다른 안: 거절하고 안내 (지금)
-   - 근거: 거절은 안전하지만 흐름이 끊긴다. 받는다면 상한이 필요하다.
+   - 정한 안: 그 폴더를 지켜보며 새 파일을 모음 (지금) (시제품 기본안)
+   - 다른 안: 안의 파일을 한 번에 받음
+   - 근거: 폴더 하나를 놓으면 그 자리부터 계속 모인다. 이미 든 파일은 보고 고른다.
 7. **놓은 뒤 되돌리기**
    - 정한 안: 알림에서 Undo 5초 (시제품 기본안)
    - 다른 안: 없음 (지금)

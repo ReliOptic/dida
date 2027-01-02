@@ -1,5 +1,5 @@
 import './index.css'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Moon,Sun} from 'lucide-react'
 import {GlassButton,GlassTabs} from '@/components/liquid-glass'
@@ -45,11 +45,11 @@ function App(){
   },[])
   const show=v=>{setView(v);history.replaceState(null,'','#'+v);scrollTo(0,0)}
   const visit=id=>{open(id);show('phone')}
-  useEffect(()=>{root.classList.toggle('plain',view!=='mac')},[view])
+  // The Mac app starts with its first visit, and stays as it was left.
+  const mac=useRef(false);mac.current||=view==='mac'
   window.didaGo=visit
-  return <><div className="scene" aria-hidden/>
-    <header className="bar"><b className="text-[18px] leading-none font-semibold max-[639px]:hidden">Dida</b><GlassTabs aria-label="시제품" options={views.map(([value,long,short])=>({value,label:slim?short:long}))} value={view} onValueChange={show}/><GlassButton aria-label={dark?'밝게':'어둡게'} className="size-10 px-0" onClick={()=>{root.dataset.theme=dark?'light':'dark'}}><Icon of={dark?Sun:Moon}/></GlassButton></header>
-    <Mac off={view!=='mac'} onPhone={()=>show('phone')}/>
+  return <><header className="bar"><b className="text-[18px] leading-none font-semibold max-[639px]:hidden">Dida</b><GlassTabs aria-label="시제품" options={views.map(([value,long,short])=>({value,label:slim?short:long}))} value={view} onValueChange={show}/><GlassButton aria-label={dark?'밝게':'어둡게'} className="size-10 px-0" onClick={()=>{root.dataset.theme=dark?'light':'dark'}}><Icon of={dark?Sun:Moon}/></GlassButton></header>
+    {mac.current&&<Mac off={view!=='mac'} onPhone={()=>show('phone')}/>}
     {view==='phone'&&<Phone/>}{view==='rate'&&<Rate dark={dark}/>}{view==='map'&&<Map_ go={visit} dark={dark}/>}{view==='spec'&&<Spec go={visit}/>}
   </>
 }

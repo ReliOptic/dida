@@ -24,42 +24,43 @@ for(const [set,name] of [['Photos','사진'],['Documents','문서'],['Media','�
   await page.locator('.tray').getByText(name,{exact:true}).click()
   for(const chip of await page.locator('[data-sample]').all()){
     const sample=await chip.getAttribute('data-sample'),row=table.find(r=>r[1]===sample)
-    const before=await page.evaluate(()=>document.querySelector('.mac aside:last-of-type').dataset.at)
+    const before=await page.evaluate(()=>document.querySelector('.mac .last').dataset.at)
     await chip.click()
-    await page.waitForFunction(was=>{const at=document.querySelector('.mac aside:last-of-type').dataset.at;return at&&at!==was},before,{timeout:20000})
-    const seen=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.mac aside:last-of-type dl>div')].map(d=>[d.children[0].textContent,d.children[1].textContent])))
+    await page.waitForFunction(was=>{const at=document.querySelector('.mac .last').dataset.at;return at&&at!==was},before,{timeout:20000})
+    const seen=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.mac .last dl>div')].map(d=>[d.children[0].textContent,d.children[1].textContent])))
     assert.equal(seen['동작'],row[6],sample)
     if(row[4]==='거절')assert.equal(seen['저장'],'안 함',sample)
-    else if(row[4]!=='각자'){
+    else if(!['각자','지켜보기'].includes(row[4])){
       assert.equal(seen['팻말'],row[3],sample);assert.equal(seen['분류'],row[4],sample)
       assert.equal(seen['iPhone 카드'],row[7]===row[8]?row[7]:row[7]+' → '+row[8],sample)
     }
   }
   if(set==='Documents'){
     await page.locator('[data-sample]').first().click();await page.waitForTimeout(3000)
-    await page.waitForFunction(()=>document.querySelector('.mac aside:last-of-type').textContent.includes('이미 있는 파일'),null,{timeout:9000})
+    await page.waitForFunction(()=>document.querySelector('.mac .last').textContent.includes('이미 있는 파일'),null,{timeout:9000})
   }
   assert.deepEqual(errors,[]);await close()
 }
 jobs['real file, pointer drag']=async()=>{
   const {page,errors,close}=await visit();await page.waitForTimeout(2500)
-  const box=await page.locator('.pet').boundingBox(),x=box.x+box.width*.42,y=box.y+box.height*.6
-  await page.evaluate(([x,y])=>{const d=new DataTransfer();d.items.add(new File(['hello from disk'],'From disk.txt',{type:'text/plain'}));for(const t of ['dragenter','dragover','drop'])document.elementFromPoint(x,y).dispatchEvent(new DragEvent(t,{clientX:x,clientY:y,dataTransfer:d,bubbles:true,cancelable:true}))},[x,y])
-  await page.getByText('2027').or(page.getByText('/Files')).first().waitFor({timeout:9000})
-  await page.waitForFunction(()=>document.querySelector('.mac aside:last-of-type').textContent.includes('From disk.txt'),null,{timeout:9000})
+  const box=await page.frameLocator('.desk iframe').locator('#squirrel').boundingBox(),x=box.x+box.width*.42,y=box.y+box.height*.6
+  await page.frames()[1].evaluate(()=>{const d=new DataTransfer(),b=document.getElementById('squirrel').getBoundingClientRect();d.items.add(new File(['hello from disk'],'From disk.txt',{type:'text/plain'}));for(const t of ['dragenter','dragover','drop'])document.getElementById('squirrel').dispatchEvent(new DragEvent(t,{clientX:b.x+b.width*.42,clientY:b.y+b.height*.6,dataTransfer:d,bubbles:true,cancelable:true}))})
+  await page.waitForFunction(()=>document.querySelector('.mac .last').textContent.includes('From disk.txt'),null,{timeout:9000})
   await page.waitForTimeout(500)
   const chip=await page.locator('[data-sample="Acorn mark.svg"]').boundingBox()
   await page.mouse.move(chip.x+30,chip.y+20);await page.mouse.down();await page.mouse.move(chip.x+40,chip.y-60,{steps:4});await page.waitForTimeout(300);await page.mouse.move(x,y,{steps:8});await page.waitForTimeout(200);await page.mouse.up()
-  await page.waitForFunction(()=>document.querySelector('.mac aside:last-of-type').textContent.includes('Acorn mark.svg'),null,{timeout:12000})
+  await page.waitForFunction(()=>document.querySelector('.mac .last').textContent.includes('Acorn mark.svg'),null,{timeout:12000})
   await page.locator('input[type=file]').setInputFiles({name:'picked.csv',mimeType:'text/csv',buffer:Buffer.from('a,b\n1,2\n')})
-  await page.waitForFunction(()=>document.querySelector('.mac aside:last-of-type').textContent.includes('picked.csv'),null,{timeout:12000})
+  await page.waitForFunction(()=>document.querySelector('.mac .last').textContent.includes('picked.csv'),null,{timeout:12000})
   assert.deepEqual(errors,[]);await close()
 }
 jobs['gestures']=async()=>{
   const {page,errors,close}=await visit({},'#phone'),on=()=>page.evaluate(()=>document.querySelector('.device').dataset.screen)
   await page.evaluate(()=>didaGo('brief'));await page.waitForTimeout(900)
+  // The first use starts up software graphics, which takes seconds here. Measure the second.
+  await page.locator('.device .card').nth(1).click();await page.waitForTimeout(3000);await page.getByLabel('Close',{exact:true}).first().click();await page.waitForTimeout(1200)
   const frames=await page.evaluate(()=>new Promise(ok=>{const out=[];document.querySelectorAll('.device .card')[1].click();const t=performance.now();(function f(){const e=document.querySelector('[aria-label="Lands End.jpg"] .origin-top-left');if(e)out.push(+(e.style.transform.match(/scale\((.+)\)/)?.[1]));performance.now()-t<900?requestAnimationFrame(f):ok(out)})()}))
-  assert.ok(frames[0]<.6&&Math.abs(frames.at(-1)-1)<.02,'card grows '+frames.slice(0,3));assert.ok(new Set(frames).size>4,'in steps')
+  assert.ok(frames[0]<.6&&Math.abs(frames.at(-1)-1)<.02,'card grows '+frames.length+': '+frames.slice(0,3)+' … '+frames.slice(-3));assert.ok(new Set(frames).size>4,'in steps')
   const d=await page.locator('.device').boundingBox()
   const pull=async(x,y,dx,dy)=>{await page.mouse.move(d.x+x,d.y+y);await page.mouse.down();await page.mouse.move(d.x+x+dx/2,d.y+y+dy/2,{steps:3});await page.mouse.move(d.x+x+dx,d.y+y+dy,{steps:3});await page.waitForTimeout(120);await page.mouse.up();await page.waitForTimeout(1100)}
   await pull(200,200,0,70);assert.equal(await on(),'detail','a short pull springs back')
@@ -130,30 +131,39 @@ jobs['rating is kept']=async()=>{
   assert.equal(await left(),all-1,'by keyboard')
   await page.locator('.ratebar').getByText('써 보기',{exact:true}).click()
   assert.equal(await page.locator('.lines,.rated').count(),0,'no lines while trying')
-  const app=page.frameLocator('iframe')
+  const app=page.frameLocator('.rate iframe')
   await app.locator('#squirrel').click();await app.getByText('Today',{exact:true}).waitFor()
   assert.deepEqual(errors,[]);await close()
 }
 jobs['talk']=async()=>{
-  const {page,errors,close}=await visit();await page.waitForTimeout(1500)
-  const field=page.getByLabel('Ask Dida'),talk=page.locator('#talk')
-  await field.fill('What needs an answer this week?');await field.press('Enter')
-  await talk.locator('.said').first().waitFor();await page.waitForFunction(()=>document.querySelector('#talk .said')?.textContent.length>8)
-  assert.ok(await talk.getByText('예시 대답입니다').isVisible(),'examples say so')
-  await page.waitForFunction(()=>!document.querySelector('#talk [aria-busy]'),null,{timeout:15000})
-  await field.fill('Make a list file');await field.press('Enter');await talk.locator('.choices button').first().waitFor({timeout:15000})
-  await talk.locator('.choices button').first().click();await talk.locator('.result .file').waitFor({timeout:20000})
-  await talk.locator('.result .file').click();await talk.getByText('Check the trip budget').waitFor()
-  await field.fill('짧게');await field.press('Enter');await page.waitForTimeout(150)
-  await page.mouse.click(40,860);assert.equal(await talk.count(),0,'folds away')
-  await page.locator('.news').waitFor({timeout:9000});await field.focus();await talk.waitFor();assert.equal(await page.locator('.news').count(),0)
-  await talk.getByLabel('End conversation').click();assert.equal(await talk.count(),0)
+  const {page,errors,close}=await visit();await page.waitForTimeout(1800)
+  const app=page.frameLocator('.desk iframe'),field=app.locator('#promptText'),last=app.locator('.turn').last()
+  await app.locator('#promptToggle').click();await field.fill('What needs an answer this week?');await field.press('Enter')
+  await last.locator('.figure').waitFor({timeout:15000});await last.locator('.thing').first().waitFor({timeout:15000})
+  await field.fill('Draft the reply');await field.press('Enter');await last.locator('.choices button').first().waitFor({timeout:15000})
+  await last.locator('.choices button').first().click();await last.locator('.draft').waitFor({timeout:20000})
+  await field.fill('여행 비용 얼마 썼어?');await field.press('Enter');await last.locator('.bars').waitFor({timeout:15000})
+  assert.equal(await app.locator('.turn').count(),4)
+  await app.locator('#endTalk').click();assert.equal(await app.locator('.turn').count(),0)
+  assert.deepEqual(errors,[]);await close()
+}
+jobs['month and sync']=async()=>{
+  const {page,errors,close}=await visit({},'#phone');await page.evaluate(()=>didaGo('brief'));await page.waitForTimeout(900)
+  const seen=()=>page.evaluate(()=>{const s=document.querySelector('.strip').getBoundingClientRect();return [...document.querySelectorAll('.month')].filter(m=>{const b=m.getBoundingClientRect();return b.right>s.left+8&&b.left<s.right}).map(m=>m.textContent)})
+  for(const x of [1e5,1900,1400,900,300,0]){await page.evaluate(x=>document.querySelector('.strip').scrollTo({left:x,behavior:'instant'}),x);await page.waitForTimeout(60);assert.ok((await seen()).length,'a month shows at '+x)}
+  await page.locator('[data-part=day]').click();await page.waitForTimeout(700)
+  const name=()=>page.locator('[data-part=month] b').first().textContent(),first=await name()
+  await page.getByLabel('Previous month').click();await page.waitForTimeout(300);assert.notEqual(await name(),first)
+  await page.locator('[data-part=month] .turnmonth button').nth(9).click();await page.waitForTimeout(700)
+  assert.equal(await page.locator('[data-part=month]').count(),0);assert.match(await page.locator('[data-part=day]').textContent(),/10$/)
+  await page.locator('[data-part=sync]').click();assert.equal(await page.locator('[data-part=sync]').getAttribute('data-sync'),'busy')
+  await page.waitForFunction(()=>document.querySelector('[data-part=sync]').dataset.sync==='done',null,{timeout:5000})
   assert.deepEqual(errors,[]);await close()
 }
 jobs['without WebGL']=async()=>{
   const {page,errors,close}=await visit({},'',['--disable-3d-apis']);await page.waitForTimeout(1200)
   await page.locator('[data-sample="Screenshot.png"]').click()
-  await page.waitForFunction(()=>document.querySelector('.mac aside:last-of-type').textContent.includes('fe30')||document.querySelector('.mac aside:last-of-type dl'),null,{timeout:12000})
+  await page.waitForFunction(()=>document.querySelector('.mac .last').textContent.includes('fe30')||document.querySelector('.mac .last dl'),null,{timeout:12000})
   assert.deepEqual(errors.filter(e=>!/WebGL/i.test(e)),[]);await close()
 }
 jobs['same kit']=async()=>{

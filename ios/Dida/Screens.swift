@@ -83,11 +83,12 @@ struct Stage<Title: View, Ledge: View, Content: View>: View {
                     .foregroundStyle(Color.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 8).padding(.bottom, 12)
-                    Squirrel(height: 168, arrivals: figure)
+                    // Its ears stay clear of the corner buttons.
+                    Squirrel(height: 148, arrivals: figure)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.trailing, 48).padding(.bottom, -4)
                 }
-                .frame(height: 184, alignment: .bottom).zIndex(1)
+                .frame(height: 196, alignment: .bottom).zIndex(1)
                 ledge.glass(in: RoundedRectangle(cornerRadius: 28, style: .continuous), interactive: false)
                 content.padding(.top, 12)
             }
@@ -183,7 +184,7 @@ struct Preferences: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
-                Image(systemName: "externaldrive.badge.icloud").font(.title2).foregroundStyle(Color.pine).frame(width: 32)
+                Image("Drive").resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(library.user?.profile?.email ?? "Google Drive").font(.subheadline.weight(.semibold)).truncationMode(.middle)
                     Text(detail).font(.caption).monospacedDigit().foregroundStyle(.secondary)

@@ -6,7 +6,7 @@ import {go,phone} from './nav'
 import {Icon} from './cards'
 import {Sheet} from './phone'
 import {Squirrel} from './screens'
-import {Tree} from './settings'
+import {Days} from './settings'
 
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 const looks={forest:'linear-gradient(135deg,var(--canopy),var(--clearing))',paper:'var(--surface)',night:'#16211c'}
@@ -37,7 +37,7 @@ export function Welcome(){
     <div data-part="hello-go" className="w-full"><GlassActionButton size="lg" material="tinted" className="w-full bg-action text-white" pendingLabel="Waiting" successLabel="Allowed" onAction={async()=>{await pause(700);setTimeout(()=>phone({cover:'connect'}),700)}}>Allow photo access</GlassActionButton></div></section>
 }
 export function Connect(){
-  return <section className="screen flex flex-col px-6 pb-12"><div className="flex flex-1 flex-col justify-center"><h2 className="text-[28px] leading-8 font-semibold">One folder a day,<br/>in your own Drive</h2><div className="group mt-6 p-4"><Tree/></div><p className="mt-4 flex gap-3 text-soft"><Icon of={Shield} className="mt-0.5 shrink-0 text-pine"/>Dida sees only the files it saves. Your agents read the same folder.</p></div>
+  return <section className="screen flex flex-col px-6 pb-12"><div className="flex flex-1 flex-col justify-center"><h2 className="text-[28px] leading-8 font-semibold">One folder a day,<br/>in your own Drive</h2><div data-part="days" className="mt-8"><Days/></div><p className="mt-4 flex gap-3 text-soft"><Icon of={Shield} className="mt-0.5 shrink-0 text-pine"/>Dida sees only the files it saves. Your agents read the same folder.</p></div>
     <div data-part="connect" className="flex flex-col"><GlassButton size="lg" material="tinted" className="w-full bg-action text-white" onClick={()=>phone({sheet:'consent'})}>Connect Google Drive</GlassButton><button className="mt-2 h-11 font-semibold text-pine" onClick={()=>phone({cover:null,tab:'photos'})}>Not now</button></div></section>
 }
 // A stand-in. The real page is Google's own, in the system browser.

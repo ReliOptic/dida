@@ -14,7 +14,8 @@ export function conversation(list,ctx){
   let count=0
   const turns=new Map(),paint=painter(ctx)
   const stuck=()=>list.scrollHeight-list.scrollTop-list.clientHeight<32
-  const follow=on=>{if(on)list.scrollTop=list.scrollHeight}
+  // The glass takes the bubble's new size in the same step, not a frame later.
+  const follow=on=>{ctx.resized();if(on)list.scrollTop=list.scrollHeight}
 
   ctx.mac.onAnswer(({id,ui})=>{
     const turn=turns.get(id)

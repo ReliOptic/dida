@@ -17,7 +17,7 @@ let rows
 export async function matrix(){
   return rows??=Promise.all(samples.map(async s=>{
     const row={ext:extension(s),name:s.name,mime:s.mime||'–'}
-    if(s.folder)return {...row,sign:'–',group:'거절',see:'–',move:moves.look,now:'–',next:'–'}
+    if(s.folder)return {...row,sign:'–',group:'지켜보기',see:'–',move:moves.happy,now:'–',next:'–'}
     if(s.batch)return {...row,sign:'5종 차례로',group:'각자',see:'첫 파일',move:moves.cache,now:'–',next:'–'}
     if(s.link){
       if(!s.link.startsWith('https:')&&!s.link.startsWith('obsidian:'))return {...row,mime:'text/uri-list',sign:'–',group:'거절',see:'–',move:moves.look,now:'–',next:'–'}

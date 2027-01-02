@@ -78,12 +78,12 @@ window.mac={
       await wait(1400)
       if(status.cloud)status.cloud.error=''
     }
-    if(name==='google'){await wait(900);status.cloud=cloud}
+    if(name==='google'){await wait(900);status.cloud=cloud;tell({linked:true})}
     if(name==='places')return Object.entries(folders).map(([id,[name]])=>({id,name,source:status.sources.find(s=>s.place===id)?.id||null}))
     if(name==='look'){const files=inFolder(args.id);return {id:args.id,name:folders[args.id][0],count:files.length,fresh:files.filter(x=>x.modified>Date.now()-7*864e5).length,files}}
     if(name==='watch'){
       const id=args.id||'dropped'
-      if(!args.id)folders.dropped=[args.folder.name,[]]
+      if(!args.id){folders.dropped=[args.folder.name,[]];tell({watched:args.folder.name})}
       status.sources.push({id:'s'+Date.now(),kind:'Folder',place:id,label:folders[id][0],mode:'papers',paused:false,total:0,pending:0})
     }
     if(name==='sourceAdd')status.sources.push({id:'s'+Date.now(),kind:args.kind,label:args.kind==='Folder'?'Projects':'Notes',mode:args.mode,paused:false,total:0,pending:0})
@@ -108,10 +108,9 @@ window.mac={
     if(name==='peek'){
       if(args.id.startsWith('place:'))return sight(args.id.split('/').at(-1))
       const item=status.items.find(x=>x.id===args.id)
-      if(!item)return {}
-      if(item.text)return {text:item.text}
-      if(given){const found=await beyond('peek',{id:args.id});if(found?.image||found?.text)return found}
-      return sight(item.name,item)
+      if(item?.text)return {text:item.text}
+      if(given||!item){const found=await beyond('peek',{id:args.id});if(found?.image||found?.text)return found}
+      return item?sight(item.name,item):{}
     }
     if(name==='mkdir')status.items.push({id:crypto.randomUUID(),folder:true,name:args.name,parent:args.parent||''})
     if(name==='add'&&live){
@@ -289,8 +288,25 @@ function look_(){
   if(text!==last){last=text;tell({screen,found})}
   requestAnimationFrame(look_)
 }
+// Out of sight, nothing is drawn. It goes on from where it was.
+const frame=window.requestAnimationFrame.bind(window),held=new Map()
+let resting=false,heldId=0
+window.requestAnimationFrame=run=>{
+  if(!resting)return frame(run)
+  held.set(--heldId,run)
+  return heldId
+}
+const unframe=window.cancelAnimationFrame.bind(window)
+window.cancelAnimationFrame=id=>id<0?held.delete(id):unframe(id)
+function rest(value){
+  resting=value
+  if(!value){for(const run of held.values())frame(run);held.clear()}
+}
+
+const entryOf=DataTransferItem.prototype.webkitGetAsEntry
 addEventListener('message',async({data,source})=>{
   if(source!==parent||!data?.dida)return
+  if('rest' in data)rest(data.rest)
   if(data.parts){parts=data.parts;last=''}
   if(data.go){await go(data.go);last=''}
   if(data.play)plays[data.play]?.()
@@ -308,6 +324,13 @@ addEventListener('message',async({data,source})=>{
     const [x,y]=data.over||data.drop,dataTransfer=new DataTransfer()
     for(const file of data.files||[])dataTransfer.items.add(file)
     if(data.link)dataTransfer.setData('text/uri-list',data.link)
+    if(data.folder){
+      const folder=new File([],data.folder)
+      dataTransfer.items.add(folder)
+      // Only the system can put a real folder in a drag.
+      DataTransferItem.prototype.webkitGetAsEntry=()=>({isDirectory:true})
+      setTimeout(()=>{DataTransferItem.prototype.webkitGetAsEntry=entryOf})
+    }
     const at=document.elementFromPoint(x,y)||document.body
     at.dispatchEvent(new DragEvent(data.over?'dragover':'drop',{bubbles:true,cancelable:true,dataTransfer,clientX:x,clientY:y}))
   }

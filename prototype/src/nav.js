@@ -2,7 +2,7 @@
 import {active,set,state,today} from './store'
 import {screens} from './data'
 
-const rest={cover:null,tab:'brief',stack:[],sheet:null,outside:null,search:false}
+const rest={cover:null,tab:'brief',stack:[],sheet:null,outside:null,search:false,month:false,menu:false}
 set({phone:rest,day:today(),filter:{kind:'all',sources:['Mac','Obsidian','Notion','Slack','Link'],range:'any'},chosen:[0,1]})
 export const phone=next=>set(s=>({phone:{...s.phone,...(typeof next==='function'?next(s.phone):next)}}))
 let n=0
@@ -16,7 +16,7 @@ export function go(id){
   const inSettings=(...ids)=>({...rest,tab:state.phone.tab,stack:['settings',...ids].map(x=>page(x))})
   const to={
     welcome:{...rest,cover:'welcome'},connect:{...rest,cover:'connect'},consent:{...rest,cover:'connect',sheet:'consent'},
-    photos:{...rest,tab:'photos'},brief:rest,calendar:{...rest,sheet:'calendar'},
+    photos:{...rest,tab:'photos'},brief:rest,calendar:{...rest,month:true},
     library:{...rest,tab:'library'},search:{...rest,tab:'library',search:true},filter:{...rest,tab:'library',sheet:'filter'},
     settings:inSettings(),agent:inSettings('agents','agent'),disconnect:{...inSettings('account'),sheet:'disconnect'},
     home:{...rest,outside:'home'},shortcuts:{...rest,outside:'shortcuts'}
@@ -31,5 +31,5 @@ export const back=()=>phone(p=>({stack:p.stack.map((x,i)=>i===p.stack.findLastIn
 export const keep=key=>phone(p=>({stack:p.stack.map(x=>x.key===key?{...x,leaving:false}:x)}))
 export const gone=key=>phone(p=>({stack:p.stack.filter(x=>x.key!==key)}))
 export function whereIs({phone:p}){
-  return p.sheet||p.outside||p.cover||p.stack.findLast(x=>!x.leaving)?.id||(p.search?'search':p.tab)
+  return p.sheet||p.outside||p.cover||p.stack.findLast(x=>!x.leaving)?.id||(p.search?'search':p.month&&p.tab==='brief'?'calendar':p.tab)
 }

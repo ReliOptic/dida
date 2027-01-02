@@ -3,11 +3,12 @@
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {ArrowRight,ChevronLeft,ChevronRight,Circle,CircleArrowUp,Cloud,HardDrive,Lock,Play} from 'lucide-react'
 import {GlassButton,GlassTabs} from '@/components/liquid-glass'
-import {active,resume,set,shift,state as store,today,useStore} from './store'
+import {resume,set,shift,today,useStore} from './store'
 import {go,phone,whereIs} from './nav'
 import {Device} from './phone'
 import {Icon} from './cards'
-import {Talk,isClaude} from './agent'
+import {isClaude} from './agent'
+import {MacFrame} from './frame'
 import {all,groups,locks} from './parts'
 import {done,rate,useRatings} from './ratings'
 
@@ -28,33 +29,8 @@ function prepare(group,id){
   set({scope:group,condition:['empty','earlier','status'].includes(id)?id:'ready',chosen:[0,1],linked:!['welcome','connect'].includes(id)&&!(group==='now'&&id==='photos')})
   go(group==='now'&&pages.now[id]||id)
   if(group==='now'&&id==='brief')set({day:shift(today(),-5)})
-  if(group==='now'&&id==='menu')setTimeout(()=>{const b=document.querySelector('.rate .device [aria-label=Menu]');b?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'}));b?.click()},350)
+  if(group==='now'&&id==='menu')phone({menu:true})
   resume()
-}
-
-// The app's own page, in a frame as large as its window.
-function MacFrame({screen,parts,onSize,onFound,onScreen,frame}){
-  const [size,setSize]=useState([622,504]),ready=useRef(false),talk=useRef(new Talk()),want=useRef({})
-  want.current={screen,parts}
-  const post=data=>frame.current?.contentWindow?.postMessage({dida:1,...data},'*')
-  useEffect(()=>{
-    const hear=async({data,source})=>{
-      if(source!==frame.current?.contentWindow||!data?.dida)return
-      if(data.size){setSize(data.size);onSize?.()}
-      if(data.ready){ready.current=true;post({parts:want.current.parts});post({go:want.current.screen})}
-      if(data.found){onFound(data.found);onScreen(data.screen)}
-      if(data.forget)talk.current.forget()
-      if(data.cancel)talk.current.cancel()
-      if(data.ask){
-        const {id,text}=data.ask,answer=await talk.current.ask(text,active(store.items),raw=>post({part:{id,raw}}))
-        post({id,answer:answer||{none:true}})
-      }
-    }
-    addEventListener('message',hear)
-    return ()=>{removeEventListener('message',hear);talk.current.forget()}
-  },[])
-  useEffect(()=>{if(ready.current){post({parts});post({go:screen})}},[screen])
-  return <div className="macwindow" style={{width:size[0],height:size[1]}}><iframe ref={frame} src="./app/index.html" title="Dida Mac 앱" style={{width:size[0],height:size[1]}}/></div>
 }
 
 function Row({part,x,on,setOn,missing,onSee,side,style,refer}){
@@ -97,7 +73,7 @@ export function Rate({dark}){
       if(device){
         const o=device.getBoundingClientRect(),next={}
         for(const p of parts){
-          const el=[...device.querySelectorAll(p.at),...(p.at.startsWith('[role=menu')?document.querySelectorAll(p.at):[])].filter(e=>e.getClientRects().length).at(p.at.startsWith('.card')?0:-1)
+          const el=[...device.querySelectorAll(p.at)].filter(e=>e.getClientRects().length).at(p.at.startsWith('.card')?0:-1)
           if(!el)continue
           const [x,y,w,h]=clip(el,device)
           next[p.id]=[x-o.x,y-o.y,w,h].map(Math.round)
