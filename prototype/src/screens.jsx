@@ -10,6 +10,7 @@ import {phone,push} from './nav'
 import {Card,host,Icon,symbolOf,typeOf} from './cards'
 import {medium} from './store'
 import {Round,Sheet} from './phone'
+import {still} from './feel.js'
 
 export function Squirrel({height=164,bump=0}){
   const [n,setN]=useState(0)
