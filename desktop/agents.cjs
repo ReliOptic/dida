@@ -196,6 +196,7 @@ class Agents {
     await Promise.all(['dida',...Object.keys(presets)].map(id=>this.check(id)))
     this.changed?.()
   }
+  stop(){for(const key of this.jobs.keys())this.cancel(key)}
   cancel(key){this.jobs.get(key)?.abort()}
   async job(key,task){
     if(this.jobs.has(key))return this.cancel(key)

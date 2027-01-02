@@ -162,7 +162,7 @@ const independent={
 async function enrich(day){
   const root=library.root
   try{
-    if(!await assistant.enrich(day))return
+    if(agents.jobs.has('brief')||!await agents.job('brief',signal=>assistant.enrich(day,{signal})))return
     await enqueue(()=>library.root===root?service.brief(day,true):null)
   }catch{
     // The brief itself is already saved. Only its wording stays plain.
@@ -304,6 +304,8 @@ app.whenReady().then(async()=>{
   }
 }).catch(err=>{dialog.showErrorBox('Dida',err.message);app.quit()})
 app.on('window-all-closed',()=>app.quit())
+// Leave no agent or installer running behind.
+app.on('will-quit',()=>agents?.stop())
 
 // Drive for desktop mounts one account per directory on modern macOS.
 // Only suggest a starting location. Finder confirms the actual destination.
