@@ -43,7 +43,10 @@ jobs:
             -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/Dida" \
             -resultBundlePath "$RUNNER_TEMP/Dida.xcresult" -parallel-testing-enabled NO \
             ONLY_ACTIVE_ARCH=YES test > "$RUNNER_TEMP/build.log" 2>&1 || {
-              grep -E 'error:|    t = |Test Case' "$RUNNER_TEMP/build.log" | cut -c1-400 | tail -150; exit 1; }
+              grep -E 'error:|    t = |Test Case' "$RUNNER_TEMP/build.log" | cut -c1-400 | tail -150
+              xcrun simctl spawn "$DEVICE" log show --last 4m --style compact --predicate \
+                '(process == "Dida" OR process == "SpringBoard") AND (eventMessage CONTAINS[c] "openURL" OR eventMessage CONTAINS "example." OR eventMessage CONTAINS "userInterfaceStyle")' | cut -c1-300 | tail -60
+              exit 1; }
           grep -E 'Test Case|TEST SUCCEEDED' "$RUNNER_TEMP/build.log"
           test -x "$RUNNER_TEMP/Dida/Build/Products/Debug-iphonesimulator/Dida.app/PlugIns/DidaWidget.appex/DidaWidget"
       - name: Export UI screenshots

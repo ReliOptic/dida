@@ -44,6 +44,10 @@ final class ReviewTests: XCTestCase {
     @MainActor
     func testWidgetTwoTaps() {
         continueAfterFailure = false
+        // Safari's first launch on a new simulator is slow and not what this checks.
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.launch()
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 60))
         let app = XCUIApplication()
         app.launchArguments = ["-DidaSample"]
         app.launch()
@@ -61,10 +65,10 @@ final class ReviewTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
         both("Tap 1 brief")
         row.tap()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20))
+        let opened = safari.wait(for: .runningForeground, timeout: 60)
         sleep(4)
         capture("Tap 2 platform")
+        XCTAssertTrue(opened, app.debugDescription)
     }
 
     @MainActor
@@ -102,17 +106,40 @@ final class ReviewTests: XCTestCase {
     @MainActor
     private func both(_ name: String) {
         capture(name + " light")
+        let before = brightness()
         appearance("dark")
+        XCTAssertTrue(settles { self.brightness() < before - 0.15 }, "\(name) did not turn dark")
         capture(name + " dark")
         appearance("light")
+        XCTAssertTrue(settles { abs(self.brightness() - before) < 0.05 }, "\(name) did not turn light")
     }
 
     // The workflow applies this with simctl, which also restyles the Home Screen.
     private func appearance(_ value: String) {
         do { try Data(value.utf8).write(to: URL(fileURLWithPath: "/tmp/dida-appearance")) } catch { print("appearance: \(error)") }
         XCUIDevice.shared.appearance = value == "dark" ? .dark : .light
-        sleep(6)
-        print("appearance: asked \(value), device \(XCUIDevice.shared.appearance.rawValue)")
+    }
+
+    // CI simulators can take many seconds to restyle, so look at the screen.
+    private func settles(_ done: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(60)
+        while Date() < end { if done() { sleep(1); return true }; sleep(1) }
+        return false
+    }
+
+    // Mean brightness of the upper half of the screen, 0 to 1.
+    private func brightness() -> Double {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage,
+              let top = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: image.height / 2)) else { return 0 }
+        var pixels = [UInt8](repeating: 0, count: 256)
+        let drawn = pixels.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 16,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(top, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+            return true
+        }
+        return drawn ? Double(pixels.reduce(0) { $0 + Int($1) }) / (256 * 255) : 0
     }
 
     @MainActor
