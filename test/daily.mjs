@@ -1,7 +1,7 @@
 import {press} from './menu.mjs'
 import {_electron as electron,chromium} from 'playwright'
 import {resolve,join} from 'node:path'
-import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises'
+import {mkdtemp,mkdir,readFile,writeFile,rm,readdir} from 'node:fs/promises'
 import {dayOf,dayPath} from '../app/archive.js'
 import assert from 'node:assert/strict'
 
@@ -36,13 +36,10 @@ async function exercise(page,native){
   await page.setInputFiles('#input',file)
   await ready()
   await page.setInputFiles('#input',file)
-  await ready()
-  assert.match(await page.textContent('#notice'),/already/)
-  await press(page,'oneLink')
-  await page.fill('#url','https://www.notion.so/Shared')
-  await page.fill('#linkName','오늘 회의')
-  await page.fill('#memo','프로젝트 준비')
-  await page.click('#shareForm button')
+  await page.waitForFunction(()=>/already/.test(document.querySelector('#notice').textContent))
+  await press(page,'add')
+  await page.fill('#url','https://www.notion.so/Shared 프로젝트 준비')
+  await page.keyboard.press('Enter')
   await ready()
   await press(page,'close')
   await page.waitForTimeout(300)
@@ -62,9 +59,9 @@ async function exercise(page,native){
     await capture('brief')
     await page.click('#back')
     await press(page,'settings')
-    await page.click('#openSchedule')
     await page.uncheck('#notify')
     await ready()
+    await page.click('#openSchedule')
     await page.fill('#at','18:35')
     await page.locator('#at').dispatchEvent('change')
     await ready()
@@ -76,7 +73,8 @@ async function exercise(page,native){
     const root=join(temp,'user/Dida',dayPath(day))
     const markdown=await readFile(join(root,'Daily brief.md'),'utf8')
     assert(markdown.includes(remote))
-    assert((await readFile(join(root,'Notes and links/오늘 회의.md'),'utf8')).includes('프로젝트 준비'))
+    const notes=await Promise.all((await readdir(join(root,'Notes and links'))).map(x=>readFile(join(root,'Notes and links',x),'utf8')))
+    assert(notes.some(x=>x.includes('프로젝트 준비')))
     const state=await page.evaluate(()=>window.mac.command('status',{}))
     assert.equal(state.options.notify,false)
     assert.equal(state.options.at,'18:35')
@@ -91,12 +89,8 @@ async function exercise(page,native){
   await page.click('#later')
   await page.click('#back')
   if(native){
-    await press(page,'oneLink')
-    await capture('link')
-    await page.click('#back')
-    await press(page,'settings')
-    await page.click('#openSources')
-    await page.selectOption('#sourceKind','Obsidian')
+    await press(page,'add')
+    await page.locator('#services .spot').nth(2).click()
     await page.click('#addConnection')
     await ready()
     await page.locator('.connection strong').waitFor()
@@ -108,8 +102,8 @@ async function exercise(page,native){
     await page.click('#removeSource')
     await ready()
     assert.equal(await page.locator('.connection').count(),0)
-    assert.equal(await page.textContent('#sourceCount'),'Off')
-    await page.click('#openSources')
+    assert(await page.isVisible('#adding'))
+    await page.locator('#services .spot').nth(1).click()
     await page.selectOption('#sourceKind','Slack')
     await capture('slack')
     const file=join(temp,'user/Dida',dayPath(day),'Notes and links/관찰.md')

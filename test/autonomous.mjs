@@ -31,7 +31,8 @@ try{
   const click=async id=>{await press(page,id);await ready()}
   await page.waitForTimeout(700)
   await click('squirrel')
-  await click('quickSources')
+  await click('add')
+  await page.click('#places .spot:last-child')
   await page.selectOption('#fileMode','pdf')
   await snap('pick')
   await click('addConnection')

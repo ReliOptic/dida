@@ -1,5 +1,6 @@
 import {build} from 'esbuild'
 import {compileGlass} from './glass.mjs'
+import {buildUI} from './ui.mjs'
 import {copyFile, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {watch} from 'node:fs'
@@ -31,9 +32,12 @@ if(process.platform==='darwin')compileGlass(process.arch,'dist/glass.node')
 // Keep EXIF parsing available to the desktop collector without a web request.
 await build({entryPoints:['exifr'],platform:'node',bundle:true,format:'cjs',
   outfile:'dist/exif.cjs',minify:true,target:'node24'})
+await buildUI()
 for(const name of ['dida.png','grip.png'])await copyFile('app/assets/'+name,'dist/assets/'+name)
 await copyFile('node_modules/three/LICENSE','dist/THREE-LICENSE.txt')
 await copyFile('node_modules/exifr/LICENSE','dist/EXIFR-LICENSE.txt')
+await copyFile('node_modules/@openuidev/lang-core/LICENSE','dist/OPENUI-LICENSE.txt')
+await copyFile('node_modules/zod/LICENSE','dist/ZOD-LICENSE.txt')
 await copyFile('node_modules/@noble/hashes/LICENSE','dist/HASHES-LICENSE.txt')
 const iconLicenses=['app/icons/SOURCES.txt','app/icons/TABLER-LICENSE.txt','node_modules/lucide/LICENSE']
 await writeFile('dist/ICONS-LICENSE.txt',(await Promise.all(iconLicenses.map(p=>readFile(p,'utf8')))).join('\n'))

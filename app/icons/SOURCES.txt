@@ -4,4 +4,7 @@ Tabler Icons (MIT) https://github.com/tabler/tabler-icons/tree/main/icons/outlin
 Google Drive logo (2020) from https://github.com/gilbarbara/logos via
   https://icon-sets.iconify.design/logos/google-drive-2020/ (CC0 collection).
   Original shape and colors centered on the same 24-unit grid.
-Finder and Google Drive marks belong to Apple and Google respectively.
+Claude, ChatGPT, Gemini, Grok, Notion and Obsidian marks (MIT files) from
+  https://github.com/lobehub/lobe-icons (@lobehub/icons-static-svg 1.107.0).
+Slack mark from https://github.com/gilbarbara/logos (CC0), scaled to the grid.
+Every mark belongs to its owner and only names the service it stands for.

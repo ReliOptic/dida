@@ -3,7 +3,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 const get=name=>readFile('dist/'+name,'utf8')
 const css=await get('style.css')
-const license=(await Promise.all(['THREE','EXIFR','HASHES','ICONS'].map(n=>get(n+'-LICENSE.txt')))).join('\n')
+const license=(await Promise.all(['THREE','EXIFR','HASHES','ICONS','OPENUI','ZOD'].map(n=>get(n+'-LICENSE.txt')))).join('\n')
 const code=(await get('bundle.js')).replaceAll(/<\/script/gi,'<\\/script')
 const hash=createHash('sha256').update(code).digest('base64')
 let html=(await get('index.html'))

@@ -54,6 +54,7 @@ class Service {
         await drive.put(library,entry)
         // An offline copy may be older than an already published brief.
         entry.confirmedAt=Date.now()
+        this.progress?.()
       }
       catch(e){
         entry.error=friendly(e)
@@ -151,7 +152,7 @@ class Service {
     this.syncing=true
     try{
       if(library.prefs.sources.length){
-        const {added,found}=await this.sources.collect()
+        const {added,found}=await this.sources.collect(force)
         if(added)this.found?.({added,found,root:library.root,cloud:!!library.account})
       }
       const drive=library.account?this.drive():null

@@ -72,7 +72,7 @@ try{
   await page.click('#chooseFolder')
   await page.check('#include')
   await page.locator('#connect').click()
-  await page.getByText('Sync / Dida',{exact:true}).filter({visible:true}).waitFor()
+  await page.getByText('Keeping in Sync / Dida',{exact:true}).waitFor()
   assert.equal(await readFile(resolve(sync,'Dida/디다/Documents/상수리.pdf'),'utf8'),'a small acorn')
   await press(page,'close')
   await page.waitForTimeout(400)

@@ -1,11 +1,18 @@
 const {contextBridge,ipcRenderer,webUtils}=require('electron')
 contextBridge.exposeInMainWorld('mac',{
-  command:(name,payload)=>{
+  command:async(name,payload)=>{
     if(name==='add'){
-      const sources=payload.files.map(file=>webUtils.getPathForFile(file))
-      if(sources.some(path=>!path))throw Error('Choose the files in Finder.')
+      // A pasted picture has no file yet, so its contents go along instead.
+      const sources=await Promise.all(payload.files.map(async file=>webUtils.getPathForFile(file)||
+        {name:file.name,data:file.size<=64e6?new Uint8Array(await file.arrayBuffer()):null}))
+      if(sources.some(x=>x.data===null))throw Error('Choose the file in Finder.')
       payload={parent:payload.parent,libraryId:payload.libraryId,sources,auto:payload.auto===true,photoDays:payload.photoDays}
     }
+    if(name==='watch'&&payload.folder){
+      const dir=webUtils.getPathForFile(payload.folder)
+      if(!dir)throw Error('Choose the folder in Finder.')
+      payload={libraryId:payload.libraryId,dir}
+    }else if(name==='watch')payload={libraryId:payload.libraryId,id:payload.id,mode:payload.mode}
     return ipcRenderer.invoke('library',name,payload)
   },
   widget:(name,value)=>ipcRenderer.send('widget',name,value),

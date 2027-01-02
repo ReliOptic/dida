@@ -7,24 +7,24 @@ const {Service,friendly}=require('./service.cjs')
 const {Agents}=require('./agents.cjs')
 const {Tiffin}=require('./tiffin.cjs')
 const {Assistant}=require('./assistant.cjs')
-const {linkInfo,sharedNote,dayOf}=require('../app/archive.js')
+const {Places}=require('./places.cjs')
+const {linkInfo,sharedNote,safeName,dayOf}=require('../app/archive.js')
 
 const {appearance,fit,layout,petBase,headroom}=require('../app/layout.js')
-let visual=appearance(),position,promptOpen=false
-let win, library, service, agents, assistant, anchor, panelOpen=false, dragging
+let visual=appearance(),position
+let win, library, service, agents, assistant, places, anchor, panelOpen=false, dragging
 let queue=Promise.resolve()
 if(!app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance',()=>win?.show())
 
-function resize(open=panelOpen,prompt=promptOpen){
-  if(!panelOpen&&!promptOpen){
+function resize(open=panelOpen){
+  if(!panelOpen){
     anchor=win.getBounds()
     anchor.height-=position?.strip??0
   }
-  promptOpen=prompt
   const work=screen.getDisplayMatching(anchor).workArea
   const side=panelOpen&&open?position.left:undefined
-  position=layout(work,anchor,visual,open,side,promptOpen)
+  position=layout(work,anchor,visual,open,side)
   panelOpen=open
   win.setBounds(position.bounds,false)
   win.webContents.send('panel-position',position)
@@ -47,6 +47,7 @@ async function run(command,payload){
       break
     }
     case 'openEntry':{
+      if(places.owns(payload.id)){shell.showItemInFolder((await places.file(payload.id)).full);break}
       const entry=[...library.items,...library.remoteItems].find(x=>x.id===payload.id&&!x.folder)
       if(!entry)throw Error('That item can’t be found.')
       if(payload.origin&&entry.sourceId){
@@ -96,13 +97,43 @@ async function run(command,payload){
       }
       return service.sources.add({kind,url,token,dir,mode:payload.mode,include:payload.include,recursive:payload.recursive})
     }
+    // A folder from the list, or one dropped on Dida.
+    case 'watch':{
+      const dir=payload.dir||places.find(payload.id).dir
+      if(!(await fs.promises.stat(dir)).isDirectory())throw Error('That folder can’t be found.')
+      return service.sources.add({kind:'Folder',dir,mode:payload.mode||'papers',include:false,recursive:false})
+    }
+    case 'keep':{
+      const added=await places.keep(payload.ids)
+      return {...library.status(),added,skipped:payload.ids.length-added}
+    }
+    case 'keepText':{
+      const made=await assistant.file({name:safeFile(payload.name),body:String(payload.body).slice(0,1e6)},true)
+      return {...library.status(),skipped:made?0:1}
+    }
+    case 'sourceChange':return service.sources.change(payload.id,payload)
     case 'sourcePause':return service.sources.pause(payload.id,payload.paused)
     case 'sourceRemove':return service.sources.remove(payload.id)
     case 'sourceSync':return service.sources.collect(true)
     case 'status':return library.status()
     case 'mkdir':return library.mkdir(parent,payload.name)
     case 'organize':return library.organize(parent)
-    case 'add':return library.add(parent,payload.sources,payload.auto===true,payload.photoDays)
+    case 'add':{
+      const made=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'dida-paste-'))
+      try{
+        const sources=[]
+        for(const [i,source] of payload.sources.entries()){
+          if(typeof source==='string'){sources.push(source);continue}
+          const time=new Date().toTimeString().slice(0,8).replaceAll(':','.')
+          const name=/^image\.png$/i.test(source.name)||!source.name?'Pasted '+dayOf()+' at '+time+'.png':safeName(path.parse(source.name).name)+path.extname(source.name)
+          const file=path.join(made,String(i),name)
+          await fs.promises.mkdir(path.dirname(file))
+          await fs.promises.writeFile(file,source.data,{mode:0o600})
+          sources.push(file)
+        }
+        return await library.add(parent,sources,payload.auto===true,payload.photoDays)
+      }finally{await fs.promises.rm(made,{recursive:true,force:true})}
+    }
     case 'local':return library.switchTo()
     case 'reveal':{
       const err=await shell.openPath(await library.directory(parent))
@@ -126,6 +157,8 @@ async function run(command,payload){
   return library.status()
 }
 
+const safeFile=name=>/\.(md|txt|csv|html|json)$/i.test(name)?safeName(name):safeName(name)+'.md'
+
 const enqueue=task=>{
   const result=queue.then(task)
   queue=result.catch(()=>{})
@@ -147,22 +180,29 @@ const independent={
     await agents.check('dida')
     return agents.status()
   },
-  ask({text,id}){
+  places:()=>places.names(),
+  look:({id})=>places.look(id),
+  ask({text,id,place}){
     // The answer so far, a few times a second at most.
-    let raw,timer
+    let ui,timer
     const send=()=>{
       timer=null
-      if(!win.isDestroyed())win.webContents.send('answer',{id,raw})
+      if(!win.isDestroyed())win.webContents.send('answer',{id,ui})
     }
-    return assistant.ask(text,{onText:next=>{raw=next;timer??=setTimeout(send,60)}}).finally(()=>clearTimeout(timer))
+    return assistant.ask(text,{place,onUI:next=>{ui=next;timer??=setTimeout(send,60)}}).finally(()=>clearTimeout(timer))
   },
-  // A look inside something the conversation mentions.
+  // A look inside something the conversation or a folder shows.
   async peek({id}){
-    const entry=library.items.find(x=>x.id===id&&!x.folder)
-    if(!entry)return {}
-    if(entry.url)return {text:[entry.excerpt,entry.url].filter(Boolean).join('\n\n')}
-    const file=await library.location(id)
-    if(/\.(md|txt|csv|json|html)$/i.test(entry.name)){
+    let file,name
+    if(places.owns(id))({full:file,name}=await places.file(id))
+    else{
+      const entry=library.items.find(x=>x.id===id&&!x.folder)
+      if(!entry)return {}
+      if(entry.url)return {text:[entry.excerpt,entry.url].filter(Boolean).join('\n\n')}
+      file=await library.location(id)
+      name=entry.name
+    }
+    if(/\.(md|txt|csv|json|html)$/i.test(name)){
       const handle=await fs.promises.open(file)
       try{
         const {buffer,bytesRead}=await handle.read(Buffer.alloc(8000),0,8000,0)
@@ -182,6 +222,29 @@ const independent={
       const status=await enqueue(()=>service.use(account))
       return status
     }finally{connecting=null}
+  }
+}
+
+// A new file in a watched folder is noticed as it lands. The regular pass stays
+// as the safety net, and still waits until a file has stopped growing.
+const watchers=new Map()
+function follow(schedule){
+  const rows=library.prefs.sources.filter(x=>x.kind==='Folder'&&!x.paused),wanted=new Map(rows.map(x=>[x.id+x.recursive,x]))
+  for(const [key,watcher] of watchers)if(!wanted.has(key)){watcher.close();watchers.delete(key)}
+  for(const [key,{id,dir,recursive}] of wanted){
+    if(watchers.has(key))continue
+    try{
+      const timers=[]
+      const watcher=fs.watch(dir,{recursive:!!recursive},()=>{
+        timers.splice(0).forEach(clearTimeout)
+        for(const ms of [1500,4000])timers.push(setTimeout(()=>{
+          const row=library.prefs.sources.find(x=>x.id===id)
+          if(row&&!row.paused){row.attempt=0;schedule()}
+        },ms))
+      })
+      watcher.on('error',()=>{watcher.close();watchers.delete(key)})
+      watchers.set(key,watcher)
+    }catch{/* The folder is away. The regular pass reports it. */}
   }
 }
 
@@ -235,6 +298,7 @@ function initWindow(){
     }).catch(()=>{
       if(!win.isDestroyed())win.webContents.send('library-error','Autosave didn’t finish. Check the archive folder and its permissions.')
     }).finally(()=>{
+      follow(schedule)
       if(!win.isDestroyed())win.webContents.send('library-updated',library.status())
     })
   }
@@ -246,7 +310,7 @@ function initWindow(){
       enqueue(()=>run(cmd,payload))
     if(cmd==='google'||cmd==='ask')task.then(schedule,()=>{})
     if(cmd==='report')task.then(()=>enrich(payload.day),()=>{})
-    if(['add','share','sourceAdd','sourceSync','local','connect','organize','options'].includes(cmd))schedule()
+    if(['add','share','sourceAdd','sourceSync','local','connect','organize','options','watch','keep','keepText','sourceChange','sourcePause','sourceRemove'].includes(cmd))schedule()
     return task.catch(error=>error.name==='AbortError'?null:({error:
       Object.hasOwn(independent,cmd)?friendly(error):error.code==='EEXIST'?'That name is already taken.':
       error.code?'Check the archive folder and its permissions.':error.message}))
@@ -258,7 +322,6 @@ function initWindow(){
         if(!data)surface(null)
         resize(!!data)
         break
-      case 'prompt':resize(panelOpen,data===true);break
       case 'appearance':
         visual=appearance(data)
         resize()
@@ -274,10 +337,6 @@ function initWindow(){
         break
       }
       case 'end':
-        if(dragging&&promptOpen&&!panelOpen){
-          const rect=win.getBounds()
-          if(rect.x!==dragging.rect.x||rect.y!==dragging.rect.y)anchor={...rect,height:rect.height-position.strip}
-        }
         dragging=null
         break
     }
@@ -303,7 +362,8 @@ app.whenReady().then(async()=>{
   library=await new Library(app.getPath('userData')).init()
   service=new Service(library,require('electron'))
   agents=new Agents(library,{tiffin:new Tiffin(service.vault),open:url=>shell.openExternal(url)})
-  assistant=new Assistant(library,agents,enqueue)
+  places=new Places(library,{locate:name=>app.getPath(name)})
+  assistant=new Assistant(library,agents,enqueue,places)
   agents.changed=()=>{
     if(win&&!win.isDestroyed())win.webContents.send('agents',agents.status())
   }
@@ -313,6 +373,9 @@ app.whenReady().then(async()=>{
   ]))
   initWindow()
   win.webContents.once('did-finish-load',()=>agents.detect())
+  service.progress=()=>{
+    if(!win.isDestroyed())win.webContents.send('library-updated',library.status())
+  }
   service.found=details=>{
     if(!win.isDestroyed())win.webContents.send('source-found',details)
   }

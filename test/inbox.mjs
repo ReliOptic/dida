@@ -23,12 +23,12 @@ try{
   const click=async id=>{await press(page,id);await ready()}
   const session=await page.context().newCDPSession(page)
   const drag=async(data,record=false)=>{
-    const box=await page.locator('#inbox').boundingBox()
+    const box=await page.locator('#views').boundingBox()
     const event={data:{items:[],dragOperationsMask:1,...data},x:box.x+box.width*.44,y:box.y+22}
     const send=type=>session.send('Input.dispatchDragEvent',{...event,type})
     await send('dragEnter')
     await send('dragOver')
-    await page.waitForSelector('#inbox[data-receiving]')
+    await page.waitForSelector('#views[data-receiving]')
     if(record){
       await page.waitForTimeout(390)
       await send('dragOver')
@@ -36,12 +36,12 @@ try{
     }
     await send('drop')
     await ready()
-    assert(await page.isHidden('#inbox[data-receiving]'))
+    assert(await page.isHidden('#views[data-receiving]'))
   }
   await ready()
   await page.waitForTimeout(600)
   await click('squirrel')
-  await page.waitForSelector('#inbox:visible')
+  await page.waitForSelector('#views:visible')
   await page.waitForTimeout(300)
   await click('reveal')
   assert.equal(await app.evaluate(()=>globalThis.lastRevealed),join(root,'Dida'))
@@ -57,12 +57,14 @@ try{
   await click('sort')
   assert.equal(await readFile(join(root,'Dida','Documents','리서치.pdf'),'utf8'),'research')
   assert.equal(await readFile(pdf,'utf8'),'research')
+  await click('add')
   const picking=page.waitForEvent('filechooser')
   await click('pick')
   const picker=await picking
   await picker.setFiles(resolve('app/assets/dida.png'))
   await ready()
   assert.equal(await page.getAttribute('#squirrel','data-sign'),'Photo')
+  await click('back')
   assert.deepEqual((await entries()).filter(name=>!/^\d{4}$/.test(name)).sort(),['Documents','dida.png'].sort())
   await click('folder')
   assert(await page.isVisible('#name'))

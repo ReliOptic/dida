@@ -1,6 +1,6 @@
 // Finder exposes file bytes only during "drop". Look at the silhouette
 // before DOM order: the popover overlaps part of the transparent canvas.
-export function connectDrop(pet,inbox,actor,accept,reject,available,share){
+export function connectDrop(pet,inbox,actor,accept,reject,available,share,watch){
   let active,timeout,origin
   function position(event){
     const rect=pet.getBoundingClientRect()
@@ -59,6 +59,8 @@ export function connectDrop(pet,inbox,actor,accept,reject,available,share){
     if(hit!==pet&&hit!==inbox)return
     const transfer=event.dataTransfer
     if([...transfer.items].some(item=>item.webkitGetAsEntry?.()?.isDirectory)){
+      // One folder on its own is a place to keep an eye on.
+      if(watch&&transfer.files.length===1)return watch(transfer.files[0])
       return reject(Error('Open the folder and drop the files inside it.'))
     }
     const files=Array.from(transfer.files)

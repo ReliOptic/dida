@@ -18,13 +18,10 @@
       <img id="grip" draggable="false" alt="" src="assets/grip.png" hidden>
       <span id="notice" role="status" hidden></span>
     </button>
-    <form id="prompt" aria-label="Ask Dida" hidden>
-      <button type="button" id="promptToggle" aria-controls="promptText" aria-expanded="false"
-              aria-label="Ask Dida" title="Ask Dida (⌘/)" data-icon="prompt"></button>
-      <input id="promptText" type="text" aria-label="Ask Dida" autocomplete="off"
-             maxlength="500" placeholder="Ask Dida" hidden>
-      <button type="submit" id="promptSend" aria-label="Send" data-icon="send" disabled hidden></button>
-    </form>
+    <div id="prompt" hidden>
+      <button type="button" id="promptToggle" aria-label="Ask Dida" title="Ask Dida (⌘/)"><span id="promptMark" data-icon="prompt"></span><span id="promptSaid"></span></button>
+      <button type="button" id="promptStop" aria-label="Stop" title="Stop" data-icon="stop" hidden></button>
+    </div>
     <div id="popover">
     <section id="box" role="dialog" aria-labelledby="heading" hidden>
       <header>
@@ -33,22 +30,20 @@
           <h1 id="heading" tabindex="-1">Today</h1>
           <small id="metadata"></small>
         </div>
-        <button id="add" class="round" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu" data-icon="plus"></button>
+        <button id="sync" class="round" hidden></button>
+        <button id="add" class="round" aria-label="Add" title="Add" data-icon="plus"></button>
         <button id="more" class="round" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" data-icon="more"></button>
         <button id="endTalk" class="round" aria-label="End conversation" title="End conversation" data-icon="close" hidden></button>
-        <div id="addMenu" class="menu" role="menu" aria-label="Add" hidden>
-          <button id="pick" role="menuitem" data-icon="file">Files…</button>
-          <button id="oneLink" role="menuitem" data-icon="link">Link</button>
-          <button id="folder" role="menuitem" data-icon="new">New folder</button>
-        </div>
         <div id="moreMenu" class="menu" role="menu" aria-label="More" hidden>
           <button id="reveal" role="menuitem" data-icon="finder" data-home hidden>Show in Finder</button>
+          <button id="folder" role="menuitem" data-icon="new" data-home>New folder</button>
           <button id="quickSources" role="menuitem" data-icon="stash" data-home hidden>Auto-collect<small></small></button>
           <button id="settings" role="menuitem" data-icon="settings" data-home>Settings<kbd>⌘,</kbd></button>
           <button id="close" role="menuitem" data-icon="close">Close<kbd>esc</kbd></button>
           <button id="quit" role="menuitem" data-icon="quit" hidden>Quit Dida<kbd>⌘Q</kbd></button>
         </div>
       </header>
+      <div id="views">
       <div id="home" data-page>
         <div id="inbox">
           <div id="today">
@@ -58,22 +53,35 @@
             <div id="week" role="group" aria-label="Last 7 days"></div>
           </div>
           <div id="shelf" class="between"><h2>Library</h2><button id="sort" data-icon="wand"><span></span></button></div>
+          <div id="recent"></div>
           <div id="files"></div>
           <div id="dropzone" data-icon="acorn"><span id="dropText">Drop files or links on Dida</span></div>
         </div>
         <button id="repair" class="failed" hidden></button>
-        <button id="quickDrive"><span id="place"></span><span id="location"></span><span id="driveAction"></span></button>
       </div>
       <div id="preferences" data-page hidden>
-        <div class="group">
-          <button class="row" id="prefsStorage" data-icon="disk">Storage<small id="dest"></small><i data-icon="next"></i></button>
-          <button class="row" id="openSources" data-icon="stash" hidden>Auto-collect<small id="sourceCount"></small><i data-icon="next"></i></button>
-          <button class="row" id="openSchedule" data-icon="clock" hidden>Daily brief<small id="scheduleTime"></small><i data-icon="next"></i></button>
-          <button class="row" id="openAgents" data-icon="prompt" hidden>Agent<small id="agentName"></small><i data-icon="next"></i></button>
-          <button class="row" id="openAppearance" data-icon="appearance">Size and opacity<small id="scaleSummary"></small><i data-icon="next"></i></button>
-          <button class="row" id="openCharacter" data-icon="leaf">Character<small id="rateName"></small><i data-icon="next"></i></button>
+        <div id="panes">
+          <div class="pane wide" id="drivePane">
+            <button class="face" id="prefsStorage"><span id="storageMark"></span><span><strong id="dest"></strong><small id="destState"></small></span></button>
+            <button class="round" id="syncNow" hidden></button>
+          </div>
+          <div class="pane wide" id="agentPane" hidden>
+            <button class="face" id="openAgents"><span><strong id="agentName"></strong><small id="agentState"></small></span></button>
+            <div id="agentPick" role="group" aria-label="Who answers"></div>
+          </div>
+          <button class="pane" id="openSources" hidden><span id="sourceMarks"></span><strong>Auto-collect</strong><small id="sourceCount"></small></button>
+          <div class="pane" id="schedulePane" hidden>
+            <button class="face" id="openSchedule"><strong id="scheduleTime"></strong><small>Daily brief</small></button>
+            <label class="knob" title="Notify me"><input type="checkbox" id="notify" aria-label="Notify me"><span data-icon="bell"></span></label>
+          </div>
+          <button class="pane" id="openAppearance"><span id="sizes" aria-hidden="true"><i></i><i></i></span><strong>Size and opacity</strong><small id="scaleSummary"></small></button>
+          <button class="pane" id="openCharacter"><span data-icon="leaf"></span><strong>Character</strong><small id="rateName"></small></button>
         </div>
-        <label class="row" id="loginSetting" hidden>Open at login<input type="checkbox" id="launchAtLogin" role="switch"></label>
+        <div id="knobs">
+          <label class="knob"><input type="checkbox" id="feedbackSound"><span data-icon="sound"></span><small>Sound</small></label>
+          <label class="knob"><input type="checkbox" id="track"><span data-icon="eye"></span><small>Follow pointer</small></label>
+          <label class="knob" id="loginSetting" hidden><input type="checkbox" id="launchAtLogin"><span data-icon="login"></span><small>Open at login</small></label>
+        </div>
       </div>
       <div id="appearance" data-page hidden>
         <fieldset class="group">
@@ -97,8 +105,6 @@
               <option value="often">Lively</option>
             </select>
           </label>
-          <label class="row">Sound when saved<input type="checkbox" role="switch" id="feedbackSound"></label>
-          <label class="row">Follow the pointer<input type="checkbox" role="switch" id="track"></label>
         </div>
         <h2>Preview a move</h2>
         <div class="between">
@@ -115,16 +121,36 @@
       <div id="schedule" data-page hidden>
         <div class="group">
           <label class="row">Save every day at<input id="at" type="time" required></label>
-          <label class="row">Notify me<input id="notify" role="switch" type="checkbox"></label>
         </div>
         <p id="scheduleNote"></p>
       </div>
-      <form id="shareForm" data-page hidden>
-        <input id="url" placeholder="https:// or Obsidian link" required aria-label="Link" autocomplete="off" maxlength="4096">
-        <input id="linkName" placeholder="Title (optional)" aria-label="Link title" maxlength="68">
-        <textarea id="memo" rows="3" placeholder="Note (optional)" aria-label="Note" maxlength="10000"></textarea>
-        <button class="solid">Save link</button>
-      </form>
+      <section id="adding" data-page hidden>
+        <button id="pick"><span class="fan" aria-hidden="true"><i data-icon="photo"></i><i data-icon="file"></i><i data-icon="link"></i></span><strong>Drop, paste or choose</strong></button>
+        <form id="paste" autocomplete="off">
+          <span id="pasteMark"></span>
+          <input id="url" placeholder="Paste a link or write a note" aria-label="Link or note" maxlength="10000">
+          <button class="send" id="pasteSend" aria-label="Keep" title="Keep" data-icon="send" disabled></button>
+        </form>
+        <div id="nearby" hidden>
+          <h2>On this Mac</h2>
+          <div id="places" class="spots"></div>
+          <h2>Collect from</h2>
+          <div id="services" class="spots"></div>
+        </div>
+      </section>
+      <section id="place" data-page hidden>
+        <div id="placeBar">
+          <label class="row">Keep new files<input id="watchPlace" role="switch" type="checkbox"></label>
+          <select id="placeMode" aria-label="Which files" hidden>
+            <option value="papers">Photos and documents</option>
+            <option value="photos">Photos and images</option>
+            <option value="screenshots">Screenshots only</option>
+            <option value="documents">Documents, sheets, slides</option>
+            <option value="pdf">PDFs only</option>
+          </select>
+        </div>
+        <div id="placeFiles"></div>
+      </section>
       <section id="connections" data-page hidden>
         <div id="collectionState" class="rhythm">
           <div class="between"><span data-icon="leaf"></span><strong id="watchTitle"></strong><button id="sourceSync">Check now</button></div>
@@ -134,19 +160,16 @@
         <button id="another" class="soft" data-icon="plus">Add a source</button>
       </section>
       <section id="connection" data-page hidden>
-        <div class="card"><strong id="sourceTitle"></strong><small id="sourceInfo"></small></div>
+        <div class="card"><span id="sourceMark"></span><strong id="sourceTitle"></strong><small id="sourceInfo"></small></div>
         <label class="row">Auto-collect<input id="sourceActive" role="switch" type="checkbox"></label>
         <p>Disconnecting keeps the originals and your saved copies. Items still waiting are cleared.</p>
         <button id="removeSource" class="danger">Disconnect</button>
       </section>
       <form id="sourceForm" data-page autocomplete="off" hidden>
-        <label>Source
+        <label id="slackKind">Collect
           <select id="sourceKind">
-            <option value="Folder">Mac folder</option>
-            <option>Obsidian</option>
-            <option value="Notion">Notion · one page</option>
-            <option value="Slack">Slack · one message</option>
-            <option value="Channel">Slack · new channel posts</option>
+            <option value="Channel">New posts in a channel</option>
+            <option value="Slack">One message</option>
           </select>
         </label>
         <div id="watchFolder">
@@ -218,11 +241,12 @@
         <button id="disconnect" class="danger">Disconnect this device</button>
       </section>
       <section id="agents" data-page hidden>
-        <div id="agentRows" class="group" role="radiogroup" aria-label="Who answers"></div>
+        <div id="agentRows" class="group" role="group" aria-label="Who answers"></div>
         <div class="group">
           <label class="row">Read my archive<input type="checkbox" role="switch" id="agentRead"></label>
           <label class="row">Search the web<input type="checkbox" role="switch" id="agentWeb"></label>
           <label class="row">Keep files it makes<input type="checkbox" role="switch" id="agentFiles"></label>
+          <label class="row">Look through shared works<input type="checkbox" role="switch" id="agentShared"></label>
         </div>
       </section>
       <section id="answer" data-page hidden>
@@ -233,6 +257,12 @@
         <button type="submit" class="solid">Create folder</button>
       </form>
       <div id="issue" role="alert" hidden></div>
+      </div>
+      <form id="composer" aria-label="Ask Dida" autocomplete="off" hidden>
+        <button type="button" id="composerAdd" aria-label="Add" title="Add" data-icon="plus"></button>
+        <input id="promptText" type="text" aria-label="Ask Dida" maxlength="500" placeholder="Ask Dida">
+        <button type="submit" id="promptSend" class="send" aria-label="Send" data-icon="send" disabled></button>
+      </form>
     </section>
     <svg class="tail" viewBox="0 0 18 32" aria-hidden="true"><path d="M0 0C2 8 9 12 16 14Q19 16 16 18C9 20 2 24 0 32"/></svg>
     </div>

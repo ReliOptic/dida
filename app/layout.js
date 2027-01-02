@@ -21,10 +21,10 @@ export function fit(rect,area){
 
 // Preserve the centre of the feet when resizing. Keep the preferred anchor
 // separate from the temporary fit so resizing back never drifts along a Dock.
-export function layout(area,anchor,values,open,left,prompt=false){
-  // Reserve room below the feet without stretching the actor hit map or
+export function layout(area,anchor,values,open,left){
+  // Reserve room for the one line below the feet, without stretching the actor hit map or
   // the menu's AppKit surface. Anchor height excludes this strip.
-  const strip=prompt?52:32
+  const strip=32
   const pos=place({ ...area,height:area.height-strip },anchor,values,open,left)
   return {...pos,strip,bounds:{...pos.bounds,height:pos.bounds.height+strip}}
 }

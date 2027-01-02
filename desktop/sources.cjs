@@ -154,6 +154,16 @@ class Sources {
     await this.library.commit()
     return this.collect(true,source.id)
   }
+  // What a watched folder takes can change without connecting it again.
+  async change(id,{mode,recursive}){
+    const row=this.library.prefs.sources.find(x=>x.id===id&&x.kind==='Folder')
+    if(!row)throw Error('That connection can’t be found.')
+    if(mode)row.mode=mode
+    if(typeof recursive==='boolean')row.recursive=recursive
+    // Files that were already there stay out, as when it was connected.
+    Object.assign(row,{started:row.include,index:null,queue:null,attempt:0})
+    return this.library.commit()
+  }
   async pause(id,paused){
     const row=this.library.prefs.sources.find(x=>x.id===id)
     if(!row)throw Error('That connection can’t be found.')

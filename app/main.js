@@ -2,7 +2,7 @@ import {appearance} from './layout.js'
 import {couplePanel,bindAppearance} from './panel.js'
 import {connectDrop} from './drop.js'
 import {inside,plan,join,category,count} from './files.js'
-import {dayOf,briefFor,validDay,linkInfo} from './archive.js'
+import {dayOf,briefFor,validDay,linkInfo,safeName} from './archive.js'
 import {captureDay} from './prepare.js'
 import {player} from './player.js'
 import {preview,exportPreview} from './preview.js'
@@ -11,19 +11,21 @@ import {durationOf} from './animate.js'
 import {tap} from './feedback.js'
 import {icon} from './icons.js'
 import {conversation} from './conversation.js'
+import {thumbnails} from './answer.js'
 
 const $=id=>document.getElementById(id)
 const mac=window.mac, pet=$('squirrel'), box=$('box'), stage=$('stage')
 for(const el of document.querySelectorAll('[data-icon]'))el.prepend(icon(el.dataset.icon))
 if(mac){
   document.body.classList.add('native')
-  for(const id of ['reveal','quit','quickSources','openSources','openSchedule','openAgents'])$(id).hidden=false
+  for(const id of ['reveal','quit','quickSources','openSources','schedulePane','agentPane','nearby','sync','syncNow'])$(id).hidden=false
 }
-if(mac)bindPrompt()
 const dida=player($('character'),$('still'))
 const panel=couplePanel(mac,stage,pet,box,dida)
 mac?.onNearby((x,y)=>{if(!holding&&!pet.matches('[data-receiving],[data-anticipating]'))dida.point(x,y)})
 let state={items:[],label:''},parent='',page='home',busy=false
+const talk=mac&&bindPrompt()
+const things=mac&&thumbnails({mac,open:openItem,keep:keepFiles})
 let toastTimer,holding=false,demoTimer,sourceId,shortcut=false
 const preferences={...appearance(),track:true,feedbackSound:true,frequency:'normal',auto:false,daily:false}
 try{
@@ -94,6 +96,51 @@ function cloudStatus(){
   const pending=pendingFiles()
   return pending?pending+' waiting':state.cloud.rootId?'Synced':'Connecting'
 }
+// One control for where things stand with Drive, and one click to go on.
+let syncing=false,most=0
+function renderSync(){
+  const cloud=state.cloud,pending=cloud?pendingFiles():0
+  most=pending?Math.max(most,pending):0
+  const kind=!cloud?'off':state.locked||cloud.error?'error':syncing||pending||!cloud.rootId?'busy':'done'
+  const label={off:'Connect Google Drive',error:'Sync stopped. Try again',busy:pending?count(pending,'item')+' on the way to Drive':'Syncing',done:'In sync. Sync now'}[kind]
+  for(const el of [$('sync'),$('syncNow')]){
+    if(!el.firstChild){
+      const ring=document.createElementNS('http://www.w3.org/2000/svg','svg')
+      ring.setAttribute('viewBox','0 0 36 36')
+      ring.classList.add('ring')
+      for(let i=0;i<2;i++){
+        const circle=document.createElementNS(ring.namespaceURI,'circle')
+        for(const [k,v] of Object.entries({cx:18,cy:18,r:16,pathLength:1}))circle.setAttribute(k,v)
+        ring.append(circle)
+      }
+      el.append(ring,icon(el.id==='sync'?'drive':'sync'),item('i',''))
+    }
+    if(el.dataset.state!==kind){
+      el.dataset.state=kind
+      el.lastChild.replaceChildren(...({done:[icon('check')],off:[icon('plus')],error:[icon('alert')]}[kind]||[]))
+    }
+    el.style.setProperty('--part',kind==='done'?1:pending&&most>1?Math.max(.12,1-pending/most):.25)
+    el.title=label
+    el.setAttribute('aria-label',label)
+  }
+}
+// Syncing goes on beside everything else. Nothing waits for it.
+async function syncNow(){
+  if(!state.cloud)return connectDrive()
+  if(syncing)return
+  syncing=true
+  renderSync()
+  const result=await mac.command('sync',{libraryId:state.id})
+  syncing=false
+  if(result?.error)error(Error(result.error))
+  else if(result){
+    state=result
+    if(!box.hidden&&['home','preferences','drive'].includes(page))render(page)
+  }
+  renderSync()
+}
+$('sync').onclick=$('syncNow').onclick=syncNow
+
 function shortLocation(){
   return state.external?state.label.split('/').slice(-2).map(x=>x.trim()).join(' / '):state.label
 }
@@ -125,8 +172,7 @@ function item(tag,text,cls){
 // A single path per task. Refreshing a view never navigates or resets a form.
 const titles={
   preferences:'Settings',appearance:'Size and opacity',drive:'Storage',behavior:'Character',schedule:'Daily brief',
-  connections:'Auto-collect',connection:'Source',sourceForm:'Add a source',
-  shareForm:'Add a link',brief:'Daily brief',make:'New folder',
+  connections:'Auto-collect',connection:'Source',sourceForm:'Folder',adding:'Add',place:'',brief:'Daily brief',make:'New folder',
   migration:'Keep in a folder',account:'Account',agents:'Agent',answer:'Dida'
 }
 const views=[...box.querySelectorAll('[data-page]')]
@@ -136,7 +182,7 @@ const parents={
   schedule:['preferences','openSchedule'],agents:['preferences','openAgents'],answer:['home','readBrief'],connections:['preferences','openSources'],
   connection:['connections'],account:['drive','manage'],migration:['drive','chooseFolder'],
   brief:['home','readBrief'],preferences:['home','settings'],
-  make:['home','folder'],shareForm:['home','oneLink']
+  make:['home','folder'],adding:['home','add'],place:['adding'],sourceForm:['adding']
 }
 function back(){
   if(page==='home'){
@@ -144,11 +190,10 @@ function back(){
     render()
     return
   }
-  let dest=parents[page]
-  if(page==='sourceForm')dest=state.sources?.length?['connections','another']:parents.connections
-  const [view,target]=dest||['home','pick']
+  const [view,target]=parents[page]||['home','add']
   render(view)
-  const focus=target?$(target):[...$('connectionsList').children].find(row=>row.dataset.source===sourceId)
+  const focus=target?$(target):page==='adding'?$('places').querySelector('[data-place="'+placeId+'"]'):
+    [...$('connectionsList').children].find(row=>row.dataset.source===sourceId)
   const menu=focus?.closest('.menu')
   ;(menu?openerOf(menu):focus)?.focus({preventScroll:true})
 }
@@ -157,36 +202,32 @@ function render(next='home'){
   const changed=page!==next
   if(changed){
     $('sourceToken').value=''
-    box.scrollTop=0
+    $('views').scrollTop=0
   }
   page=next
+  box.dataset.view=page
   const home=page==='home'
   const current=parent?parent.split('/').at(-1):'Today'
-  $('heading').textContent=home?current:titles[page]
-  $('back').hidden=home&&!parent
+  $('heading').textContent=home?current:page==='answer'?talk.asked:titles[page]
+  $('back').hidden=home&&!parent||page==='answer'
   closeMenus()
   $('add').hidden=$('metadata').hidden=!home
-  for(const el of $('moreMenu').querySelectorAll('[data-home]'))el.hidden=!home||!mac&&el.id!=='settings'
-  $('endTalk').hidden=page!=='answer'
+  $('more').hidden=page==='answer'
+  $('sync').hidden=!mac||!home&&page!=='brief'
+  $('composer').hidden=!mac||!['home','answer','place','brief'].includes(page)
+  talk?.about(page==='place'?placeName:'')
+  renderSync()
+  for(const el of $('moreMenu').querySelectorAll('[data-home]'))el.hidden=!home||!mac&&!['settings','folder'].includes(el.id)||el.id==='folder'&&isDaily()&&!!mac
+  $('endTalk').hidden=page!=='answer'||talk.empty
   $('repair').hidden=true
   for(const el of views)el.hidden=el.id!==page
   $('issue').hidden=true
-  if(changed&&!box.hidden)$('heading').focus({preventScroll:true})
+  if(changed&&!box.hidden&&page!=='answer')$('heading').focus({preventScroll:true})
   switch(page){
     case 'home':renderHome();break
-    case 'preferences':{
-      const sources=state.sources||[],active=sources.filter(s=>!s.paused).length
-      $('dest').textContent=state.cloud?'Google Drive':shortLocation()
-      $('prefsStorage').title=state.label
-      $('sourceCount').textContent=active?active+' on':sources.length?'Paused':'Off'
-      $('scheduleTime').textContent=state.options?new Date('2000-01-01T'+state.options.at).toLocaleTimeString('en-US',{timeStyle:'short'}):''
-      $('agentName').textContent=agents.presets.find(x=>x.id===agents.id)?.name||''
-      $('rateName').textContent=$('frequency').selectedOptions[0].textContent
-      break
-    }
+    case 'preferences':renderSettings();break
     case 'schedule':
       $('at').value=state.options.at
-      $('notify').checked=state.options.notify
       $('scheduleNote').textContent='Saved to '+shortLocation()+' on days with something new.'
       break
     case 'drive':renderStorage();break
@@ -200,11 +241,15 @@ function render(next='home'){
     case 'connections':renderSources();break
     case 'connection':renderConnection();break
     case 'sourceForm':
-      if(!state.sources?.length)$('heading').textContent='Auto-collect'
-      if(changed)$('sourceForm').reset()
+      if(changed){
+        $('sourceForm').reset()
+        if(service==='Slack')$('sourceKind').value='Channel'
+      }
+      $('heading').textContent=service
       renderSourceForm()
       break
-    case 'shareForm':if(changed)$('url').focus();break
+    case 'adding':renderAdding(changed);break
+    case 'place':renderPlace(changed);break
     case 'make':
       if(changed){$('name').value='';$('name').focus()}
       break
@@ -274,14 +319,9 @@ function renderHome(){
   if(!parent)renderWeek()
   $('repair').hidden=!state.locked&&!state.cloud?.error
   $('repair').textContent=state.locked?'Allow folder access':'Check the Drive connection'
-  $('quickDrive').hidden=!$('repair').hidden
-  $('place').replaceChildren(icon(state.cloud?'drive':state.external?'folder':'disk'))
-  $('location').textContent=state.cloud?'Google Drive':shortLocation()
-  $('location').title=state.label
-  const synced=!!state.cloud?.rootId&&!pendingFiles()
-  $('driveAction').textContent=state.cloud?cloudStatus():mac?'Connect Drive':'Change'
-  if(synced)$('driveAction').prepend(icon('check'))
-  $('driveAction').classList.toggle('action',!state.cloud)
+  const dated=mac&&!parent&&children.length&&children.every(x=>x.folder&&/^\d{4}$/.test(x.name))
+  renderRecent(dated?state.items.filter(x=>!x.folder&&!x.report).sort((a,b)=>
+    String(b.collectedAt||'').localeCompare(String(a.collectedAt||''))).slice(0,3):[])
   const focused=document.activeElement?.dataset.file
   const jobs=plan(state.items,parent)
   const groups=new Map()
@@ -308,13 +348,40 @@ function renderHome(){
       row.insertBefore(badge,row.lastChild)
     }
     row.onclick=()=>{
-      if(state.cloud&&child.error)return run('sync')
+      if(state.cloud&&child.error)return syncNow()
       if(child.folder){parent=join(parent,child.name);render()}
       else run('file',{id:child.id})
     }
     $('files').append(row)
     if(focused&&row.dataset.file===focused)row.focus({preventScroll:true})
   }
+}
+
+// What came in last, as it looks. The folders stay right below.
+let recent=''
+function renderRecent(entries){
+  const key=entries.map(x=>x.id).join()
+  if(recent===key)return
+  recent=key
+  $('recent').replaceChildren(...(entries.length?[things(entries.map(asItem))]:[]))
+}
+const asItem=x=>({id:x.id,name:x.name,url:x.url,source:x.source,kind:x.url?'Link':category(x.name)})
+function openItem(x){return x.id?run('openEntry',{id:x.id,origin:!!x.url}):run('openLink',{url:x.url})}
+function keepFiles(ids){return run('keep',{ids})}
+
+function renderSettings(){
+  const {cloud,options}=state,sources=state.sources||[],active=sources.filter(s=>!s.paused)
+  $('storageMark').replaceChildren(icon(cloud?'drive':state.external?'folder':'disk'))
+  $('dest').textContent=cloud?'Google Drive':shortLocation()
+  $('destState').textContent=cloud?(cloud.error?'Needs a look':pendingFiles()?pendingFiles()+' on the way':cloud.rootId?'Everything is in Drive':'Connecting'):mac?'Connect Drive to sync':''
+  $('prefsStorage').title=state.label
+  const marks=[...new Set(active.map(x=>markOf(x.kind)))].slice(0,3)
+  $('sourceMarks').replaceChildren(...(marks.length?marks:['stash']).map(x=>icon(x)))
+  $('sourceCount').textContent=active.length?active.length+' on':sources.length?'Paused':'Off'
+  $('scheduleTime').textContent=options?new Date('2000-01-01T'+options.at).toLocaleTimeString('en-US',{timeStyle:'short'}).replace(':00',''):''
+  $('notify').checked=!!options?.notify
+  $('rateName').textContent=$('frequency').selectedOptions[0].textContent
+  renderAgents()
 }
 
 function renderStorage(){
@@ -360,8 +427,9 @@ async function loginSetting(enabled){
 $('launchAtLogin').onchange=()=>loginSetting($('launchAtLogin').checked)
 if(mac)loginSetting()
 
+const markOf=kind=>({Notion:'notion',Slack:'slack',Channel:'slack',Obsidian:'obsidian'}[kind]||'folder')
 function sourceName(s){
-  return s.kind==='Folder'?s.label+' · '+modeNames[s.mode]:s.kind+' · '+s.label
+  return s.kind==='Folder'?s.label+' · '+modeNames[s.mode]:(s.kind==='Channel'?'Slack':s.kind)+' · '+s.label
 }
 function sourceStatus(s){
   if(s.paused)return 'Paused'
@@ -384,7 +452,7 @@ function renderSources(){
     const row=item('button','','connection')
     row.dataset.source=s.id
     row.title=sourceName(s)
-    row.append(item('strong',sourceName(s)),item('small',sourceStatus(s),s.error&&!s.paused?'failed':''),icon('next'))
+    row.append(icon(markOf(s.kind)),item('strong',sourceName(s)),item('small',sourceStatus(s),s.error&&!s.paused?'failed':''),icon('next'))
     row.onclick=()=>{sourceId=s.id;render('connection')}
     list.append(row)
     if(s.id===focused)row.focus({preventScroll:true})
@@ -392,15 +460,20 @@ function renderSources(){
 }
 function renderConnection(){
   const source=state.sources.find(s=>s.id===sourceId)
-  if(!source)return render(state.sources.length?'connections':'preferences')
+  if(!source)return render(state.sources.length?'connections':'adding')
+  $('sourceMark').replaceChildren(icon(markOf(source.kind)))
   $('sourceTitle').textContent=sourceName(source)
   $('sourceInfo').textContent=sourceStatus(source)
   $('sourceActive').checked=!source.paused
 }
 $('sourceActive').onchange=()=>run('sourcePause',{id:sourceId,paused:!$('sourceActive').checked})
 $('removeSource').onclick=()=>run('sourceRemove',{id:sourceId})
+// The form asks only what the chosen service needs.
+let service='Folder'
+const sourceKind=()=>service==='Slack'?$('sourceKind').value:service
 function renderSourceForm(){
-  const kind=$('sourceKind').value
+  const kind=sourceKind()
+  $('slackKind').hidden=service!=='Slack'
   const folder=kind==='Folder'
   const local=kind==='Obsidian'||folder
   $('watchFolder').hidden=!folder
@@ -419,15 +492,11 @@ function renderSourceForm(){
 }
 $('openSources').onclick=$('quickSources').onclick=e=>{
   parents.connections=[page,e.currentTarget.id]
-  render(state.sources?.length?'connections':'sourceForm')
+  if(state.sources?.length)return render('connections')
+  openAdding(page,e.currentTarget.id)
 }
 $('existing').onchange=renderSourceForm
-$('another').onclick=()=>render('sourceForm')
-$('oneLink').onclick=()=>render('shareForm')
-$('shareForm').onsubmit=e=>{
-  e.preventDefault()
-  run('share',{url:$('url').value,title:$('linkName').value,note:$('memo').value,...filingArgs()})
-}
+$('another').onclick=()=>openAdding('connections','another')
 $('sourceKind').onchange=()=>{
   $('sourceToken').value=$('sourceUrl').value=''
   renderSourceForm()
@@ -436,9 +505,116 @@ $('sourceForm').onsubmit=e=>{
   e.preventDefault()
   const token=$('sourceToken').value
   $('sourceToken').value=''
-  run('sourceAdd',{kind:$('sourceKind').value,url:$('sourceUrl').value,token,
+  run('sourceAdd',{kind:sourceKind(),url:$('sourceUrl').value,token,
     mode:$('fileMode').value,recursive:$('subfolders').checked,include:$('existing').checked})
 }
+
+// Adding: give it anything, or show Dida where things already are.
+let places=[],placeId='',placeName=''
+function openAdding(...from){
+  parents.adding=from
+  render('adding')
+}
+$('add').onclick=()=>openAdding('home','add')
+$('composerAdd').onclick=()=>page==='answer'?openAdding('answer','promptText'):openAdding('home','add')
+function spot(name,mark,on,act,symbol){
+  const node=item('button','','spot'),face=item('span','','mark')
+  node.type='button'
+  face.append(icon(mark))
+  if(symbol)face.append(icon(symbol))
+  if(on){
+    face.append(item('i',''))
+    node.setAttribute('aria-description','On')
+  }
+  node.append(face,item('small',name))
+  node.title=name
+  node.onclick=act
+  return node
+}
+function drawPlaces(){
+  $('places').replaceChildren(...places.map(x=>{
+    const node=spot(x.name,'folder',!!x.source&&!state.sources.find(s=>s.id===x.source)?.paused,()=>openPlace(x),{desktop:'desktop',downloads:'down',documents:'file',pictures:'photo'}[x.id])
+    node.dataset.place=x.id
+    return node
+  }),spot('Other','folder',false,()=>{service='Folder';render('sourceForm')},'plus'))
+  $('services').replaceChildren(...['Notion','Slack','Obsidian'].map(name=>{
+    const found=state.sources.find(s=>markOf(s.kind)===markOf(name))
+    return spot(name,markOf(name),!!found&&!found.paused,()=>{service=name;render('sourceForm')})
+  }))
+}
+async function renderAdding(changed){
+  if(changed)readPaste()
+  if(!mac)return
+  drawPlaces()
+  const found=await mac.command('places')
+  if(!Array.isArray(found)||page!=='adding')return
+  places=found
+  drawPlaces()
+}
+async function openPlace({id,name}){
+  placeId=id
+  placeName=name
+  render('place')
+}
+async function renderPlace(changed){
+  const source=state.sources.find(s=>s.id===places.find(x=>x.id===placeId)?.source)
+  $('heading').textContent=placeName
+  $('watchPlace').checked=!!source&&!source.paused
+  $('placeMode').hidden=!source||source.paused
+  if(source)$('placeMode').value=source.mode
+  if(!changed)return
+  $('placeFiles').replaceChildren()
+  const id=placeId,found=await mac.command('look',{id})
+  if(page!=='place'||id!==placeId)return
+  if(found.error)return error(Error(found.error))
+  $('metadata').textContent=count(found.count,'file')+(found.fresh?', '+found.fresh+' this week':'')
+  $('metadata').hidden=false
+  $('placeFiles').replaceChildren(found.files.length?things(found.files.slice(0,24),Math.max(0,found.count-24)):item('p','Nothing here yet','empty'))
+}
+$('watchPlace').onchange=async()=>{
+  const id=placeId,row=places.find(x=>x.id===id),on=$('watchPlace').checked
+  const ok=row.source?await run('sourcePause',{id:row.source,paused:!on}):await run('watch',{id})
+  if(ok){
+    const next=await mac.command('places')
+    if(Array.isArray(next))places=next
+  }
+  if(page==='place')renderPlace()
+}
+$('placeMode').onchange=()=>run('sourceChange',{id:places.find(x=>x.id===placeId).source,mode:$('placeMode').value})
+
+// A link, a few words, or files: what was given decides how it is kept.
+function understand(text){
+  const [first='']=text.trim().split(/\s+/,1)
+  try{return {link:linkInfo(first),rest:text.trim().slice(first.length).trim()}}catch{return {}}
+}
+function readPaste(){
+  const {link}=understand($('url').value)
+  $('pasteMark').replaceChildren(icon(link?{Link:'web'}[link.source]||link.source.toLowerCase():'pen'))
+  $('pasteSend').disabled=!$('url').value.trim()
+}
+$('url').oninput=readPaste
+function keepWords(text){
+  const {link,rest}=understand(text)
+  if(link)return run('share',{url:link.url,title:'',note:rest,...filingArgs()})
+  const name=safeName(text.trim().split('\n')[0])
+  return mac?run('keepText',{name:name+'.md',body:text}):accept([new File([text],name+'.md',{type:'text/markdown'})])
+}
+$('paste').onsubmit=async e=>{
+  e.preventDefault()
+  const text=$('url').value.trim()
+  if(!text||await keepWords(text)===undefined)return
+  $('url').value=''
+  readPaste()
+}
+// ⌘V anywhere in the bubble keeps it. Inside a field it stays ordinary text.
+window.addEventListener('paste',e=>{
+  if(box.hidden||busy)return
+  const files=[...e.clipboardData.files]
+  if(files.length){e.preventDefault();return accept(files)}
+  if(e.target.closest?.('input,textarea,[contenteditable]'))return
+  const text=e.clipboardData.getData('text/plain').trim()
+  if(text){e.preventDefault();keepWords(text)}
+})
 $('sourceSync').onclick=()=>run('sourceSync')
 
 let selectedDay=dayOf()
@@ -501,7 +677,7 @@ $('notify').onchange=()=>run('options',{notify:$('notify').checked})
 $('saveReport').onclick=()=>run('report',{day:selectedDay})
 mac?.onBrief(openBrief)
 
-function toggle(open){
+function toggle(open,to='home'){
   pet.setAttribute('aria-expanded',String(open))
   pet.setAttribute('aria-label',open?'Close Dida':'Open Dida')
   mac?.widget('menu',open)
@@ -510,8 +686,8 @@ function toggle(open){
   shortcut=false
   if(open){
     if(!mac)pet.style.transform=''
-    render()
-    $('heading').focus({preventScroll:true})
+    render(to)
+    if(to==='home')$('heading').focus({preventScroll:true})
   }else{
     $('sourceToken').value=''
     stage.style.removeProperty('--x')
@@ -552,25 +728,28 @@ async function run(cmd,args={}){
     if(cmd==='report')message(mac?(state.cloud?'Brief saved to Drive':'Brief saved'):'Brief downloaded')
     if(cmd==='share'){
       message(result.skipped?'You already have that link':state.cloud?'Link saved · on its way to Drive':'Link saved',2800,!result.skipped)
-      $('shareForm').reset()
     }
+    if(cmd==='keepText')message(result.skipped?'You already have that':state.cloud?'Saved · on the way to Drive':'Saved',2800,!result.skipped)
+    if(cmd==='keep')message(result.added?result.added+' saved':'You already have that',2800,!!result.added)
+    if(cmd==='watch')message('Keeping what’s new in '+result.sources.at(-1).label)
     if(cmd==='sourcePause')message(args.paused?'Auto-collect paused':'Watching again')
     if(cmd==='sourceRemove'){
       $('connectionsList').replaceChildren()
+      parents.adding=['home','add']
       message('Disconnected')
     }
     if(['sourceAdd','sourceSync'].includes(cmd)){
       if(cmd==='sourceAdd')$('sourceForm').reset()
       message(result.failures?'Check the connection':result.added?count(result.added,'new item')+' saved':cmd==='sourceAdd'?'Connected. Watching for new items':'Nothing new')
     }
-    if(cmd==='sourceAdd'||cmd==='sourceRemove')render(state.sources.length?'connections':parents.connections[0])
-    else if(['mkdir','organize','share','connect','local','authorize','disconnect'].includes(cmd))render()
+    if(cmd==='sourceAdd'||cmd==='sourceRemove')render(state.sources.length?'connections':'adding')
+    else if(['mkdir','organize','connect','local','authorize','disconnect'].includes(cmd))render()
     else render(page)
     if(cmd==='add')return args.files.length-(result.skipped||0)
-    if(cmd==='share')return !result.skipped
+    if(['share','keepText'].includes(cmd))return !result.skipped
     return true
   }catch(e){
-    if(['add','share','sourceAdd','sourceSync'].includes(cmd))message('')
+    if(['add','share','sourceAdd','sourceSync','watch','keep'].includes(cmd))message('')
     try{
       const current=await command('status')
       if(current.id!==state.id)parent=''
@@ -595,14 +774,10 @@ function storage(from){
   render('drive')
 }
 $('prefsStorage').onclick=$('repair').onclick=e=>storage(e.currentTarget.id)
-$('quickDrive').onclick=()=>{
-  if(!mac||state.cloud)return storage('quickDrive')
-  connectDrive()
-}
 // One click opens the browser. A second click while waiting cancels.
 let connecting=false
 async function connectDrive(){
-  const buttons=['quickDrive','googleLogin','reconnect'].map($)
+  const buttons=['sync','syncNow','googleLogin','reconnect'].map($)
   const first=!connecting
   if(first){
     connecting=true
@@ -623,34 +798,47 @@ async function connectDrive(){
 }
 
 let agents={id:'dida',presets:[]}
-function renderAgents(){
-  const focused=document.activeElement?.dataset.agent
-  $('agentRows').replaceChildren()
-  for(const {id,name,state:status,busy:working} of agents.presets){
-    const selected=agents.id===id
-    const row=item('button',name,'row')
-    row.dataset.agent=id
-    row.setAttribute('role','radio')
-    row.setAttribute('aria-checked',String(selected))
-    row.classList.toggle('waiting',working)
-    let note={missing:'Install','signed-out':'Sign in'}[status]||''
-    if(id==='dida')note=!selected?'':status==='ready'?'Shared works on':'Add shared works'
-    if(working)note='Cancel'
-    row.append(item('small',note))
-    const mark=item('i','')
-    mark.append(icon(working?'stop':selected?'check':status==='missing'?'down':status==='signed-out'&&id!=='dida'?'login':'next'))
-    row.append(mark)
-    row.disabled=status==='checking'
-    row.onclick=()=>{
-      if(working)return agentCommand('agentCancel',{id})
-      if(id==='dida'&&selected)return agentCommand(status==='ready'?'agentDisconnect':'agentConnect',{id})
-      agentCommand(status==='ready'||id==='dida'?'agentOptions':'agentConnect',{id})
-    }
-    $('agentRows').append(row)
-    if(id===focused)row.focus({preventScroll:true})
-  }
-  for(const [el,key] of [['agentRead','read'],['agentWeb','web'],['agentFiles','files']])$(el).checked=!!agents[key]
+const agentMark={claude:'claude',codex:'codex',gemini:'gemini',grok:'grok'}
+const agentNote={missing:'Install','signed-out':'Sign in',checking:'Checking'}
+// Choosing the one in use puts it down again. Dida then only looks things up.
+function pickAgent({id,state:status,busy:working}){
+  if(working)return agentCommand('agentCancel',{id})
+  if(status==='ready')return agentCommand('agentOptions',{id:agents.id===id?'dida':id})
+  agentCommand('agentConnect',{id})
 }
+function renderAgents(){
+  const focused=document.activeElement?.dataset.agent,rows=agents.presets.filter(x=>x.id!=='dida'),now=rows.find(x=>x.id===agents.id)
+  const shared=agents.presets.find(x=>x.id==='dida')
+  $('agentName').textContent=now?now.name:'Agent'
+  $('agentState').textContent=rows.find(x=>x.busy)?'Connecting':now?agentNote[now.state]||'Answers for you':'Pick one'
+  const draw=(x,full)=>{
+    const selected=agents.id===x.id,node=item('button','',full?'row':'agent'),note=x.busy?'Cancel':agentNote[x.state]||''
+    node.dataset.agent=x.id
+    node.dataset.state=x.state
+    node.setAttribute('aria-pressed',String(selected))
+    node.setAttribute('aria-label',x.name+(note?', '+note:''))
+    node.title=x.name+(note?' · '+note:'')
+    node.classList.toggle('waiting',x.busy)
+    node.disabled=x.state==='checking'
+    const face=item('span','','mark')
+    face.append(icon(agentMark[x.id]))
+    node.append(face)
+    if(full){
+      const mark=item('i','')
+      mark.append(icon(x.busy?'stop':selected?'check':x.state==='missing'?'down':x.state==='signed-out'?'login':'next'))
+      node.append(x.name,item('small',selected?'':note),mark)
+    }
+    node.onclick=()=>pickAgent(x)
+    return node
+  }
+  $('agentPick').replaceChildren(...rows.map(x=>draw(x)))
+  $('agentRows').replaceChildren(...rows.map(x=>draw(x,true)))
+  for(const [el,key] of [['agentRead','read'],['agentWeb','web'],['agentFiles','files']])$(el).checked=!!agents[key]
+  $('agentShared').checked=shared?.state==='ready'
+  $('agentShared').parentElement.classList.toggle('waiting',!!shared?.busy)
+  if(focused)[...$(page==='agents'?'agentRows':'agentPick').children].find(x=>x.dataset.agent===focused)?.focus({preventScroll:true})
+}
+$('agentShared').onchange=()=>agentCommand(agents.presets.find(x=>x.id==='dida').busy?'agentCancel':$('agentShared').checked?'agentConnect':'agentDisconnect',{id:'dida'})
 function showAgents(next){
   if(!next?.presets)return
   agents=next
@@ -690,7 +878,7 @@ $('folder').onclick=()=>render('make')
 $('sort').onclick=()=>run('organize')
 $('manage').onclick=()=>render('account')
 $('googleLogin').onclick=$('reconnect').onclick=connectDrive
-$('syncDrive').onclick=()=>run('sync')
+$('syncDrive').onclick=syncNow
 $('driveFolder').onclick=()=>run('driveFolder')
 $('disconnect').onclick=()=>run('disconnect')
 mac?.onError(error)
@@ -709,7 +897,8 @@ mac?.onUpdate(next=>{
   if(busy||state.id!==next.id)return
   const lastPending=state.cloud&&pendingFiles()
   state=next
-  if(lastPending&&next.cloud&&!next.cloud.error&&!pendingFiles())message('Everything is in Drive')
+  renderSync()
+  if(lastPending&&next.cloud&&!next.cloud.error&&!pendingFiles()&&box.hidden)message('Everything is in Drive')
   // Keep typed names, pending copy choices, secrets and in-progress times intact.
   if(box.hidden)return
   if(['home','preferences','connections','connection','drive'].includes(page)||
@@ -723,57 +912,51 @@ $('make').onsubmit=e=>{
   if(name)run('mkdir',{name})
   else $('name').focus()
 }
+// The bubble and the field are one thing. The pill below Dida stands for them
+// while the bubble is closed, and shows what is going on there.
 function bindPrompt(){
-  const form=$('prompt'),toggler=$('promptToggle'),field=$('promptText'),send=$('promptSend')
-  const talk=conversation($('turns'),{mac,open:run,choose:ask})
-  let asking=0,current,search
-  form.hidden=false
-  function expand(open){
-    const label=open?'Hide the field':'Ask Dida'
-    toggler.replaceChildren(icon(open?'collapse':'prompt'))
-    toggler.setAttribute('aria-expanded',String(open))
-    toggler.setAttribute('aria-label',label)
-    toggler.title=label+' (⌘/)'
-    field.hidden=send.hidden=!open
-    form.classList.toggle('expanded',open)
-    mac.widget('prompt',open)
-    if(open&&!talk.empty)show()
-    const target=open?field:toggler
-    target.focus({preventScroll:true})
-  }
-  // The conversation unfolds beside Dida, and folds back to the one line.
+  const pill=$('prompt'),said=$('promptSaid'),form=$('composer'),field=$('promptText'),send=$('promptSend')
+  const view=conversation($('turns'),{mac,open:openItem,choose:ask,keep:keepFiles,keepText:x=>run('keepText',x)})
+  let asking=0,current,search,asked='',about='',place=''
+  pill.hidden=false
   const seen=()=>!box.hidden&&page==='answer'
   function show(){
-    if(box.hidden)toggle(true)
-    if(page!=='answer')render('answer')
-    delete form.dataset.news
-    talk.follow()
+    if(box.hidden)toggle(true,'answer')
+    else render('answer')
+    delete pill.dataset.news
+    status()
+    view.follow()
     field.focus({preventScroll:true})
   }
   function fold(){
     if(seen())toggle(false)
+    status()
   }
   function end(){
     mac.command('agentForget')
-    talk.clear()
+    view.clear()
     current=null
-    field.placeholder='Ask Dida'
-    delete form.dataset.news
+    asked=place=''
+    delete pill.dataset.news
     fold()
-    expand(false)
   }
-  toggler.onclick=()=>expand(field.hidden)
-  field.onfocus=()=>{if(!talk.empty&&!seen())show()}
+  function status(news){
+    if(news)pill.dataset.news=''
+    said.textContent=asking?asked:'news' in pill.dataset?news||said.textContent:''
+    pill.classList.toggle('live',!!said.textContent)
+    $('promptStop').hidden=!asking
+  }
   function offer(){
     const stop=asking&&!field.value.trim()
     send.replaceChildren(icon(stop?'stop':'send'))
     send.setAttribute('aria-label',stop?'Stop':'Send')
     send.disabled=!asking&&!field.value.trim()
   }
-  field.oninput=offer
+  const stop=()=>mac.command('agentCancel',{id:'ask'})
   function working(){
-    form.classList.toggle('waiting',!!asking)
+    pill.classList.toggle('waiting',!!asking)
     offer()
+    status()
     clearInterval(search)
     if(!asking)return dida.stop?.()
     // Dida looks around until the answer arrives.
@@ -782,48 +965,39 @@ function bindPrompt(){
     search=setInterval(look,durationOf.scout*1000)
   }
   async function ask(text){
-    // Without an agent Dida only looks through the archive. Unfold for finds.
-    const quick=agents.id==='dida'&&talk.empty
-    const turn=talk.add(text)
+    if(page==='place'&&!box.hidden)place=placeId
+    asked=text
+    const turn=view.add(text)
     current=turn
-    if(!quick)show()
+    show()
     asking++
     working()
-    const result=await mac.command('ask',{text,id:turn.id})
+    const result=await mac.command('ask',{text,id:turn.id,place})
     asking--
     working()
-    if(current!==turn)return turn.stop()
-    if(!result)return turn.stop()
+    if(current!==turn||!result)return turn.stop()
     if(result.error)turn.fail(result.error,()=>ask(text))
     else{
       turn.finish(result)
       dida.act('happy')
-      field.placeholder=result.choices.length?'Or say it your way':'Reply'
-      if(quick&&!result.links.length&&!result.entries.length&&!result.choices.length){
-        message(result.text,3600)
-        talk.clear()
-        field.placeholder='Ask Dida'
-        return field.focus()
-      }
     }
-    if(quick)return show()
-    if(seen()&&document.hasFocus())return
-    // Nobody was watching. The line under Dida keeps a mark until it is read.
-    if(!seen())form.dataset.news=''
-    message((result.error||result.text).split('\n')[0]||result.entries[0]?.name||'Your turn',6000)
+    // Nobody was watching. The pill keeps the answer until it is read.
+    if(!seen())status(result.error||result.text)
   }
   form.onsubmit=e=>{
     e.preventDefault()
     const text=field.value.trim()
-    if(field.hidden)return
     if(!text){
-      if(asking)mac.command('agentCancel',{id:'ask'})
+      if(asking)stop()
       return
     }
     field.value=''
     offer()
     ask(text)
   }
+  field.oninput=offer
+  $('promptToggle').onclick=show
+  $('promptStop').onclick=stop
   $('endTalk').onclick=end
   // Turning to something else folds the conversation. It goes on meanwhile.
   window.addEventListener('blur',()=>{
@@ -834,13 +1008,18 @@ function bindPrompt(){
     if(e.isComposing)return
     if((e.metaKey||e.ctrlKey)&&e.key==='/'){
       e.preventDefault()
-      expand(field.hidden)
-    }else if(e.key==='Escape'&&!box.querySelector('.menu:not([hidden])')&&(seen()||form.contains(e.target)&&!field.hidden)){
+      if(seen())fold()
+      else show()
+    }else if(e.key==='Escape'&&seen()){
       e.preventDefault()
       fold()
-      expand(false)
     }
   })
+  return {
+    get empty(){return view.empty},
+    get asked(){return asked||'Ask Dida'},
+    about(name){field.placeholder=name?'Ask about '+name:view.empty?'Ask Dida':'Reply'}
+  }
 }
 
 window.addEventListener('keydown',e=>{
@@ -907,7 +1086,7 @@ pet.addEventListener('keydown',e=>{
     dida.turnBy((e.key==='ArrowRight'?1:-1)*Math.PI/12)
   }
 })
-connectDrop(pet,$('inbox'),dida,accept,error,()=>!busy,async url=>{
+connectDrop(pet,$('views'),dida,accept,error,()=>!busy,async url=>{
   let source
   try{source=linkInfo(url).source}catch(e){return error(e)}
   const id=++lastDrop
@@ -918,7 +1097,7 @@ connectDrop(pet,$('inbox'),dida,accept,error,()=>!busy,async url=>{
     run('share',{url,...filingArgs()}),displaySigns(signs([file]),id)
   ])
   if(id===lastDrop)releaseSigns(ok?'stash':'look','scout')
-})
+},mac&&(async folder=>{if(await run('watch',{folder}))dida.act('happy')}))
 $('input').onchange=e=>{accept([...e.target.files]);e.target.value=''}
 
 let lastDrop=0

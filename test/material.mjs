@@ -68,8 +68,7 @@ async function launch(restart=false){
         const box=document.querySelector('#box'),actor=document.querySelector('#squirrel')
         const b=box.getBoundingClientRect(),p=actor.getBoundingClientRect()
         const tip=document.querySelector('.tail').getBoundingClientRect()
-        const prompt=document.querySelector('#prompt'),bar=prompt.getBoundingClientRect()
-        const separate=bar.left>=b.right||bar.right<=b.left||bar.top>=b.bottom||bar.bottom<=b.top
+        const field=document.querySelector('#composer'),bar=field.getBoundingClientRect()
         const menu=getComputedStyle(box.parentElement)
         const r=parseFloat(getComputedStyle(box).borderRadius)*Number(menu.zoom)
         return {
@@ -78,11 +77,10 @@ async function launch(restart=false){
           petOpacity:Number(getComputedStyle(actor).opacity),
           size:[innerWidth,innerHeight],right:b.left>p.left,
           tipDelta:tip.top+tip.height/2-(p.top+p.height*.43),
-          promptFits:separate&&bar.top>=p.bottom&&bar.left>=p.left&&bar.right<=p.right&&
-            bar.bottom<=innerHeight&&prompt.scrollWidth<=prompt.clientWidth,
+          fieldFits:!bar.width||bar.left>=b.left&&bar.right<=b.right&&bar.top>=b.top&&bar.bottom<=b.bottom&&b.bottom-bar.bottom<16*Number(menu.zoom),
           fits:p.left>=0&&p.top>=0&&p.right<=innerWidth&&p.bottom<=innerHeight&&
             b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=innerHeight,
-          overflow:box.scrollWidth-box.clientWidth
+          overflow:Math.max(...[box,document.querySelector('#views')].map(x=>x.scrollWidth-x.clientWidth))
         }
       })
       const native=await app.evaluate(({app,BrowserWindow,screen})=>{
@@ -99,7 +97,7 @@ async function launch(restart=false){
       assert.deepEqual(native.received,ui.bounds)
       assert.equal(ui.bounds[5],prefs.panelOpacity)
       assert.equal(ui.petOpacity,prefs.petOpacity)
-      assert(ui.promptFits&&ui.fits&&native.fits,JSON.stringify({ui,native}))
+      assert(ui.fieldFits&&ui.fits&&native.fits,JSON.stringify({ui,native}))
       assert(Math.abs(ui.tipDelta)<1.1)
       return ui
     }
@@ -140,35 +138,29 @@ async function launch(restart=false){
       await exited
       return
     }
-    const idleHeight=await page.evaluate(()=>innerHeight)
     await click('promptToggle')
-    await page.waitForFunction(h=>innerHeight>h,idleHeight)
+    // Nothing said yet: the bubble is no more than its field.
     const field=page.locator('#promptText')
-    assert(await field.evaluate(el=>el===document.activeElement))
+    await page.waitForFunction(()=>document.activeElement.id==='promptText')
+    const small=await check('field alone')
+    assert(small.bounds[3]<80)
     await field.fill('  ')
     assert(await page.isDisabled('#promptSend'))
     await field.fill('What did I save today?')
     await field.press('Enter')
-    await page.waitForSelector('#notice:visible')
     // With no agent connected, Dida answers from its own archive.
-    await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Nothing matched'))
+    await page.waitForFunction(()=>document.querySelector('.turn:last-child .said')?.textContent==='Nothing yet')
     assert.equal(await field.inputValue(),'')
-    await field.fill('What did I save today?')
-    assert(await page.isHidden('#box'))
+    await check('short answer')
     await field.press('Escape')
-    await page.waitForFunction(h=>innerHeight===h,idleHeight)
+    await waitIdle(defaults)
+    await click('promptToggle')
+    await click('endTalk')
+    await waitIdle(defaults)
     await click('squirrel')
     const home=await check('home')
     assert.equal(home.right,false)
     await captures('home')
-    await click('promptToggle')
-    assert.equal(await field.inputValue(),'What did I save today?')
-    const expanded=await check('prompt + menu')
-    assert.deepEqual(expanded.bounds,home.bounds)
-    await captures('prompt')
-    await field.press('Escape')
-    assert(await page.isVisible('#box'))
-    await check('collapsed prompt')
     await media('light','reduce')
     if(mac)await page.waitForFunction(()=>document.body.dataset.material==='off')
     assert.equal(await page.locator('#box').evaluate(el=>getComputedStyle(el).backdropFilter),'none')
@@ -196,12 +188,10 @@ async function launch(restart=false){
     await check('pet opacity only',{...defaults,petOpacity:.95})
     const biggest={petScale:1.50,petOpacity:.5,panelScale:1.25,panelOpacity:1}
     const smallest={petScale:.65,petOpacity:1,panelScale:.8,panelOpacity:.25}
-    await click('promptToggle')
     for(const preset of [biggest,smallest,custom]){
       await sliders(preset)
       await check('Dock edge',preset)
     }
-    await click('promptToggle')
     await check('independent',custom)
     await captures('independent')
     await click('close')
@@ -216,19 +206,20 @@ async function launch(restart=false){
     assert(other.right)
     await click('settings')
     await click('openAppearance')
-    await click('promptToggle')
     await sliders({...biggest,panelScale:.8})
     await check('top edge',{...biggest,panelScale:.8})
     await sliders(custom)
     await check('restore custom',custom)
-    // A find unfolds the conversation, inside the same native surface.
+    // An answer with things in it, inside the same native surface.
+    await click('back')
+    await click('back')
     await field.fill('https://example.org/acorns acorns')
     await field.press('Enter')
-    await page.waitForSelector('.turn .result')
+    await page.waitForSelector('.turn .thing')
     await check('conversation',custom)
     await captures('conversation')
-    await page.click('.turn .bar .file')
-    await page.waitForSelector('.peek pre')
+    await page.click('.turn .thing')
+    await page.waitForSelector('.turn .peek:not([hidden])')
     await check('opened result',custom)
     await click('endTalk')
     await waitIdle(custom)
