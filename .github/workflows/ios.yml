@@ -35,9 +35,10 @@ jobs:
           echo light > /tmp/dida-appearance
           while sleep 1; do
             want=$(cat /tmp/dida-appearance)
-            [ "$want" = "$have" ] || { xcrun simctl ui "$DEVICE" appearance "$want"; have=$want; }
-          done &
-          trap 'kill %1' EXIT
+            [ "$want" = "$have" ] || { xcrun simctl ui "$DEVICE" appearance "$want"; have=$want
+              echo "appearance: $(date +%T) $want -> $(xcrun simctl ui "$DEVICE" appearance)"; }
+          done > "$RUNNER_TEMP/appearance.log" 2>&1 &
+          trap 'kill %1; cat "$RUNNER_TEMP/appearance.log"; grep appearance: "$RUNNER_TEMP/build.log"' EXIT
           xcodebuild -project ios/Dida.xcodeproj -scheme Dida -configuration Debug \
             -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/Dida" \
             -resultBundlePath "$RUNNER_TEMP/Dida.xcresult" -parallel-testing-enabled NO \

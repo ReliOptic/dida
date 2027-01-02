@@ -109,8 +109,10 @@ final class ReviewTests: XCTestCase {
 
     // The workflow applies this with simctl, which also restyles the Home Screen.
     private func appearance(_ value: String) {
-        try? Data(value.utf8).write(to: URL(fileURLWithPath: "/tmp/dida-appearance"))
-        sleep(4)
+        do { try Data(value.utf8).write(to: URL(fileURLWithPath: "/tmp/dida-appearance")) } catch { print("appearance: \(error)") }
+        XCUIDevice.shared.appearance = value == "dark" ? .dark : .light
+        sleep(6)
+        print("appearance: asked \(value), device \(XCUIDevice.shared.appearance.rawValue)")
     }
 
     @MainActor

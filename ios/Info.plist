@@ -14,7 +14,7 @@
     <dict><key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.$(DIDA_CLIENT)</string></array></dict></array>
   <key>NSPhotoLibraryUsageDescription</key><string>Dida shows the photos you took today and copies only the ones you choose to your Google Drive.</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array><string>ko</string></array>
+  <key>CFBundleLocalizations</key><array><string>en</string></array>
   <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.relioptic.dida.brief</string></array>
   <key>UIBackgroundModes</key><array><string>fetch</string></array>
   <key>UILaunchScreen</key><dict/>
