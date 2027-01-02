@@ -99,6 +99,25 @@ final class ReviewTests: XCTestCase {
         capture("Review Calendar earlier")
         app.buttons["Today"].firstMatch.tap()
         XCTAssertTrue(month.waitForNonExistence(timeout: 20))
+
+        // Months ahead open too, and a day in them can be chosen.
+        app.buttons["day"].tap()
+        XCTAssertTrue(month.waitForExistence(timeout: 20))
+        app.buttons["Next month"].tap()
+        sleep(1)
+        XCTAssertNotEqual(month.label, name)
+        capture("Review Calendar ahead")
+        let calendar = Calendar.current
+        let next = calendar.date(byAdding: .month, value: 1, to: calendar.dateInterval(of: .month, for: Date())!.start)!
+        let first = app.buttons["day-" + DailyBrief.key(next)]
+        first.tap()
+        XCTAssertTrue(month.waitForNonExistence(timeout: 20))
+        XCTAssertTrue(first.isSelected)
+        XCTAssertTrue(app.buttons["Back to today"].waitForExistence(timeout: 20))
+        sleep(1)
+        capture("Review Day ahead")
+        app.buttons["Back to today"].tap()
+        XCTAssertTrue(sample(in: app).waitForExistence(timeout: 20))
         app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Notify me"].waitForExistence(timeout: 20))
         sleep(1)

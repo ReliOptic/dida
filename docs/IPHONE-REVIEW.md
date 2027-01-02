@@ -6,7 +6,7 @@ Same simulator, same sample data. Before is `66a7fda`, after is `380222f`.
 
 | Goal | Result |
 | --- | --- |
-| Move through days | A strip of 60 days with dots that grow with what each holds. Tapping changes the brief. The month's name stays in view while the days go by. The title unfolds the strip into its month, in place. |
+| Move through days | A strip of 60 days back and 45 ahead, with dots that grow with what each holds. Tapping changes the brief. The month's name stays in view while the days go by. The title unfolds the strip into its month, in place. |
 | A useful empty day | Today offers your photos. Other days offer the way back. |
 | Cards by type | Photos fill their card, PDFs show their first page and page count, links show the site's picture, icon and domain. |
 | A slim Drive banner | One line to connect, then the folder path, last update and whether agents can read it. |

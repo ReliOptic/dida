@@ -9,6 +9,7 @@ struct BriefScreen: View {
     private var title: String {
         if Calendar.current.isDateInToday(library.day) { return "Today" }
         if Calendar.current.isDateInYesterday(library.day) { return "Yesterday" }
+        if Calendar.current.isDateInTomorrow(library.day) { return "Tomorrow" }
         return library.day.formatted(.dateTime.weekday(.wide))
     }
 
@@ -83,7 +84,13 @@ struct DayPicker: View {
     }
 }
 
-// A dot grows with what the day holds.
+// Days ahead can be reached, and each step away is a little fainter.
+private func daysAhead(_ date: Date) -> Int {
+    let calendar = Calendar.current
+    return calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: calendar.startOfDay(for: date)).day ?? 0
+}
+
+// A dot grows with what the day holds. A day still to come has none.
 private struct DayCell: View {
     let date: Date
     let count: Int
@@ -92,14 +99,16 @@ private struct DayCell: View {
 
     var body: some View {
         let today = Calendar.current.isDateInToday(date)
+        let ahead = daysAhead(date)
         let size: CGFloat = count == 0 ? 4 : count < 3 ? 5 : count < 6 ? 7 : 9
         VStack(spacing: weekday ? 2 : 0) {
             if weekday { Text(date, format: .dateTime.weekday(.narrow)).font(.caption2.weight(.medium)).opacity(0.72) }
             Text(date, format: .dateTime.day()).font(.body.weight(today || selected ? .semibold : .regular)).monospacedDigit()
-            Circle().frame(width: size, height: size).opacity(count == 0 ? 0.16 : 1).frame(height: 10)
+            Circle().frame(width: size, height: size).opacity(count > 0 ? 1 : ahead > 0 ? 0 : 0.16).frame(height: 10)
                 .foregroundStyle(selected ? .white : count == 0 ? Color.ink : Color.pine)
         }
         .foregroundStyle(selected ? .white : today ? Color.pine : Color.ink)
+        .opacity(selected || ahead <= 0 ? 1 : max(0.55, 0.73 - Double(ahead) * 0.01))
         .frame(width: 44, height: weekday ? 60 : 44)
         .background {
             if selected { RoundedRectangle(cornerRadius: weekday ? 20 : 16, style: .continuous).fill(Color.action) }
@@ -123,7 +132,7 @@ private func monthName(_ date: Date, short: Bool = false) -> String {
     return date.formatted(now || short ? style : style.year())
 }
 
-// Days run left to right and end today. Each month's name holds on to the
+// Days run left to right, past today into the weeks ahead. Each month's name holds on to the
 // leading edge while its days go by, and the next one pushes it away.
 struct DayStrip: View {
     @Binding var day: Date
@@ -133,8 +142,8 @@ struct DayStrip: View {
     private var months: [[Date]] {
         let calendar = Calendar.current, today = calendar.startOfDay(for: Date())
         let back = calendar.dateComponents([.day], from: calendar.startOfDay(for: day), to: today).day ?? 0
-        // A day long ago brings only the weeks around it.
-        let range = back > 150 ? (back - 45)...(back + 45) : 0...max(Library.span, back + 7)
+        // A day far away brings only the weeks around it.
+        let range = abs(back) > 150 ? (back - 45)...(back + 45) : min(-45, back - 7)...max(Library.span, back + 7)
         let days = range.reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
         return Dictionary(grouping: days) { calendar.dateInterval(of: .month, for: $0)!.start }
             .sorted { $0.key < $1.key }.map(\.value)
@@ -165,10 +174,9 @@ struct DayStrip: View {
                 .padding(.horizontal, 8)
             }
             .scrollIndicators(.hidden)
-            .defaultScrollAnchor(.trailing)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("days")
-            .onAppear { if !Calendar.current.isDateInToday(day) { strip.scrollTo(selected, anchor: .center) } }
+            .onAppear { strip.scrollTo(selected, anchor: .center) }
             .onChange(of: selected) { _, key in withAnimation(still ? nil : .snappy) { strip.scrollTo(key, anchor: .center) } }
         }
         .frame(height: 100)
@@ -213,8 +221,11 @@ struct MonthGrid: View {
     }
     private var current: Bool { calendar.isDate(month, equalTo: Date(), toGranularity: .month) }
 
+    // A year ahead is as far as a plan is worth looking for.
+    private var last: Bool { month >= calendar.dateInterval(of: .month, for: calendar.date(byAdding: .year, value: 1, to: Date())!)!.start }
+
     private func move(_ by: Int) {
-        guard by < 0 || !current, let next = calendar.date(byAdding: .month, value: by, to: month) else { return }
+        guard by < 0 || !last, let next = calendar.date(byAdding: .month, value: by, to: month) else { return }
         later = by > 0
         withAnimation(still ? nil : Feel.settle) { month = next }
     }
@@ -239,7 +250,7 @@ struct MonthGrid: View {
                 Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .accessibilityLabel("Previous month")
                 Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                    .accessibilityLabel("Next month").disabled(current).opacity(current ? 0.3 : 1)
+                    .accessibilityLabel("Next month").disabled(last).opacity(last ? 0.3 : 1)
             }
             .font(.body.weight(.semibold)).foregroundStyle(Color.ink)
             .padding(.leading, 16).padding(.trailing, 4)
@@ -253,10 +264,9 @@ struct MonthGrid: View {
                 LazyVGrid(columns: columns, spacing: 2) {
                     ForEach(Array(days.enumerated()), id: \.offset) { _, date in
                         if let date {
-                            let key = Today.key(date), count = library.activity[key] ?? 0, ahead = date > Date()
+                            let key = Today.key(date), count = library.activity[key] ?? 0
                             Button { choose(date) } label: { DayCell(date: date, count: count, selected: key == chosen) }
                                 .buttonStyle(Press()).named(date, count: count, selected: key == chosen)
-                                .disabled(ahead).opacity(ahead ? 0.28 : 1)
                         } else {
                             Color.clear.frame(height: 44)
                         }
@@ -273,7 +283,7 @@ struct MonthGrid: View {
             let x = drag.translation.width
             if abs(x) > 56, abs(x) > abs(drag.translation.height) * 1.5 { move(x < 0 ? 1 : -1) }
         })
-        .task(id: month) { await library.countDays(from: month) }
+        .task(id: month) { if month <= Date() { await library.countDays(from: month) } }
     }
 }
 
@@ -465,11 +475,12 @@ struct EmptyDay: View {
     let library: Library
 
     private var today: Bool { Calendar.current.isDateInToday(library.day) }
+    private var later: Bool { daysAhead(library.day) > 0 }
 
     var body: some View {
         VStack(spacing: 20) {
             VStack(spacing: 4) {
-                Text(today ? "Nothing saved yet" : "Nothing saved this day").font(.headline).foregroundStyle(Color.ink)
+                Text(today ? "Nothing saved yet" : later ? "Nothing here yet" : "Nothing saved this day").font(.headline).foregroundStyle(Color.ink)
                 if today {
                     Text("Pick a photo here, or drop a file\non Dida on your Mac").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -478,7 +489,7 @@ struct EmptyDay: View {
             Button {
                 if today { Router.shared.pending = .photos } else { library.day = Date() }
             } label: {
-                Label(today ? "Pick today’s photos" : "Back to today", systemImage: today ? "photo.badge.plus" : "arrow.uturn.forward")
+                Label(today ? "Pick today’s photos" : "Back to today", systemImage: today ? "photo.badge.plus" : later ? "arrow.uturn.backward" : "arrow.uturn.forward")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color.pine)
                     .padding(.horizontal, 20).frame(minHeight: 44).contentShape(Capsule())
             }

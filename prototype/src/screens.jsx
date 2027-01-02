@@ -75,11 +75,11 @@ const Empty=({line,act,label})=><div data-part="empty" className="flex flex-col 
 
 const firstOf=day=>day.slice(0,7)+'-01',monthOf=(day,short)=>when(day,{month:short?'short':'long',...(!short&&day.slice(0,4)!==today().slice(0,4)?{year:'numeric'}:{})})
 // Days ahead are there to be reached, not read: each step away is a little fainter.
-const fade=d=>Math.max(.38,.7-Math.round((new Date(d)-new Date(today()))/864e5)*.02)
+const fade=d=>Math.max(.55,.73-Math.round((new Date(d)-new Date(today()))/864e5)*.01)
 function Day({d,n,on,week,off,...rest}){
   const later=d>today(),size=n===0?4:later||n<3?6:n<6?7:9
-  return <button disabled={off} aria-pressed={on} aria-label={when(d)+', '+(later?n+' planned':n===1?'1 item':n+' items')} data-later={later||undefined} {...rest} style={{...rest.style,...(later&&!on&&!off?{opacity:fade(d)}:{})}} className={'flex w-11 shrink-0 flex-col items-center justify-center border-0! transition-colors duration-150 '+(week?'h-[60px] rounded-[20px] ':'h-11 rounded-2xl ')+(on?'bg-action text-white':d===today()?'text-pine':off?'opacity-30':'')}>
-    {week&&<span className="text-[11px] leading-[13px] font-medium opacity-80">{when(d,{weekday:'narrow'})}</span>}<span className={'num text-[17px] leading-[22px] '+(on||d===today()?'font-semibold':'')}>{+d.slice(8)}</span><span className="grid h-2.5 place-items-center"><i className={'block rounded-full '+(later&&n?'ring-[1.5px] ring-current':on?'bg-white':n?'bg-pine':'bg-ink/20')} style={{width:size,height:size}}/></span>
+  return <button disabled={off} aria-pressed={on} aria-label={when(d)+', '+(later?n+' planned':n===1?'1 item':n+' items')} data-later={later||undefined} {...rest} style={{...rest.style,...(later&&!on&&!off?{opacity:fade(d)}:{})}} className={'flex w-[44px] shrink-0 flex-col items-center justify-center border-0! transition-colors duration-150 '+(week?'h-[60px] rounded-[20px] ':'h-[44px] rounded-2xl ')+(on?'bg-action text-white':d===today()?'text-pine':off?'opacity-30':'')}>
+    {week&&<span className="text-[11px] leading-[13px] font-medium opacity-80">{when(d,{weekday:'narrow'})}</span>}<span className={'num text-[17px] leading-[22px] '+(on||d===today()?'font-semibold':'')}>{+d.slice(8)}</span><span className="grid h-2.5 place-items-center"><i className={'block rounded-full '+(later&&!n?'invisible':later?'ring-[1.5px] ring-current':on?'bg-white':n?'bg-pine':'bg-ink/20')} style={{width:size,height:size}}/></span>
   </button>
 }
 // Days run left to right, past today into what is planned. Each month's name holds on to the

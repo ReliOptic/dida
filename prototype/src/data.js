@@ -99,7 +99,7 @@ export const decisions=[
   {id:'interval',ask:'iPhone 동기화 주기 표현',see:'sync',options:['“About every hour”처럼 대략','분 단위 선택'],why:'iOS는 백그라운드 새로고침 시각을 보장하지 않는다. 지킬 수 없는 숫자를 쓰지 않는다.'},
   {id:'agents',ask:'iPhone에서 에이전트 연결은',see:'agents',options:['폴더를 넘기는 방법과 한 줄 복사','앱 안에서 직접 로그인'],why:'파일은 본인 Drive에 있고, 각 에이전트는 자기 Drive 연결로 읽는다.'},
   {id:'share',ask:'iPhone에서 파일과 링크 넣기',see:'shortcuts',options:['공유 시트 확장을 만든다','사진만 (지금)'],why:'지금 iPhone은 사진만 넣을 수 있다. 링크와 PDF는 Mac에서만 된다.'},
-  {id:'web',ask:'웹 로그인을 어디에 맡기나',see:null,options:['Dida 전용 작은 서버가 로그인만 보관','서버 없이 한 시간마다 다시 로그인'],why:'에이전트 번호 승인과 오래 가는 로그인에는 서버가 필요하다. 파일 내용은 지나가지 않는다.'},
+  {id:'web',ask:'웹 로그인을 어디에 맡기나',see:null,options:['Dida 최소 Auth 서버, 로그인과 번호 승인 전용','서버 없이 한 시간마다 다시 로그인'],why:'정했다. 파일은 Drive로 바로 간다. 서버는 별도 세션에서 만든다.'},
   {id:'plan',ask:'준비할 것은 누가 쓰나',see:'event',options:['Mac의 에이전트, 없으면 파일만','iPhone 안의 모델도 함께'],why:'파일을 읽어야 쓸 수 있는 말이다. 근거 없이 지어낸 할 일은 없는 것보다 나쁘다.'},
   {id:'planShared',ask:'일정을 본인 Drive에도 두나',see:'gcal',options:['plan.json으로 제목과 시각만','기기에만 둔다'],why:'Drive에 있어야 Mac과 에이전트가 읽는다. 참석자와 메모는 넣지 않는다.'},
   {id:'audio',ask:'오디오 브리프를 만드나',see:null,options:['만들지 않고 그날 폴더를 넘긴다','짧은 음성 브리프를 직접 만든다'],why:'Gemini Notebook이 이미 잘한다. Dida는 거기에 넣을 재료를 정리한다.'},

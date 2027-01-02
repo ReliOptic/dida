@@ -44,7 +44,7 @@ export function Connect(){
 export function Consent(){
   return <Sheet title="Sign-in happens here">
     <div className="flex flex-col"><p className="m-0 text-[17px] leading-6 text-soft">In the app, Google’s own page opens in a secure browser sheet. This prototype skips it and asks for nothing.</p>
-      <div className="group mt-6"><div className="row">See, edit, create and delete only the files Dida saves</div><div className="row">See your calendar events</div></div>
+      <div className="group mt-6"><div className="row">See, edit, create and delete only the files Dida saves</div></div>
       <div className="mt-auto flex flex-col gap-2 pt-6"><GlassActionButton size="lg" material="tinted" className="w-full bg-action text-white" pendingLabel="Connecting" successLabel="Connected" onAction={async()=>{await pause(1100);setTimeout(()=>{set({linked:true});go('brief');resume()},800)}}>Continue as a sample</GlassActionButton></div></div>
   </Sheet>
 }
