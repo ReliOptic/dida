@@ -10,3 +10,4 @@ ios/Local.xcconfig
 *.xcuserstate
 client_secret*.json
 GoogleService-Info.plist
+*oauth*.json

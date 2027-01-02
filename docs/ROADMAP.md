@@ -84,6 +84,7 @@ macOS 26은 NSGlassEffectView, 이전 버전은 NSVisualEffectView로 보관함 
 | 0.6 베타 4 | 새 파일 정리 방식 통합, 수집할 곳별 관리 |
 | 0.6 베타 5 | macOS 네이티브 유리 효과, 보관함에 직접 드롭, Finder와 자동 정리 바로 실행 |
 | 0.6 베타 6 | 다람쥐 우선 드롭, 파일별 반응과 저장 알림, 아이콘 통일, 크기와 투명도 개별 설정 |
+| 다음 | 브라우저 한 번으로 Drive 연결, 에이전트 5종과 한 줄 프롬프트, `daily-brief.json`, iPhone 위젯과 Liquid Glass 화면 |
 
 [연결 및 검증 안내](SETUP.md) · [iPhone 연동 규칙](DRIVE.md)
 

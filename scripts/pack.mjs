@@ -2,7 +2,9 @@ import {compileGlass} from './glass.mjs'
 import {packager} from '@electron/packager'
 import {execFileSync} from 'node:child_process'
 import {resolve} from 'node:path'
-import {rm} from 'node:fs/promises'
+import {mkdtemp,rm,symlink} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 
 for(const arch of ['arm64','x64']){
   const [dir]=await packager({
@@ -31,5 +33,13 @@ for(const arch of ['arm64','x64']){
   }
   await rm(resolve('release/Dida-6-'+arch+'.zip'),{force:true})
   execFileSync('zip',['-q','-r','-y','-1',resolve('release/Dida-6-'+arch+'.zip'),'Dida.app'],{cwd:dir})
+  if(process.platform==='darwin'){
+    // The disk image only holds the app and a shortcut to Applications.
+    const image=resolve('release/Dida-6-'+arch+'.dmg'),stage=await mkdtemp(join(tmpdir(),'dida-dmg-'))
+    execFileSync('ditto',[dir+'/Dida.app',join(stage,'Dida.app')])
+    await symlink('/Applications',join(stage,'Applications'))
+    execFileSync('hdiutil',['create','-quiet','-ov','-volname','Dida','-srcfolder',stage,'-format','UDZO',image])
+    await rm(stage,{recursive:true,force:true})
+  }
   console.log('Packaged Dida for '+arch)
 }

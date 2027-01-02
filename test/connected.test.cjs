@@ -6,7 +6,7 @@ const path=require('node:path')
 const {createHash,randomUUID}=require('node:crypto')
 const {Service}=require('../desktop/service.cjs')
 const {Library}=require('../desktop/store.cjs')
-const {dayOf}=require('../app/archive.js')
+const {dayOf,parseDailyBrief}=require('../app/archive.js')
 
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 const day=dayOf()
@@ -16,9 +16,8 @@ test('From desktop consent to a shared iPhone and Mac daily brief, then restart 
   const home=await fs.mkdtemp(path.join(os.tmpdir(),'dida-consent-'))
   t.after(()=>fs.rm(home,{force:true,recursive:true}))
   const library=await new Library(home).init()
-  const client=path.join(home,'client.json')
-  await fs.writeFile(client,JSON.stringify({installed:{client_id:'local.apps.googleusercontent.com',client_secret:'client-test-value'}}))
-  // Simulate the system picker, browser consent and a system-held key.
+  const client={client_id:'local.apps.googleusercontent.com',client_secret:'client-test-value'}
+  // Simulate browser consent and a system-held key.
   // The callback actually crosses the loopback HTTP listener.
   const keys=new Map()
   const electron={
@@ -27,7 +26,6 @@ test('From desktop consent to a shared iPhone and Mac daily brief, then restart 
       encryptString:s=>{const key=randomUUID();keys.set(key,s);return Buffer.from(key)},
       decryptString:b=>keys.get(b.toString())
     },
-    dialog:{showOpenDialog:async()=>({filePaths:[client]})},
     shell:{openExternal:async url=>{
       const auth=new URL(url)
       assert.equal(auth.origin,'https://accounts.google.com')
@@ -90,7 +88,7 @@ test('From desktop consent to a shared iPhone and Mac daily brief, then restart 
   const source=path.join(home,'회의.pdf')
   await fs.writeFile(source,'Mac data')
   await library.add('',[source])
-  await service.login(null)
+  await service.use(await service.connect(undefined,client))
   assert.equal(library.items.length,0,'local files must not be silently uploaded')
   assert.equal(library.prefs.daily,true)
   await library.add('',[source])
@@ -100,6 +98,13 @@ test('From desktop consent to a shared iPhone and Mac daily brief, then restart 
   const report=files.find(x=>x.properties?.didaRole==='brief')
   assert(report)
   assert.equal(report.name,'브리프.md')
+  const data=files.find(x=>x.properties?.didaRole==='briefData')
+  assert.equal(data.name,'daily-brief.json')
+  assert.equal(data.parents[0],report.parents[0])
+  assert.equal(data.sha256Checksum,data.properties.didaKey)
+  const shared=parseDailyBrief(data.data)
+  assert.deepEqual(shared.counts,{photos:1,files:1,links:0})
+  assert(shared.items.every(x=>x.launchUrl.startsWith('https://drive.google.com/open?id=')))
   assert.match(report.data,/오늘\.HEIC/)
   assert.match(report.data,/회의\.pdf/)
   assert.match(report.data,/사진 1장, 파일 1개/)
@@ -121,6 +126,8 @@ test('From desktop consent to a shared iPhone and Mac daily brief, then restart 
   assert.equal(refreshes,1)
   assert.equal(files.filter(x=>x.properties?.didaRole==='brief').length,1)
   assert.match(report.data,/추가\.pdf/)
+  assert.equal(files.filter(x=>x.properties?.didaRole==='briefData').length,1)
+  assert.equal(parseDailyBrief(data.data).counts.files,2)
   await again.disconnect()
   assert.equal(restored.status().cloud,null)
   assert.equal(restored.items.length,1)

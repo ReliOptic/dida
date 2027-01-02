@@ -16,7 +16,7 @@ const mac=window.mac, pet=$('squirrel'), box=$('box'), stage=$('stage')
 for(const el of document.querySelectorAll('[data-icon]'))el.prepend(icon(el.dataset.icon))
 if(mac){
   document.body.classList.add('native')
-  for(const id of ['reveal','quit','quickSources','openSources','openSchedule'])$(id).hidden=false
+  for(const id of ['reveal','quit','quickSources','openSources','openSchedule','openAgents'])$(id).hidden=false
 }
 if(mac)bindPrompt()
 const dida=player($('character'),$('still'))
@@ -128,13 +128,13 @@ const titles={
   preferences:'디다 설정',appearance:'크기와 투명도',drive:'저장 및 정리',behavior:'캐릭터',schedule:'브리프 예약',
   connections:'자동 수집',connection:'수집 설정',sourceForm:'수집할 곳 추가',
   shareForm:'링크 추가',brief:'데일리 브리프',make:'새 폴더',
-  migration:'폴더에 저장',account:'계정 관리',oauthSetup:'Google Drive 연결'
+  migration:'폴더에 저장',account:'계정 관리',agents:'에이전트',answer:'답변'
 }
 const views=[...box.querySelectorAll('[data-page]')]
 const parents={
   appearance:['preferences','openAppearance'],
   drive:['preferences','prefsStorage'],behavior:['preferences','openCharacter'],
-  schedule:['preferences','openSchedule'],connections:['preferences','openSources'],
+  schedule:['preferences','openSchedule'],agents:['preferences','openAgents'],answer:['home','readBrief'],connections:['preferences','openSources'],
   connection:['connections'],account:['drive','manage'],migration:['drive','chooseFolder'],
   brief:['home','readBrief'],preferences:['home','settings'],
   make:['home','folder'],shareForm:['home','oneLink']
@@ -178,6 +178,7 @@ function render(next='home'){
       $('prefsStorage').title=state.label
       $('sourceCount').textContent=active?active+'곳 수집 중':sources.length?'일시 정지':'사용 안 함'
       $('scheduleTime').textContent=state.options?.at||''
+      $('agentName').textContent=agents.presets.find(x=>x.id===agents.id)?.name||''
       $('rateName').textContent=$('frequency').selectedOptions[0].textContent
       break
     }
@@ -187,6 +188,7 @@ function render(next='home'){
       $('scheduleNote').textContent='모은 자료가 있는 날에만 '+shortLocation()+'에 브리프를 저장해요.'
       break
     case 'drive':renderStorage();break
+    case 'agents':renderAgents();break
     case 'account':$('email').textContent=state.cloud.email;break
     case 'migration':
       if(changed)$('include').checked=false
@@ -472,7 +474,7 @@ async function run(cmd,args={}){
       parent=join(parent,args.name)
       dida.act('happy')
     }
-    if(['connect','local','authorize','google','disconnect'].includes(cmd)){
+    if(['connect','local','authorize','disconnect'].includes(cmd)){
       parent=''
       message('저장 위치 · '+shortLocation())
     }
@@ -500,7 +502,7 @@ async function run(cmd,args={}){
       message(result.failures?'연결 상태를 확인하세요':result.added?'새 자료 '+result.added+'개 보관':cmd==='sourceAdd'?'연결했어요. 새 자료를 살펴볼게요':'새 자료가 없어요')
     }
     if(cmd==='sourceAdd'||cmd==='sourceRemove')render(state.sources.length?'connections':parents.connections[0])
-    else if(['mkdir','organize','share','connect','local','authorize','google','disconnect'].includes(cmd))render()
+    else if(['mkdir','organize','share','connect','local','authorize','disconnect'].includes(cmd))render()
     else render(page)
     if(cmd==='add')return args.files.length-(result.skipped||0)
     if(cmd==='share')return !result.skipped
@@ -533,8 +535,94 @@ function storage(from){
 $('prefsStorage').onclick=$('repair').onclick=e=>storage(e.currentTarget.id)
 $('quickDrive').onclick=()=>{
   if(!mac||state.cloud)return storage('quickDrive')
-  parents.oauthSetup=['home','quickDrive']
-  render('oauthSetup')
+  connectDrive()
+}
+// One click opens the browser. A second click while waiting cancels.
+let connecting=false
+async function connectDrive(){
+  const buttons=['quickDrive','googleLogin','reconnect'].map($)
+  const first=!connecting
+  if(first){
+    connecting=true
+    for(const el of buttons)el.classList.add('waiting')
+    message('브라우저에서 계정을 선택하세요',180000)
+  }
+  const result=await mac.command('google',{})
+  if(!first)return
+  connecting=false
+  for(const el of buttons)el.classList.remove('waiting')
+  message('')
+  if(result?.error)return error(Error(result.error))
+  if(!result)return
+  state=result
+  parent=''
+  message('Google Drive에 연결했어요',2800,true)
+  if(!box.hidden)render(page==='account'?'drive':page)
+}
+
+let agents={id:'dida',presets:[]}
+function renderAgents(){
+  const focused=document.activeElement?.dataset.agent
+  $('agentRows').replaceChildren()
+  for(const {id,name,state:status,busy:working} of agents.presets){
+    const selected=agents.id===id
+    const row=item('button',name,'row')
+    row.dataset.agent=id
+    row.setAttribute('role','radio')
+    row.setAttribute('aria-checked',String(selected))
+    row.classList.toggle('waiting',working)
+    let note={missing:'설치','signed-out':'로그인'}[status]||''
+    if(id==='dida')note=!selected?'':status==='ready'?'공유 작품 연결됨':'공유 작품 연결'
+    if(working)note='취소'
+    row.append(item('small',note))
+    const mark=item('i','')
+    mark.append(icon(working?'stop':selected?'check':status==='missing'?'down':status==='signed-out'&&id!=='dida'?'login':'next'))
+    row.append(mark)
+    row.disabled=status==='checking'
+    row.onclick=()=>{
+      if(working)return agentCommand('agentCancel',{id})
+      if(id==='dida'&&selected)return agentCommand(status==='ready'?'agentDisconnect':'agentConnect',{id})
+      agentCommand(status==='ready'||id==='dida'?'agentOptions':'agentConnect',{id})
+    }
+    $('agentRows').append(row)
+    if(id===focused)row.focus({preventScroll:true})
+  }
+  for(const [el,key] of [['agentRead','read'],['agentWeb','web'],['agentFiles','files']])$(el).checked=!!agents[key]
+}
+function showAgents(next){
+  if(!next?.presets)return
+  agents=next
+  if(!box.hidden&&['agents','preferences'].includes(page))render(page)
+}
+async function agentCommand(name,args){
+  const result=await mac.command(name,args)
+  if(result?.error)error(Error(result.error))
+  else showAgents(result)
+}
+for(const [id,key] of [['agentRead','read'],['agentWeb','web'],['agentFiles','files']])
+  $(id).onchange=()=>agentCommand('agentOptions',{[key]:$(id).checked})
+$('openAgents').onclick=()=>{
+  render('agents')
+  agentCommand('agents',{detect:true})
+}
+mac?.onAgents(showAgents)
+if(mac)agentCommand('agents',{})
+
+function showAnswer({text,links=[],entries=[]}){
+  if(box.hidden)toggle(true)
+  render('answer')
+  $('answerText').textContent=text
+  const list=$('answerRows')
+  list.replaceChildren()
+  const add=(symbol,label,open)=>{
+    const row=item('button','','file')
+    row.append(icon(symbol),item('span',label),icon('original'))
+    row.title=label
+    row.onclick=open
+    list.append(row)
+  }
+  for(const entry of entries)add('file',entry.name,()=>run('openEntry',{id:entry.id}))
+  for(const {url,title} of links)add('link',title,()=>run('openLink',{url}))
 }
 $('openAppearance').onclick=()=>render('appearance')
 $('openCharacter').onclick=()=>render('behavior')
@@ -559,12 +647,7 @@ $('sort').onclick=()=>{
   if(!state.cloud)$('filing').focus()
 }
 $('manage').onclick=()=>render('account')
-$('googleLogin').onclick=$('reconnect').onclick=e=>{
-  parents.oauthSetup=[page,e.currentTarget.id]
-  render('oauthSetup')
-}
-$('oauthHelp').onclick=()=>mac.command('oauthHelp',{})
-$('oauthFile').onclick=()=>run('google')
+$('googleLogin').onclick=$('reconnect').onclick=connectDrive
 $('syncDrive').onclick=()=>run('sync')
 $('driveFolder').onclick=()=>run('driveFolder')
 $('disconnect').onclick=()=>run('disconnect')
@@ -615,12 +698,38 @@ function bindPrompt(){
   }
   toggle.onclick=()=>expand(field.hidden)
   field.oninput=()=>{send.disabled=!field.value.trim()}
-  form.onsubmit=e=>{
+  let asking=false,search
+  function working(on){
+    asking=on
+    form.classList.toggle('waiting',on)
+    field.readOnly=on
+    send.replaceChildren(icon(on?'stop':'send'))
+    send.setAttribute('aria-label',on?'멈추기':'보내기')
+    clearInterval(search)
+    if(!on)return dida.stop?.()
+    // Dida looks around until the answer arrives.
+    const look=()=>{if(!holding&&!grab)dida.act('scout')}
+    look()
+    search=setInterval(look,durationOf.scout*1000)
+  }
+  form.onsubmit=async e=>{
     e.preventDefault()
-    if(field.hidden||!field.value.trim())return
-    // Stub only. Keep the draft in memory and never forward or log it.
-    message('아직 준비 중이에요')
-    field.focus()
+    if(asking)return mac.command('agentCancel',{id:'ask'})
+    const text=field.value.trim()
+    if(field.hidden||!text)return
+    working(true)
+    const result=await mac.command('ask',{text})
+    working(false)
+    if(!result)return field.focus()
+    if(result.error)return error(Error(result.error))
+    field.value=''
+    send.disabled=true
+    dida.act('happy')
+    if(!result.links.length&&!result.entries.length&&result.text.length<28){
+      message(result.text,3600)
+      return field.focus()
+    }
+    showAnswer(result)
   }
   window.addEventListener('keydown',e=>{
     if(e.isComposing)return

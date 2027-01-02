@@ -1,6 +1,6 @@
 import {build} from 'esbuild'
 import {compileGlass} from './glass.mjs'
-import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises'
+import {copyFile, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {watch} from 'node:fs'
 import {join} from 'node:path'
@@ -16,6 +16,17 @@ async function bundle(){
   await writeFile('dist/bundle.js',result.outputFiles[0].contents)
 }
 await mkdir('dist/assets',{recursive:true})
+// dist is ignored by git. Supply the desktop client's secret from a local
+// file downloaded from Google Cloud, or from a CI secret. Never commit it.
+const {DIDA_GOOGLE_OAUTH,DIDA_GOOGLE_CLIENT_SECRET}=process.env
+let google={client_secret:DIDA_GOOGLE_CLIENT_SECRET}
+if(DIDA_GOOGLE_OAUTH){
+  const {client_id,client_secret}=JSON.parse(await readFile(DIDA_GOOGLE_OAUTH,'utf8')).installed
+  google={client_id,client_secret}
+}
+await rm('dist/google.json',{force:true})
+if(google.client_secret)await writeFile('dist/google.json',JSON.stringify(google),{mode:0o600})
+else console.log('Google Drive sign-in is off in this build: no client secret was supplied.')
 if(process.platform==='darwin')compileGlass(process.arch,'dist/glass.node')
 // Keep EXIF parsing available to the desktop collector without a web request.
 await build({entryPoints:['exifr'],platform:'node',bundle:true,format:'cjs',

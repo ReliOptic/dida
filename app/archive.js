@@ -71,7 +71,7 @@ export function sharedNote({url,title='',note=''}){
   const info=linkInfo(url)
   const heading=safeName(title.trim()||info.title)
   const content=['# '+heading,'',note.trim().slice(0,50000),'','원본 · <'+info.url+'>',''].join('\n')
-  return {name:heading+'.md',source:info.source,url:info.url,content}
+  return {name:heading+'.md',source:info.source,url:info.url,content,excerpt:note.trim().replace(/\s+/g,' ').slice(0,140)}
 }
 
 export function briefFor(items,day,cloud=false){
@@ -105,14 +105,18 @@ export function markdown(brief){
   return lines.join('\n')
 }
 
-// daily-brief.json is independent of the existing Markdown export.
-// counts is indexed by item.kind. Zero-valued categories may be included.
+// daily-brief.json is the contract with the iPhone widget and with Tiffin.
+// counts describes the day's collection (photos, files, links). kind says
+// where an item opens. Items without an address other devices can open are
+// counted but not listed.
+const kinds=['tiffin','drive','obsidian','notion','slack','local']
+const totals=['photos','files','links']
 const briefText={type:'string',pattern:'\\S'}
 const briefItem={
   type:'object',
   required:['id','title','kind','excerpt','platformLabel','launchUrl'],
   properties:{
-    id:briefText,title:briefText,kind:briefText,excerpt:{type:'string'},platformLabel:briefText,
+    id:briefText,title:briefText,kind:{enum:kinds},excerpt:{type:'string'},platformLabel:briefText,
     launchUrl:{type:'string',format:'uri',maxLength:4096,pattern:'^(https://|obsidian://open\\?)'}
   }
 }
@@ -124,7 +128,7 @@ export const dailyBriefSchema={
   properties:{
     day:{type:'string',format:'date'},updatedAt:{type:'string',format:'date-time'},
     summary:{type:'string'},
-    counts:{type:'object',propertyNames:briefText,additionalProperties:{type:'integer',minimum:0}},
+    counts:{type:'object',required:totals,additionalProperties:{type:'integer',minimum:0}},
     items:{type:'array',items:briefItem}
   }
 }
@@ -146,19 +150,47 @@ export function validateDailyBrief(value){
   if(!validDay(day)||typeof updatedAt!=='string'||!timestamp.test(updatedAt)||
      !validDay(updatedAt.slice(0,10))||!Number.isFinite(Date.parse(updatedAt))||
      typeof summary!=='string'||!record(counts)||!Array.isArray(items))return false
-  const ids=new Set(),totals=new Map()
+  const ids=new Set()
   for(const item of items){
     if(!required(item,briefItem)||briefItem.required.some(k=>typeof item[k]!=='string'||
       (k!=='excerpt'&&!item[k].trim())))return false
-    if(ids.has(item.id)||!launchable(item.launchUrl)||!Object.hasOwn(counts,item.kind))return false
+    if(ids.has(item.id)||!launchable(item.launchUrl)||!kinds.includes(item.kind))return false
     ids.add(item.id)
-    totals.set(item.kind,(totals.get(item.kind)||0)+1)
   }
-  return Object.entries(counts).every(([kind,count])=>kind.trim()&&count===(totals.get(kind)??0))
+  return totals.every(k=>Object.hasOwn(counts,k))&&
+    Object.entries(counts).every(([k,n])=>k.trim()&&Number.isInteger(n)&&n>=0)
 }
 
 export function parseDailyBrief(json){
   const value=typeof json==='string'?JSON.parse(json):json
   if(!validateDailyBrief(value))throw new TypeError('Invalid daily-brief.json')
   return value
+}
+
+function offset(date){
+  const local=new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,-5)
+  const shift=-date.getTimezoneOffset(),size=Math.abs(shift)
+  return local+(shift<0?'-':'+')+pad(Math.floor(size/60))+':'+pad(size%60)
+}
+
+// notes holds wording from a connected agent. It never supplies an address.
+export function dailyBrief({day,entries,sections},notes={},now=new Date()){
+  const count=group=>sections.find(s=>s.group===group)?.items.length||0
+  const counts={photos:count('사진'),files:count('파일'),links:count('노트와 링크')}
+  const items=[]
+  for(const entry of entries){
+    const launchUrl=entry.url||(entry.remoteId?'https://drive.google.com/open?id='+encodeURIComponent(entry.remoteId):'')
+    if(!launchable(launchUrl))continue
+    let kind='drive',platformLabel='Google Drive'
+    if(entry.url){
+      const {source}=linkInfo(entry.url),host=source==='Obsidian'?'':new URL(entry.url).hostname
+      kind=/(^|\.)tiffin\.club$/.test(host)?'tiffin':{Obsidian:'obsidian',Notion:'notion',Slack:'slack'}[source]||'local'
+      platformLabel=kind==='local'?host.replace(/^www\./,''):{tiffin:'Tiffin'}[kind]||source
+    }
+    items.push({id:entry.digest||entry.id,title:entry.url?entry.name.replace(/\.md$/i,''):entry.name,kind,
+      excerpt:notes.excerpts?.[entry.digest||entry.id]||entry.excerpt||'',platformLabel,launchUrl})
+  }
+  const summary=notes.summary||['사진 '+counts.photos+'장','파일 '+counts.files+'개','링크 '+counts.links+'개']
+    .filter(x=>!/ 0/.test(x)).join(', ')
+  return {day,updatedAt:offset(now),summary,counts,items}
 }

@@ -12,7 +12,7 @@ const sha=body=>createHash('sha256').update(body).digest('hex')
 
 test('OAuth uses a loopback-only callback, one-time state, offline access and PKCE',async()=>{
   let params
-  const result=await login({installed:{client_id:'test.apps.googleusercontent.com',client_secret:'demo'}},async url=>{
+  const result=await login({client_id:'test.apps.googleusercontent.com',client_secret:'demo'},async url=>{
     params=new URL(url).searchParams
     assert.equal(params.get('scope'),'https://www.googleapis.com/auth/drive.file')
     assert.equal(params.get('access_type'),'offline')

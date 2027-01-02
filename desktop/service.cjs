@@ -1,8 +1,7 @@
-const fs=require('node:fs/promises')
 const {briefFor,dayOf,validDay}=require('../app/archive.js')
 const {Sources}=require('./sources.cjs')
 const {Drive}=require('./drive.cjs')
-const {Vault,GoogleAuth}=require('./auth.cjs')
+const {Vault,GoogleAuth,googleClient}=require('./auth.cjs')
 
 function friendly(error){
   if(error instanceof TypeError||error.name==='TimeoutError')return '인터넷 연결을 확인하고 다시 시도하세요.'
@@ -23,20 +22,12 @@ class Service {
     const id=this.library.account.id
     return new Drive((url,init)=>this.auth.send(id,url,init))
   }
-  async login(win){
-    const {dialog,shell}=this.electron
-    const result=await dialog.showOpenDialog(win,{
-      title:'Google 데스크톱 OAuth 클라이언트 선택',properties:['openFile'],
-      filters:[{name:'Google OAuth',extensions:['json']}]
-    })
-    if(result.canceled)return null
-    const path=result.filePaths[0]
-    let config
-    try{
-      if((await fs.stat(path)).size>65536)throw Error()
-      config=JSON.parse(await fs.readFile(path,'utf8'))
-    }catch{throw Error('Google에서 내려받은 OAuth 클라이언트 JSON 파일을 선택하세요.')}
-    const account=await this.auth.connect(config,url=>shell.openExternal(url))
+  // The browser step may take minutes, so the caller runs it outside the
+  // library queue and only commits the finished account on it.
+  connect(signal,client=googleClient()){
+    return this.auth.connect(client,url=>this.electron.shell.openExternal(url),signal)
+  }
+  async use(account){
     await this.library.useDrive(account)
     return this.library.status()
   }
@@ -82,9 +73,14 @@ class Service {
       account.byDay[day]=await drive.day(day)
     }
     const result=briefFor([...items,...library.remoteItems],day,!!account)
-    if(save&&result.entries.length){
-      const report=await library.writeReport(result)
-      if(account&&report.syncedDigest!==report.digest){
+    if(result.entries.length&&(save||account)){
+      const notes=library.data.summaries?.[library.root+'#'+day]
+      // A connected library keeps today's data current for the iPhone widget.
+      // The Markdown copy is only written at the chosen time or on request.
+      const reports=account?[await library.writeData(result,notes)]:[]
+      if(save)reports.push(await library.writeReport({...result,summary:notes?.summary||result.summary}))
+      for(const report of reports){
+        if(!account||report.syncedDigest===report.digest)continue
         try{await drive.put(library,report)}
         catch(e){report.error=friendly(e);throw e}
       }
@@ -103,9 +99,9 @@ class Service {
     const yesterday=dayOf(previous)
     // Gather dates with new copies, including late imports and interrupted runs.
     const dates=new Set()
-    const reports=new Map(library.items.filter(x=>x.report).map(x=>[x.day,x]))
-    for(const [day,report] of reports){
-      if(account&&day<today&&report.syncedDigest!==report.digest)dates.add(day)
+    const reports=new Map(library.items.filter(x=>x.report&&!x.data).map(x=>[x.day,x]))
+    for(const report of library.items){
+      if(account&&report.report&&report.day<today&&report.syncedDigest!==report.digest)dates.add(report.day)
     }
     for(const entry of library.items){
       if(!entry.day||entry.folder||entry.report||entry.day>=today||(account&&!entry.remoteId))continue
@@ -123,7 +119,7 @@ class Service {
         date=dayOf(next)
       }
       if(refresh)dates.add(yesterday)
-      if(refresh||due&&prefs.completed!==today||reports.get(today)?.error||
+      if(refresh||due&&prefs.completed!==today||library.items.some(x=>x.report&&x.day===today&&x.error)||
         library.items.some(x=>x.day===today&&!x.report&&x.remoteId&&(x.confirmedAt||x.modified)>=prefs.checkedAt)){
         const result=await this.brief(today,due,drive)
         if(due)this.alert(result)

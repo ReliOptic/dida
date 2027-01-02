@@ -64,6 +64,7 @@
           <button class="row" id="prefsStorage" data-icon="disk">저장 및 정리<small id="dest"></small><i data-icon="next"></i></button>
           <button class="row" id="openSources" data-icon="stash" hidden>자동 수집<small id="sourceCount"></small><i data-icon="next"></i></button>
           <button class="row" id="openSchedule" data-icon="clock" hidden>브리프 예약<small id="scheduleTime"></small><i data-icon="next"></i></button>
+          <button class="row" id="openAgents" data-icon="prompt" hidden>에이전트<small id="agentName"></small><i data-icon="next"></i></button>
           <button class="row" id="openAppearance" data-icon="appearance">크기와 투명도<small id="scaleSummary"></small><i data-icon="next"></i></button>
           <button class="row" id="openCharacter" data-icon="leaf">캐릭터<small id="rateName"></small><i data-icon="next"></i></button>
         </div>
@@ -211,11 +212,17 @@
         <button id="reconnect" class="row" data-icon="drive">Google 계정 다시 연결<i data-icon="next"></i></button>
         <button id="disconnect" class="danger">이 기기에서 연결 해제</button>
       </section>
-      <section id="oauthSetup" data-page hidden>
-        <p>Google Cloud에서 Drive API를 켜고 데스크톱 앱용 OAuth 클라이언트 JSON을 받으세요.</p>
-        <button id="oauthHelp" class="text" data-icon="open">Google Cloud 열기</button>
-        <p>브라우저에서 승인하면 디다가 만든 자료만 동기화해요. 기존 보관함은 그대로 남아요.</p>
-        <button id="oauthFile" class="solid">JSON 선택 후 Google 로그인</button>
+      <section id="agents" data-page hidden>
+        <div id="agentRows" class="group" role="radiogroup" aria-label="질문에 답할 곳"></div>
+        <div class="group">
+          <label class="row">보관한 자료 읽기<input type="checkbox" role="switch" id="agentRead"></label>
+          <label class="row">웹 검색<input type="checkbox" role="switch" id="agentWeb"></label>
+          <label class="row">만든 파일 보관<input type="checkbox" role="switch" id="agentFiles"></label>
+        </div>
+      </section>
+      <section id="answer" data-page hidden>
+        <p id="answerText"></p>
+        <div id="answerRows"></div>
       </section>
       <form id="make" data-page hidden>
         <input id="name" required autocomplete="off" maxlength="100" placeholder="폴더 이름" aria-label="폴더 이름">

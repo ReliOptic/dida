@@ -217,8 +217,6 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
 #filingHint{margin:0 var(--u)}
 #authorize,#filingOptions[hidden]+.group{margin-top:var(--space)}
 #topwindow{display:block;color:var(--accent);text-align:center}
-#oauthHelp{justify-content:flex-start;padding-left:var(--u)}
-#oauthHelp svg{width:16px}
 #disconnect,#removeSource{border-top:1px solid var(--line);border-radius:0}
 #at{max-width:56%}
 #sourceForm label:not(.check){display:block;font-size:12px;color:var(--muted)}
@@ -287,3 +285,14 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
   #prompt{background:var(--paper);backdrop-filter:none}
 }
+
+/* Work in progress is shown on the control that started it. */
+.waiting{animation:waiting 1.6s cubic-bezier(.22,1,.36,1) infinite alternate}
+@keyframes waiting{from{opacity:1}to{opacity:.56}}
+#agents .group+.group{margin-top:var(--space)}
+#agentRows [aria-checked=true]{color:var(--accent);font-weight:600}
+#answerText{white-space:pre-wrap;overflow-wrap:anywhere;max-height:248px;overflow-y:auto;margin:0 var(--u);
+  color:var(--ink);font-size:14px;line-height:22px;user-select:text}
+#answerRows{margin-top:var(--gap);max-height:120px;overflow-y:auto}
+#answerRows .file{width:100%}
+#agents .row{min-height:40px}

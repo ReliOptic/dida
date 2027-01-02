@@ -18,6 +18,9 @@ try{
     const status={id:'library',label:'이 Mac',items:[],sources:[],options:{at:'22:00',notify:true,daily:false}}
     localStorage.setItem('dida-preferences',JSON.stringify({frequency:'often',auto:true,track:false}))
     let login=false
+    const agents={id:'dida',read:true,web:false,files:true,presets:[['dida','Dida 기본','signed-out'],['claude','Claude','ready'],
+      ['codex','ChatGPT','signed-out'],['gemini','Gemini','missing'],['grok','Grok','missing']].map(([id,name,state])=>({id,name,state,busy:false}))}
+    const wait=key=>new Promise(resolve=>{window[key]=resolve})
     window.mac={
       command:async(name,args)=>{
         if(name==='launchAtLogin'){
@@ -26,10 +29,17 @@ try{
         }
         if(name==='options')Object.assign(status.options,args)
         if(name==='sync')status.cloud.error=''
-        if(name==='google')return null
+        if(name==='google'){
+          window.logins=(window.logins||0)+1
+          if(window.logins>1)return window.finishLogin(null)
+          return wait('finishLogin')
+        }
+        if(name==='agentOptions')Object.assign(agents,args)
+        if(name.startsWith('agent'))return structuredClone(agents)
+        if(name==='ask'){window.asked=args.text;return wait('answer')}
         return structuredClone(status)
       },
-      widget(kind,value){if(kind==='surface')window.frameSent=value},onError(){},onBrief(){},onFound(){},onNearby(){},
+      widget(kind,value){if(kind==='surface')window.frameSent=value},onError(){},onAgents(){},onBrief(){},onFound(){},onNearby(){},
       onPosition(f){window.reposition=f;f(position)},
       onUpdate(f){window.refresh=patch=>f(structuredClone(Object.assign(status,patch)))}
     }
@@ -81,8 +91,13 @@ try{
   assert(baseline>=0&&baseline<16)
   await page.waitForFunction(width=>window.frameSent?.[2]===width,panelBase)
   await click('quickDrive')
-  assert(await page.isVisible('#oauthSetup'))
-  await escape()
+  // One click signs in through the browser. Nothing else to fill in, and the
+  // rest of the panel stays usable. A second click cancels.
+  assert(await page.isVisible('#home'))
+  assert(await page.locator('#quickDrive').evaluate(el=>el.classList.contains('waiting')))
+  await click('quickDrive')
+  await page.waitForSelector('#quickDrive:not(.waiting)')
+  assert.equal(await page.locator('input[type=file]').count(),1)
   await click('quickSources')
   assert(await page.isVisible('#sourceForm'))
   await escape()
@@ -102,6 +117,16 @@ try{
   await check('settings')
   await click('launchAtLogin')
   assert(await page.isChecked('#launchAtLogin'))
+  await click('openAgents')
+  await page.waitForFunction(()=>document.querySelectorAll('#agentRows button').length===5)
+  await check('agents')
+  await page.click('[data-agent=claude]')
+  await page.waitForSelector('[data-agent=claude][aria-checked=true]')
+  await click('agentWeb')
+  assert(await page.isChecked('#agentWeb'))
+  await check('agents-connected')
+  await escape()
+  assert.equal(await page.textContent('#agentName'),'Claude')
   await click('openAppearance')
   await check('appearance')
   assert.equal(await page.locator('#appearance input[type=range]').count(),4)
@@ -121,11 +146,7 @@ try{
     await refresh({})
     assert.equal(await page.inputValue('#filing'),mode)
   }
-  await click('googleLogin')
-  await check('login')
-  await click('oauthFile')
-  assert(await page.isVisible('#oauthSetup'))
-  await escape()
+  assert(await page.isVisible('#googleLogin'))
   await escape()
   await click('openSchedule')
   await check('schedule')
@@ -157,6 +178,24 @@ try{
   await refresh({})
   assert(await page.isChecked('#include'))
   await escape()
+  await escape()
+  await escape()
+  await page.click('#promptToggle')
+  await page.fill('#promptText','회의 요약해줘')
+  await page.click('#promptSend')
+  assert.equal(await page.getAttribute('#promptSend','aria-label'),'멈추기')
+  assert(await page.isVisible('#home'))
+  await page.evaluate(()=>window.answer({text:'베타는 1월 20일에 공개하고, 아이콘 서명이 남아 있어요.\n담당은 디자인 팀이에요.',
+    links:[{url:'https://example.org/',title:'example.org'}],entries:[{id:'1',name:'회의 메모.txt'}],files:0}))
+  await page.waitForSelector('#answer:not([hidden])')
+  assert.equal(await page.inputValue('#promptText'),'')
+  assert.equal(await page.locator('#answerRows button').count(),2)
+  await check('answer')
+  await page.click('#promptToggle')
+  await page.click('#heading')
+  await escape()
+  await click('settings')
+  await click('prefsStorage')
   const cloud={email:'user@example.com',rootId:'root',error:''}
   await refresh({external:true,label:'Google Drive / Dida',cloud,options:{daily:true,at:'22:00',notify:true}})
   assert(await page.isHidden('#filing'))
@@ -164,9 +203,11 @@ try{
   assert(await page.isHidden('#syncDrive'))
   await check('connected')
   await click('manage')
+  await page.evaluate(()=>{window.logins=0})
   await click('reconnect')
-  await escape()
   assert(await page.isVisible('#account'))
+  await click('reconnect')
+  await page.waitForSelector('#reconnect:not(.waiting)')
   await escape()
   await refresh({cloud:{...cloud,error:'전송이 중단되었어요.'}})
   await escape()

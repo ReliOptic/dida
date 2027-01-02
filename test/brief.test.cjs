@@ -62,7 +62,7 @@ test('A single confirmed Mac and a remote iPhone photo share a brief, pending fi
   })
   await service.brief(day,true)
   const brief=await service.brief(day,true)
-  assert.equal(writes,1)
+  assert.equal(writes,2,'the Markdown and its data are each sent once')
   assert.equal(brief.pending,1)
   assert.equal(brief.summary,'사진 1장, 파일 1개')
   assert.equal(lib.status().remoteItems.length,1)
@@ -106,12 +106,12 @@ test('An offline Mac file verified days later updates an existing Drive report i
     async put(lib,item){
       item.remoteId=item.id
       item.syncedDigest=item.digest
-      if(item.report)pushes.push(await fs.readFile(await lib.location(item.id),'utf8'))
+      if(item.report&&!item.data)pushes.push(await fs.readFile(await lib.location(item.id),'utf8'))
     }
   }
   service.drive=()=>drive
   await service.brief(old,true)
-  const report=library.items.find(x=>x.report)
+  const report=library.items.find(x=>x.report&&!x.data)
   // The local copy predates the first report but was still waiting for Drive.
   report.modified-=5000
   library.items.push({id:'pending',name:'늦은 문서.pdf',day:old,source:'Mac',
@@ -126,17 +126,17 @@ test('An offline Mac file verified days later updates an existing Drive report i
 const {dailyBriefSchema,parseDailyBrief,validateDailyBrief}=require('../app/archive.js')
 const sample={
   day:'2024-02-29',updatedAt:'2024-03-01T01:02:03.000+09:00',summary:'링크 1개',
-  counts:{link:1,photo:0},items:[{
-    id:'link-1',title:'자료',kind:'link',excerpt:'',platformLabel:'Web',
+  counts:{photos:0,files:0,links:1},items:[{
+    id:'link-1',title:'자료',kind:'local',excerpt:'',platformLabel:'Web',
     launchUrl:'https://example.org/path?x=1&y=2'
   }]
 }
 test('daily-brief.json round trip, empty days and supported original links',()=>{
   assert.equal(dailyBriefSchema.$id,'daily-brief.json')
   assert.deepEqual(parseDailyBrief(JSON.stringify(sample)),sample)
-  assert(validateDailyBrief({...sample,updatedAt:'2024-03-01T00:00:00Z',summary:'',counts:{},items:[]}))
+  assert(validateDailyBrief({...sample,updatedAt:'2024-03-01T00:00:00Z',summary:'',counts:{photos:0,files:0,links:0},items:[]}))
   const note={...sample.items[0],id:'2',launchUrl:'obsidian://open?file=Research%20log'}
-  assert(validateDailyBrief({...sample,counts:{link:2},items:[...sample.items,note]}))
+  assert(validateDailyBrief({...sample,items:[...sample.items,note]}))
 })
 test('daily brief rejects malformed JSON, missing or mistyped fields and invalid calendar dates',()=>{
   assert.throws(()=>parseDailyBrief('{'),SyntaxError)
@@ -154,9 +154,10 @@ test('daily brief rejects malformed JSON, missing or mistyped fields and invalid
     assert.equal(validateDailyBrief({...sample,items:[item]}),false)
   }
 })
-test('daily brief rejects duplicate ids, inconsistent counts and unsafe launch URLs',()=>{
-  assert(!validateDailyBrief({...sample,counts:{link:2},items:[...sample.items,...sample.items]}))
-  for(const counts of [[],{}, {link:-1},{link:1.5},{link:'1'},{link:1,other:1},{link:1,'':0}]){
+test('daily brief rejects duplicate ids, unknown kinds, invalid counts and unsafe launch URLs',()=>{
+  assert(!validateDailyBrief({...sample,items:[...sample.items,...sample.items]}))
+  assert(!validateDailyBrief({...sample,items:[{...sample.items[0],kind:'mail'}]}))
+  for(const counts of [[],{},{photos:0,files:0},...[{links:-1},{links:1.5},{links:'1'},{'':0}].map(x=>({...sample.counts,...x}))]){
     assert(!validateDailyBrief({...sample,counts}))
   }
   for(const launchUrl of ['','https:///bad','https://user:pass@example.org','file:///tmp/a','javascript:alert(1)',

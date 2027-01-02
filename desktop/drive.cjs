@@ -92,14 +92,14 @@ class Drive {
   async put(library,entry){
     const file=await library.location(entry.id)
     if(await hashFile(file)!==entry.digest)throw Error('저장 후 파일이 바뀌었어요. 파일을 다시 놓아 주세요.')
-    const role=entry.report?'brief':'item'
+    const role=entry.data?'briefData':entry.report?'brief':'item'
     const unique=entry.report?property('didaDay',entry.day):property('didaKey',entry.digest)
     const candidates=await this.list(property('didaRole',role)+' and '+unique)
     const previous=candidates[0]||(entry.uploadId?await this.get(entry.uploadId):null)
-    if(previous&&previous.sha256Checksum!==entry.digest&&
+    if(previous&&previous.sha256Checksum!==entry.digest&&!entry.data&&
       (!entry.report||previous.sha256Checksum!==previous.properties?.didaKey))
       throw Error('Drive의 사본이 변경됐어요. 원본을 확인하세요.')
-    const blob=await openAsBlob(file,{type:entry.name.endsWith('.md')?'text/markdown':''})
+    const blob=await openAsBlob(file,{type:entry.data?'application/json':entry.name.endsWith('.md')?'text/markdown':''})
     let id=previous?.id
     if(!previous||previous.sha256Checksum!==entry.digest){
       const properties={didaDay:entry.day,didaRole:role,didaKey:entry.digest,didaSource:entry.source||'Dida'}

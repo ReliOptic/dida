@@ -149,7 +149,10 @@ async function launch(restart=false){
     await field.fill('오늘 모인 자료')
     await field.press('Enter')
     await page.waitForSelector('#notice:visible')
-    assert.match(await page.textContent('#notice'),/준비 중/)
+    // With no agent connected, Dida answers from its own archive.
+    await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('찾지 못했어요'))
+    assert.equal(await field.inputValue(),'')
+    await field.fill('오늘 모인 자료')
     assert(await page.isHidden('#box'))
     await field.press('Escape')
     await page.waitForFunction(h=>innerHeight===h,idleHeight)

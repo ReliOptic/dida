@@ -4,11 +4,14 @@ const path=require('node:path')
 const {original}=require('./forage.cjs')
 const {Library}=require('./store.cjs')
 const {Service,friendly}=require('./service.cjs')
-const {linkInfo,sharedNote}=require('../app/archive.js')
+const {Agents}=require('./agents.cjs')
+const {Tiffin}=require('./tiffin.cjs')
+const {Assistant}=require('./assistant.cjs')
+const {linkInfo,sharedNote,dayOf}=require('../app/archive.js')
 
 const {appearance,fit,layout,petBase,headroom}=require('../app/layout.js')
 let visual=appearance(),position,promptOpen=false
-let win, library, service, anchor, panelOpen=false, dragging
+let win, library, service, agents, assistant, anchor, panelOpen=false, dragging
 let queue=Promise.resolve()
 if(!app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance',()=>win?.show())
@@ -32,7 +35,6 @@ async function run(command,payload){
   if(payload?.libraryId&&payload.libraryId!==library.root&&command!=='status')
     throw Error('보관함이 바뀌었어요. 저장 위치를 확인하세요.')
   switch(command){
-    case 'google':return service.login(win)
     case 'disconnect':return service.disconnect()
     case 'options':return service.configure(payload)
     case 'sync':await service.tick(new Date(),true);break
@@ -66,7 +68,7 @@ async function run(command,payload){
       if(typeof payload?.enabled==='boolean')app.setLoginItemSettings({openAtLogin:payload.enabled})
       return {available:true,enabled:app.getLoginItemSettings().openAtLogin}
     }
-    case 'oauthHelp':await shell.openExternal('https://console.cloud.google.com/auth/clients');break
+    case 'openLink':await shell.openExternal(linkInfo(payload.url).url);break
     case 'share':{
       const saved=await library.note(sharedNote(payload),parent,payload.auto===true)
       return {...library.status(),skipped:saved?0:1}
@@ -124,6 +126,51 @@ async function run(command,payload){
   return library.status()
 }
 
+const enqueue=task=>{
+  const result=queue.then(task)
+  queue=result.catch(()=>{})
+  return result
+}
+
+// Waiting for a browser, an installer or an answer must never hold up a drop.
+let connecting
+const independent={
+  agents:async payload=>{
+    if(payload?.detect)await agents.detect()
+    return agents.status()
+  },
+  async agentOptions(payload){await agents.configure(payload);return agents.status()},
+  async agentConnect({id}){await agents.connect(id);return agents.status()},
+  async agentCancel({id}){agents.cancel(id);return agents.status()},
+  async agentDisconnect(){
+    await agents.tiffin.disconnect()
+    await agents.check('dida')
+    return agents.status()
+  },
+  ask:({text})=>assistant.ask(text),
+  async google(){
+    if(connecting)return connecting.abort()
+    connecting=new AbortController()
+    try{
+      const account=await service.connect(connecting.signal)
+      const status=await enqueue(()=>service.use(account))
+      return status
+    }finally{connecting=null}
+  }
+}
+
+async function enrich(day){
+  const root=library.root
+  try{
+    if(!await assistant.enrich(day))return
+    await enqueue(()=>library.root===root?service.brief(day,true):null)
+  }catch{
+    // The brief itself is already saved. Only its wording stays plain.
+  }finally{
+    if(!win.isDestroyed())win.webContents.send('library-updated',library.status())
+  }
+}
+
 function initWindow(){
   const area=screen.getPrimaryDisplay().workArea
   anchor=fit({width:petBase,height:petBase+headroom,
@@ -152,10 +199,16 @@ function initWindow(){
   function schedule(){
     if(pending)return
     pending=true
-    queue=queue.then(()=>service.tick()).catch(()=>{
+    queue=queue.then(()=>{
+      // Anything added from here on needs another pass.
+      pending=false
+      return service.tick()
+    }).then(()=>{
+      const now=new Date()
+      if(now.toTimeString().slice(0,5)>=library.prefs.at)enrich(dayOf(now))
+    }).catch(()=>{
       if(!win.isDestroyed())win.webContents.send('library-error','자동 저장을 완료하지 못했어요. 저장 위치와 권한을 확인하세요.')
     }).finally(()=>{
-      pending=false
       if(!win.isDestroyed())win.webContents.send('library-updated',library.status())
     })
   }
@@ -163,10 +216,13 @@ function initWindow(){
   win.webContents.once('did-finish-load',schedule)
   ipcMain.handle('library',(e,cmd,payload)=>{
     if(!trusted(e))throw Error('접근할 수 없어요.')
-    const task=queue.then(()=>run(cmd,payload))
-    queue=task.catch(()=>{})
-    if(['add','share','sourceAdd','sourceSync','google','local','connect','organize','options'].includes(cmd))schedule()
-    return task.catch(error=>({error:error.code==='EEXIST'?'같은 이름이 이미 있어요.':
+    const task=Object.hasOwn(independent,cmd)?Promise.resolve().then(()=>independent[cmd](payload)):
+      enqueue(()=>run(cmd,payload))
+    if(cmd==='google'||cmd==='ask')task.then(schedule,()=>{})
+    if(cmd==='report')task.then(()=>enrich(payload.day),()=>{})
+    if(['add','share','sourceAdd','sourceSync','local','connect','organize','options'].includes(cmd))schedule()
+    return task.catch(error=>error.name==='AbortError'?null:({error:
+      Object.hasOwn(independent,cmd)?friendly(error):error.code==='EEXIST'?'같은 이름이 이미 있어요.':
       error.code?'저장 폴더의 연결과 권한을 확인해 주세요.':error.message}))
   })
   ipcMain.on('widget',(e,cmd,data)=>{
@@ -220,11 +276,17 @@ function initWindow(){
 app.whenReady().then(async()=>{
   library=await new Library(app.getPath('userData')).init()
   service=new Service(library,require('electron'))
+  agents=new Agents(library,{tiffin:new Tiffin(service.vault),open:url=>shell.openExternal(url)})
+  assistant=new Assistant(library,agents,enqueue)
+  agents.changed=()=>{
+    if(win&&!win.isDestroyed())win.webContents.send('agents',agents.status())
+  }
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {label:'Dida',submenu:[{role:'quit',label:'Dida 종료'}]},
     {label:'편집',submenu:[{role:'undo'},{role:'redo'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]}
   ]))
   initWindow()
+  win.webContents.once('did-finish-load',()=>agents.detect())
   service.found=details=>{
     if(!win.isDestroyed())win.webContents.send('source-found',details)
   }

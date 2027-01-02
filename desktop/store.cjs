@@ -4,7 +4,7 @@ const {constants,createReadStream} = require('node:fs')
 const {randomUUID,createHash} = require('node:crypto')
 const {valid, nextName, join, plan, destination, copyTree} = require('../app/files.js')
 
-const {datedPath,dayPath,ensurePath,recordInfo,markdown}=require('../app/archive.js')
+const {datedPath,dayPath,ensurePath,recordInfo,markdown,dailyBrief}=require('../app/archive.js')
 
 async function hashFile(file){
   const hash=createHash('sha256')
@@ -145,13 +145,13 @@ class Library {
       catch(e){if(e.code==='EEXIST')continue;throw e}
       const stat=await fs.lstat(target)
       if(!stat.isFile()||stat.size!==originalStat.size)throw Error('저장된 파일 크기가 달라요. 연결을 확인해 주세요.')
-      const {day,source:origin,group,collectedAt,digest,url,remoteId,uploadId,syncedDigest,sourceId,originalPath}=info
+      const {day,source:origin,group,collectedAt,digest,url,excerpt,remoteId,uploadId,syncedDigest,sourceId,originalPath}=info
       if(digest&&await hashFile(target)!==digest){
         await fs.unlink(target)
         throw Error('복사하는 동안 파일이 변경됐어요. 원본을 다시 확인하세요.')
       }
       const record={id:randomUUID(),name,parent,size:stat.size,modified:stat.mtimeMs,folder:false,
-        day,source:origin,group,collectedAt,digest,url,remoteId,uploadId,syncedDigest,sourceId,originalPath}
+        day,source:origin,group,collectedAt,digest,url,excerpt,remoteId,uploadId,syncedDigest,sourceId,originalPath}
       this.items.push(record)
       await this.commit()
       return record
@@ -164,6 +164,7 @@ class Library {
     if(!stat.isFile()||!valid(name))throw Error('파일과 이름을 확인해 주세요.')
     const info=recordInfo(name,options.photoDay,options.source,options.now)
     if(options.url)info.url=options.url
+    if(options.excerpt)info.excerpt=options.excerpt
     if(options.sourceId){
       info.sourceId=options.sourceId
       info.originalPath=options.original
@@ -198,12 +199,27 @@ class Library {
   async writeReport(brief){
     const parent=await ensurePath(this.items,dayPath(brief.day),this.mkdir.bind(this))
     const dir=await this.directory(parent)
-    const body=markdown(brief)
-    let record=this.items.findLast(f=>f.report&&f.day===brief.day)
+    return this.saveReport(brief.day,'브리프.md',markdown(brief),parent,dir)
+  }
+  // The same facts as data. updatedAt only moves when something else did, so
+  // an unchanged brief is never uploaded again.
+  async writeData(brief,notes){
+    const parent=await ensurePath(this.items,dayPath(brief.day),this.mkdir.bind(this))
+    const dir=await this.directory(parent)
+    const data=dailyBrief(brief,notes)
+    const old=this.items.findLast(f=>f.data&&f.day===brief.day)
+    if(old){
+      const previous=await fs.readFile(path.join(dir,old.name),'utf8').then(JSON.parse).catch(()=>null)
+      if(previous&&JSON.stringify({...data,updatedAt:previous.updatedAt})===JSON.stringify(previous))data.updatedAt=previous.updatedAt
+    }
+    return this.saveReport(brief.day,'daily-brief.json',JSON.stringify(data),parent,dir,true)
+  }
+  async saveReport(day,original,body,parent,dir,data=false){
+    let record=this.items.findLast(f=>f.report&&!!f.data===data&&f.day===day)
     if(record){
       const file=path.join(dir,record.name)
       const stat=await statOrNull(file)
-      if(!stat?.isFile()||await hashFile(file)!==record.digest){
+      if(!stat?.isFile()||!data&&await hashFile(file)!==record.digest){
         // Preserve manually edited reports. New versions receive a fresh name.
         record=null
       }else if(record.digest===createHash('sha256').update(body).digest('hex'))return record
@@ -211,12 +227,12 @@ class Library {
     if(!record){
       let name
       for(let i=0;;i++){
-        name=nextName('브리프.md',i)
+        name=nextName(original,i)
         if(this.items.some(x=>x.parent===parent&&x.name===name))continue
         try{await fs.writeFile(path.join(dir,name),body,{flag:'wx',mode:0o600});break}
         catch(e){if(e.code!=='EEXIST')throw e}
       }
-      record={name,id:randomUUID(),folder:false,report:true,parent,day:brief.day}
+      record={name,id:randomUUID(),folder:false,report:true,parent,day,...(data&&{data})}
       this.items.push(record)
     }else{
       const tmp=path.join(dir,'.'+randomUUID())

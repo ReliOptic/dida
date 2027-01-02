@@ -20,8 +20,11 @@ jobs:
         with:
           node-version: 24
       - name: Verify version, test and build
+        env:
+          DIDA_GOOGLE_CLIENT_SECRET: ${{ secrets.DIDA_GOOGLE_CLIENT_SECRET }}
         run: |
           test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+          test -n "$DIDA_GOOGLE_CLIENT_SECRET" || { echo 'Add the DIDA_GOOGLE_CLIENT_SECRET repository secret first.'; exit 1; }
           npm ci --ignore-scripts
           npm test
           npm run mac
@@ -47,7 +50,7 @@ jobs:
           kill "$pid"
           DIDA_BUNDLE="$PWD/release/Dida-darwin-$native/Dida.app/Contents/MacOS/Dida" node test/material.mjs
           cd release
-          shasum -a 256 Dida-6*.zip Dida-6.html > SHA256SUMS
+          shasum -a 256 Dida-6*.zip Dida-6*.dmg Dida-6.html > SHA256SUMS
           shasum -c SHA256SUMS
       - name: Attach verified files to a draft for review
         env:
@@ -55,4 +58,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
             --title "Dida $GITHUB_REF_NAME" --notes-file docs/BETA.md \
-            release/Dida-6*.zip release/Dida-6.html release/SHA256SUMS
+            release/Dida-6*.zip release/Dida-6*.dmg release/Dida-6.html release/SHA256SUMS
