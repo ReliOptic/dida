@@ -19,7 +19,7 @@ for(const arch of ['arm64','x64']){
     },
     asar:true,icon:'art/Dida.icns',electronZipDir:process.env.ELECTRON_ZIP_DIR,
     ignore:[/^\/dist\/glass\.node$/,/^\/(?!(?:app|desktop|dist)(?:\/|$)|package\.json$)/,
-      /^\/app\/(?!(?:files|archive|layout)\.js$)/,/^\/desktop\/(?![a-z]+\.cjs$)/],
+      /^\/app\/(?!(?:files|archive|layout|talk)\.js$)/,/^\/desktop\/(?![a-z]+\.cjs$)/],
     prune:false
   })
   if(process.platform==='darwin'){
