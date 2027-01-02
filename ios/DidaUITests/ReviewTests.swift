@@ -24,7 +24,7 @@ final class ReviewTests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["Connect Google Drive"].exists)
         sleep(1)
-        both("Today")
+        capture("Today")
         clear.tap()
         XCTAssertTrue(app.buttons["Select all"].waitForExistence(timeout: 40))
         capture("Excluded")
@@ -116,12 +116,12 @@ final class ReviewTests: XCTestCase {
 
         let widget = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'How squirrels store acorns'")).firstMatch
         XCTAssertTrue(widget.waitForExistence(timeout: 40), home.debugDescription)
-        both("Widget")
+        capture("Widget")
         home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Brief'")).firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["days"].firstMatch.waitForExistence(timeout: 40), app.debugDescription)
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'How squirrels store acorns'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 40), app.debugDescription)
-        both("Tap 1 brief")
+        capture("Tap 1 brief")
         row.tap()
         let opened = safari.wait(for: .runningForeground, timeout: 60)
         sleep(4)
@@ -164,17 +164,6 @@ final class ReviewTests: XCTestCase {
         let done = button(["Done", "완료"])
         if done.waitForExistence(timeout: 15) { done.tap() } else { XCUIDevice.shared.press(.home) }
         sleep(1)
-    }
-
-    @MainActor
-    private func both(_ name: String) {
-        capture(name + " light")
-        let before = brightness()
-        appearance("dark")
-        XCTAssertTrue(settles { self.brightness() < before - 0.15 }, "\(name) did not turn dark")
-        capture(name + " dark")
-        appearance("light")
-        XCTAssertTrue(settles { abs(self.brightness() - before) < 0.05 }, "\(name) did not turn light")
     }
 
     // The workflow applies this with simctl, which also restyles the Home Screen.

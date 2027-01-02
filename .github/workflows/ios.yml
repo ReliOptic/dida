@@ -54,6 +54,19 @@ jobs:
         if: always()
         run: |
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Dida.xcresult" --output-path "$RUNNER_TEMP/dida-ui"
+      - name: Restart in dark mode
+        if: always()
+        run: |
+          # A running CI simulator does not redraw for dark mode. A fresh boot does.
+          xcrun simctl ui "$DEVICE" appearance dark
+          xcrun simctl shutdown "$DEVICE"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          sleep 30
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/dida-ui/system-dark-home.png"
+          xcrun simctl launch "$DEVICE" com.relioptic.dida.ios -DidaSample
+          sleep 20
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/dida-ui/system-dark-photos.png"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
