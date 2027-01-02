@@ -1,4 +1,4 @@
-// Draws the forest behind Dida and the sample media. All of it is made here:
+// Draws the sample media. All of it is made here:
 // no photograph, recording or artwork from anywhere else is used.
 import {createRequire} from 'node:module'
 import {execFileSync} from 'node:child_process'
@@ -28,51 +28,6 @@ function leaves(r,cx,cy,rx,ry,count,size,a,b){
     out+='<ellipse cx="'+n(x)+'" cy="'+n(y)+'" rx="'+n(s)+'" ry="'+n(s*.46)+'" transform="rotate('+n(turn)+' '+n(x)+' '+n(y)+')" fill="'+mix(a,b,r()*.7+.3*(1-(y-cy+ry)/(2*ry)))+'" opacity="'+n(.55+r()*.45)+'"/>'
   }
   return out
-}
-function forest(dark){
-  const r=random(41),W=2400,H=1500
-  const c=dark?{top:'#1b2c25',mid:'#25392f',low:'#101a16',sun:'#6f9a80',far:'#2b4338',near:'#0a1310',leafA:'#16281f',leafB:'#3c6350',floorA:'#16231d',floorB:'#0a100e',bark:'#0d1713',edge:'#5b8570'}:
-    {top:'#9fbda4',mid:'#d4e3d3',low:'#e9f0e4',sun:'#fdf8dc',far:'#b9cfbb',near:'#4d6a57',leafA:'#557a5f',leafB:'#c9ddb5',floorA:'#c3d4b9',floorB:'#8fab8c',bark:'#5b7061',edge:'#eef5dc'}
-  let trees=''
-  for(let layer=0;layer<5;layer++){
-    const t=layer/4,count=[24,16,10,5,3][layer],foot=930+t*t*330
-    const tone=mix(c.far,c.near,t*t*.92+.06)
-    let g=''
-    for(let i=0;i<count;i++){
-      let x=(i+.5+(r()-.5)*.8)*W/count
-      // The clearing stays open where Dida stands.
-      if(layer>2)x=[120,330,1830,2110,2330][(i*2+layer)%5]+r()*60
-      const w=(10+t*t*92)*(.75+r()*.5),lean=(r()-.5)*40
-      const light=mix(tone,c.edge,.32*(1-t*.6))
-      g+='<path d="M'+n(x-w*.72)+' '+n(foot+r()*26)+'C'+n(x-w*.46)+' 760 '+n(x-w*.4+lean)+' 300 '+n(x-w*.34+lean*2)+' -20H'+n(x+w*.34+lean*2)+'C'+n(x+w*.4+lean)+' 300 '+n(x+w*.46)+' 760 '+n(x+w*.72)+' '+n(foot+20)+'Z" fill="'+tone+'"/>'
-      g+='<path d="M'+n(x+w*.3)+' '+n(foot)+'C'+n(x+w*.2)+' 760 '+n(x+w*.2+lean)+' 300 '+n(x+w*.16+lean*2)+' -20H'+n(x+w*.34+lean*2)+'C'+n(x+w*.4+lean)+' 300 '+n(x+w*.46)+' 760 '+n(x+w*.72)+' '+n(foot)+'Z" fill="'+light+'" opacity=".6"/>'
-      if(layer>1)for(let k=0;k<3;k++){
-        const y=120+r()*520,dir=r()>.5?1:-1,len=(90+r()*190)*(.5+t)
-        g+='<path d="M'+n(x+lean)+' '+n(y)+'q'+n(dir*len*.5)+' '+n(-len*.1)+' '+n(dir*len)+' '+n(-len*.42)+'" fill="none" stroke="'+tone+'" stroke-width="'+n(w*.12)+'" stroke-linecap="round"/>'
-      }
-    }
-    trees+=g
-    trees+='<path d="'+ridge(r,W,foot-4,30+t*34,90)+'" fill="'+mix(c.floorA,c.floorB,t)+'" opacity="'+n(.7+.3*t)+'"/>'
-    if(layer===1)trees+=leaves(r,W*.5,40,W*.62,250,700,26,mix(c.leafA,c.far,.55),mix(c.leafB,c.sun,.35))
-    if(layer===2)trees+='<g opacity=".'+(dark?16:46)+'" fill="url(#shaft)"><path d="M1380 -40L760 1100H1030L1560 -40Z"/><path d="M1620 -40L1180 1120H1560L1790 -40Z"/><path d="M1120 -40L420 1060H560L1210 -40Z"/></g>'
-  }
-  let fern=''
-  for(let i=0;i<46;i++){
-    const x=r()*W,y=1210+r()*260,s=(70+r()*130)*(y-1000)/300,col=mix(c.leafA,c.leafB,r()*.55)
-    if(x>760&&x<1640&&y<1400)continue
-    for(let k=-4;k<=4;k++){
-      const bend=k*s*.28,top=s*(1-.05*k*k)
-      fern+='<path d="M'+n(x)+' '+n(y)+'q'+n(bend*.3)+' '+n(-top*.7)+' '+n(bend)+' '+n(-top)+'q'+n(-bend*.1+5)+' '+n(top*.55)+' '+n(-bend)+' '+n(top)+'Z" fill="'+col+'"/>'
-    }
-  }
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" preserveAspectRatio="xMidYMid slice"><defs>'+
-    '<linearGradient id="sky" x2="0" y2="1"><stop stop-color="'+c.top+'"/><stop offset=".5" stop-color="'+c.mid+'"/><stop offset="1" stop-color="'+c.low+'"/></linearGradient>'+
-    '<radialGradient id="sun" cx=".57" cy=".3" r=".5"><stop stop-color="'+c.sun+'"/><stop offset=".4" stop-color="'+c.sun+'" stop-opacity=".55"/><stop offset="1" stop-color="'+c.sun+'" stop-opacity="0"/></radialGradient>'+
-    '<linearGradient id="shaft" x2="0" y2="1"><stop stop-color="'+c.sun+'"/><stop offset="1" stop-color="'+c.sun+'" stop-opacity="0"/></linearGradient>'+
-    '<radialGradient id="pool"><stop stop-color="'+c.sun+'" stop-opacity="'+(dark?.4:.95)+'"/><stop offset="1" stop-color="'+c.sun+'" stop-opacity="0"/></radialGradient></defs>'+
-    '<path fill="url(#sky)" d="M0 0H2400V1500H0Z"/><path fill="url(#sun)" d="M0 0H2400V1500H0Z"/>'+trees+
-    '<ellipse cx="1260" cy="1240" rx="720" ry="150" fill="url(#pool)"/>'+fern+
-    leaves(r,60,40,560,260,330,44,c.leafA,mix(c.leafA,c.leafB,.7))+leaves(r,2370,20,500,300,330,46,c.leafA,mix(c.leafA,c.leafB,.7))+'</svg>'
 }
 
 // Six views for the sample photos, 3:4 or 4:3.
@@ -139,8 +94,6 @@ async function shoot(svg,w,h,file,quality){
   await writeFile(new URL(file,out),Buffer.from(data,'base64'))
   await page.close()
 }
-await shoot(forest(false),2400,1500,'forest-light.webp',.84)
-await shoot(forest(true),2400,1500,'forest-dark.webp',.84)
 for(const [i,[name,w,h]] of [['ocean-beach',1200,900],['bridge-fog',900,1200],['twin-peaks',1200,900],['dolores-park',1200,900],['lands-end',900,1200],['coffee',900,1200]].entries())
   await shoot(photo(name,w,h,random(7+i)),w,h,name+'.jpg',.82)
 await browser.close()
