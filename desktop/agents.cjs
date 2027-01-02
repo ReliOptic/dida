@@ -19,7 +19,7 @@ function mask(text){
 
 // Start on demand, in its own process group, and always come back: the promise
 // settles on exit, timeout or cancellation with no process left behind.
-function execute(file,args,{cwd,env,input='',signal,timeout=120000,limit=4e6}={}){
+function execute(file,args,{cwd,env,input='',signal,timeout=120000,limit=2e7,onData}={}){
   return new Promise((resolve,reject)=>{
     if(signal?.aborted)return reject(new DOMException('Cancelled','AbortError'))
     const child=spawn(file,args,{cwd,env,detached:true,stdio:['pipe','pipe','pipe']})
@@ -34,7 +34,7 @@ function execute(file,args,{cwd,env,input='',signal,timeout=120000,limit=4e6}={}
     const abort=()=>stop(new DOMException('Cancelled','AbortError'))
     const timer=setTimeout(()=>stop(Object.assign(Error('That took too long. Try again.'),{late:true})),timeout)
     signal?.addEventListener('abort',abort)
-    child.stdout.setEncoding('utf8').on('data',x=>{stdout+=x;if(stdout.length>limit)stop(Error('The answer was too long.'))})
+    child.stdout.setEncoding('utf8').on('data',x=>{stdout+=x;if(stdout.length>limit)stop(Error('The answer was too long.'));else onData?.(x)})
     child.stderr.setEncoding('utf8').on('data',x=>{stderr=(stderr+x).slice(-20000)})
     child.stdin.on('error',()=>{})
     child.stdin.end(input)
@@ -48,13 +48,25 @@ function execute(file,args,{cwd,env,input='',signal,timeout=120000,limit=4e6}={}
   })
 }
 
-function events(stdout){
-  const rows=[]
-  for(const line of stdout.split('\n')){
-    if(!line.startsWith('{'))continue
-    try{rows.push(JSON.parse(line))}catch{}
+// Tools print one JSON event per line. A chunk can end in the middle of one.
+function listen(hear,onText){
+  const heard={text:''}
+  let rest=''
+  const line=raw=>{
+    if(!raw.startsWith('{'))return
+    let row
+    try{row=JSON.parse(raw)}catch{return}
+    const before=heard.text
+    hear(row,heard)
+    if(heard.text!==before)onText?.(heard.text)
   }
-  return rows
+  return {heard,
+    data(chunk){
+      const lines=(rest+chunk).split('\n')
+      rest=lines.pop()
+      lines.forEach(line)
+    },
+    end(){line(rest)}}
 }
 function object(stdout){
   const start=stdout.indexOf('{')
@@ -63,6 +75,8 @@ function object(stdout){
 const exists=file=>fs.access(file).then(()=>true,()=>false)
 
 // Each preset reads only inside the folder Dida opens for it, and never writes.
+// `hear` keeps the answer as it arrives. Words said before a tool is used are
+// not part of it.
 const presets={
   claude:{
     name:'Claude',script:'https://claude.ai/install.sh',hosts:['claude.ai','downloads.claude.ai'],
@@ -70,12 +84,17 @@ const presets={
     login:{args:['auth','login']},
     request({read,web}){
       const tools=[read&&'Read,Glob,Grep',web&&'WebSearch'].filter(Boolean).join(',')
-      return {args:['-p','--output-format','stream-json','--verbose','--no-session-persistence','--safe-mode',
+      return {args:['-p','--output-format','stream-json','--verbose','--include-partial-messages','--no-session-persistence','--safe-mode',
         '--strict-mcp-config','--permission-mode','dontAsk','--tools',tools,...(web?['--allowedTools','WebSearch']:[])]}
     },
-    reply(stdout){
-      const result=events(stdout).findLast(x=>x.type==='result')
-      return result&&!result.is_error?{text:result.result}:{error:result?.result}
+    hear(x,heard){
+      if(x.type==='stream_event'&&!x.parent_tool_use_id){
+        if(x.event.type==='message_start')heard.text=''
+        if(x.event.delta?.type==='text_delta')heard.text+=x.event.delta.text
+      }
+      if(x.type!=='result')return
+      if(x.is_error)Object.assign(heard,{failed:true,error:x.result})
+      else if(typeof x.result==='string')heard.text=x.result
     }
   },
   codex:{
@@ -88,11 +107,10 @@ const presets={
         '--disable','apps','--disable','plugins',...(read?[]:['--disable','shell_tool','--disable','unified_exec']),
         '--web-search',web?'cached':'disabled','-C',cwd,'-']}
     },
-    reply(stdout){
-      const rows=events(stdout)
-      const text=rows.findLast(x=>x.type==='item.completed'&&x.item?.type==='agent_message')?.item.text
-      const failed=rows.findLast(x=>x.type==='turn.failed'||x.type==='error')
-      return text&&!rows.some(x=>x.type==='turn.failed')?{text}:{error:failed?.error?.message||failed?.message}
+    hear(x,heard){
+      if(x.type==='item.completed'&&x.item?.type==='agent_message')heard.text=x.item.text
+      if(x.type==='turn.failed')heard.failed=true
+      if(x.type==='turn.failed'||x.type==='error')heard.error=x.error?.message||x.message
     }
   },
   gemini:{
@@ -102,13 +120,15 @@ const presets={
     login:{args:['--skip-trust','-p','Reply with OK','--output-format','json'],input:'y\n'},
     request({read,web},cwd,policy){
       const allow=[...(read?['read_file','read_many_files','list_directory','glob','search_file_content','grep_search']:[]),...(web?['google_web_search']:[])]
-      return {args:['--skip-trust','--output-format','json','--policy',policy,'-p','Answer the request above.'],
+      return {args:['--skip-trust','--output-format','stream-json','--policy',policy,'-p','Answer the request above.'],
         policy:['[[rule]]','toolName = "*"','decision = "deny"','priority = 100',
           ...allow.flatMap(name=>['[[rule]]','toolName = "'+name+'"','decision = "allow"','priority = 200'])].join('\n')}
     },
-    reply(stdout){
-      const {response,error}=object(stdout)
-      return response?{text:response}:{error:error?.message}
+    hear(x,heard){
+      if(x.type==='message'&&x.role==='assistant')heard.text=x.delta?heard.text+x.content:x.content
+      if(x.type==='tool_use')heard.text=''
+      if(x.type==='result'&&x.status==='error')heard.failed=true
+      if(x.type==='error'||heard.failed)heard.error=x.error?.message||x.message||heard.error
     }
   },
   grok:{
@@ -120,13 +140,14 @@ const presets={
     login:{args:['login','--oauth']},
     request({read,web},cwd,policy,prompt){
       const tools=[...(read?['read_file','grep','list_dir']:[]),...(web?['web_search']:[])]
-      return {args:['--prompt-file',prompt,'--output-format','json','--no-memory','--no-subagents','--permission-mode','dontAsk',
+      return {args:['--prompt-file',prompt,'--output-format','streaming-json','--no-memory','--no-subagents','--permission-mode','dontAsk',
         '--tools',tools.join(',')||'none','--deny','MCPTool','--deny','Bash','--deny','Edit','--deny','Write',
         ...(web?['--allow','WebSearch']:['--disable-web-search'])]}
     },
-    reply(stdout){
-      const {text,is_error,error}=object(stdout)
-      return text&&!is_error?{text}:{error:error?.message||error}
+    hear(x,heard){
+      if(x.type==='text')heard.text+=x.data
+      if(x.type==='tool_call')heard.text=''
+      if(x.type==='error')Object.assign(heard,{failed:true,error:x.message})
     }
   }
 }
@@ -267,7 +288,7 @@ class Agents {
     }finally{await fs.rm(dir,{recursive:true,force:true})}
   }
   // One request at a time, whoever asks. Waiting requests can be cancelled.
-  async run(prompt,{signal,timeout=180000}={}){
+  async run(prompt,{signal,timeout=180000,onText}={}){
     const before=this.line
     let release
     this.line=new Promise(resolve=>{release=resolve})
@@ -285,14 +306,16 @@ class Agents {
       const request=preset.request({read,web},cwd,policy,text)
       await fs.writeFile(text,prompt,{mode:0o600})
       if(request.policy)await fs.writeFile(policy,request.policy)
-      let result
+      let result,ear
       for(let attempt=0;attempt<2;attempt++){
-        result=await execute(tool.file,[...tool.args,...request.args],{cwd,env:tool.env,input:prompt,signal,timeout})
+        ear=listen(preset.hear,onText)
+        result=await execute(tool.file,[...tool.args,...request.args],{cwd,env:tool.env,input:prompt,signal,timeout,onData:ear.data})
+        ear.end()
         // Retry a crash once. A normal exit with an error is an answer.
         if(!result.crash)break
       }
-      const {text:answer,error}=preset.reply(result.stdout)
-      if(typeof answer==='string'&&answer.trim())return answer.trim()
+      const {text:answer,failed,error}=ear.heard
+      if(!failed&&answer.trim())return answer.trim()
       await this.check(id)
       if(this.states[id]!=='ready')throw Error('Your '+preset.name+' sign-in expired. Connect it again.')
       throw Error(preset.name+': '+mask(error||'No answer came back.').slice(0,160))

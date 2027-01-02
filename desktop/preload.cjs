@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('mac',{
   onMaterial:f=>ipcRenderer.on('material-mode',(_,mode)=>f(mode)),
   onPosition:f=>ipcRenderer.on('panel-position',(_,pos)=>f(pos)),
   onAgents:f=>ipcRenderer.on('agents',(_,status)=>f(status)),
+  onAnswer:f=>ipcRenderer.on('answer',(_,part)=>f(part)),
   onUpdate:f=>ipcRenderer.on('library-updated',(_,state)=>f(state)),
   onError:f=>ipcRenderer.on('library-error',(_,message)=>f(new Error(message))),
   onNearby:f=>ipcRenderer.on('nearby',(_,x,y)=>f(x,y))

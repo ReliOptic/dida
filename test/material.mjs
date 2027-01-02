@@ -221,6 +221,18 @@ async function launch(restart=false){
     await check('top edge',{...biggest,panelScale:.8})
     await sliders(custom)
     await check('restore custom',custom)
+    // A find unfolds the conversation, inside the same native surface.
+    await field.fill('https://example.org/acorns acorns')
+    await field.press('Enter')
+    await page.waitForSelector('.turn .result')
+    await check('conversation',custom)
+    await captures('conversation')
+    await page.click('.turn .bar .file')
+    await page.waitForSelector('.peek pre')
+    await check('opened result',custom)
+    await click('endTalk')
+    await waitIdle(custom)
+    assert.equal(await page.locator('.turn').count(),0)
     await session.detach()
   }finally{
     if(!closed)await app.close()

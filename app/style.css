@@ -296,8 +296,29 @@ form>*+*,#migration button,#saveReport,#another{margin-top:var(--space)}
 @keyframes waiting{from{opacity:1}to{opacity:.56}}
 #agents .group+.group{margin-top:var(--space)}
 #agentRows [aria-checked=true]{color:var(--accent);font-weight:600}
-#answerText{white-space:pre-wrap;overflow-wrap:anywhere;max-height:248px;overflow-y:auto;margin:0 var(--u);
-  color:var(--ink);font-size:14px;line-height:22px;user-select:text}
-#answerRows{margin-top:var(--gap);max-height:120px;overflow-y:auto}
-#answerRows .file{width:100%}
+/* The conversation. The person's words sit to the right, answers read as text. */
+#turns{max-height:344px;overflow-y:auto;margin:0 calc(var(--u) * -1);padding:0 var(--u) var(--u);outline:none;
+  scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#turns p,#turns pre{margin:0;color:var(--ink);font-size:14px;line-height:22px;white-space:pre-wrap;overflow-wrap:anywhere;
+  user-select:text;-webkit-user-select:text}
+.turn+.turn{margin-top:var(--inset)}
+#turns .asked{width:fit-content;max-width:85%;margin:0 0 var(--gap) auto;padding:5px var(--space);border-radius:16px;background:var(--field)}
+.thinking{display:flex;align-items:center;gap:var(--gap);min-height:24px;color:var(--muted);font-size:12px}
+.stopped .said{color:var(--muted)}
+#turns .failed .said{color:var(--danger)}
+.turn>:is(.file,.result){margin-top:var(--gap)}
+.turn .bar{display:flex;align-items:center;gap:var(--u)}
+.turn .file{min-width:0}
+.turn .file[aria-expanded=true]{font-weight:600}
+.turn .bar .round{width:32px;height:32px;flex:none}
+.peek{margin-top:var(--u);padding:var(--space);border-radius:12px;background:var(--field);max-height:200px;overflow:auto}
+#turns .peek pre{font:inherit;font-size:12px;line-height:18px}
+.peek img{display:block;max-width:100%;margin:auto;border-radius:8px}
+.choices{display:flex;flex-wrap:wrap;gap:var(--gap);margin-top:var(--space)}
+.choices button{min-height:36px;padding:var(--u) var(--space);border-radius:18px;text-align:left;font-weight:600;
+  color:var(--accent);background:var(--field);box-shadow:inset 0 1px var(--glint),0 0 0 .65px var(--line)}
+.choices button:hover{color:var(--on-primary);background:var(--primary)}
+#prompt[data-news]{opacity:1!important}
+#prompt[data-news]::after{content:"";position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;
+  background:#e9a54f;box-shadow:0 0 0 2px var(--paper)}
 #agents .row{min-height:40px}

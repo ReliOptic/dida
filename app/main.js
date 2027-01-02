@@ -10,6 +10,7 @@ import {signs,paintSign,reactionTo} from './sign.js'
 import {durationOf} from './animate.js'
 import {tap} from './feedback.js'
 import {icon} from './icons.js'
+import {conversation} from './conversation.js'
 
 const $=id=>document.getElementById(id)
 const mac=window.mac, pet=$('squirrel'), box=$('box'), stage=$('stage')
@@ -126,7 +127,7 @@ const titles={
   preferences:'Settings',appearance:'Size and opacity',drive:'Storage',behavior:'Character',schedule:'Daily brief',
   connections:'Auto-collect',connection:'Source',sourceForm:'Add a source',
   shareForm:'Add a link',brief:'Daily brief',make:'New folder',
-  migration:'Keep in a folder',account:'Account',agents:'Agent',answer:'Answer'
+  migration:'Keep in a folder',account:'Account',agents:'Agent',answer:'Dida'
 }
 const views=[...box.querySelectorAll('[data-page]')]
 const parents={
@@ -166,6 +167,7 @@ function render(next='home'){
   closeMenus()
   $('add').hidden=$('metadata').hidden=!home
   for(const el of $('moreMenu').querySelectorAll('[data-home]'))el.hidden=!home||!mac&&el.id!=='settings'
+  $('endTalk').hidden=page!=='answer'
   $('repair').hidden=true
   for(const el of views)el.hidden=el.id!==page
   $('issue').hidden=true
@@ -668,22 +670,6 @@ $('openAgents').onclick=()=>{
 mac?.onAgents(showAgents)
 if(mac)agentCommand('agents',{})
 
-function showAnswer({text,links=[],entries=[]}){
-  if(box.hidden)toggle(true)
-  render('answer')
-  $('answerText').textContent=text
-  const list=$('answerRows')
-  list.replaceChildren()
-  const add=(symbol,label,open)=>{
-    const row=item('button','','file')
-    row.append(icon(symbol),item('span',label),icon('original'))
-    row.title=label
-    row.onclick=open
-    list.append(row)
-  }
-  for(const entry of entries)add('file',entry.name,()=>run('openEntry',{id:entry.id}))
-  for(const {url,title} of links)add('link',title,()=>run('openLink',{url}))
-}
 $('openAppearance').onclick=()=>render('appearance')
 $('openCharacter').onclick=()=>render('behavior')
 $('openSchedule').onclick=()=>render('schedule')
@@ -738,62 +724,120 @@ $('make').onsubmit=e=>{
   else $('name').focus()
 }
 function bindPrompt(){
-  const form=$('prompt'),toggle=$('promptToggle'),field=$('promptText'),send=$('promptSend')
+  const form=$('prompt'),toggler=$('promptToggle'),field=$('promptText'),send=$('promptSend')
+  const talk=conversation($('turns'),{mac,open:run,choose:ask})
+  let asking=0,current,search
   form.hidden=false
   function expand(open){
     const label=open?'Hide the field':'Ask Dida'
-    toggle.replaceChildren(icon(open?'collapse':'prompt'))
-    toggle.setAttribute('aria-expanded',String(open))
-    toggle.setAttribute('aria-label',label)
-    toggle.title=label+' (⌘/)'
+    toggler.replaceChildren(icon(open?'collapse':'prompt'))
+    toggler.setAttribute('aria-expanded',String(open))
+    toggler.setAttribute('aria-label',label)
+    toggler.title=label+' (⌘/)'
     field.hidden=send.hidden=!open
     form.classList.toggle('expanded',open)
     mac.widget('prompt',open)
-    const target=open?field:toggle
+    if(open&&!talk.empty)show()
+    const target=open?field:toggler
     target.focus({preventScroll:true})
   }
-  toggle.onclick=()=>expand(field.hidden)
-  field.oninput=()=>{send.disabled=!field.value.trim()}
-  let asking=false,search
-  function working(on){
-    asking=on
-    form.classList.toggle('waiting',on)
-    field.readOnly=on
-    send.replaceChildren(icon(on?'stop':'send'))
-    send.setAttribute('aria-label',on?'Stop':'Send')
+  // The conversation unfolds beside Dida, and folds back to the one line.
+  const seen=()=>!box.hidden&&page==='answer'
+  function show(){
+    if(box.hidden)toggle(true)
+    if(page!=='answer')render('answer')
+    delete form.dataset.news
+    talk.follow()
+    field.focus({preventScroll:true})
+  }
+  function fold(){
+    if(seen())toggle(false)
+  }
+  function end(){
+    mac.command('agentForget')
+    talk.clear()
+    current=null
+    field.placeholder='Ask Dida'
+    delete form.dataset.news
+    fold()
+    expand(false)
+  }
+  toggler.onclick=()=>expand(field.hidden)
+  field.onfocus=()=>{if(!talk.empty&&!seen())show()}
+  function offer(){
+    const stop=asking&&!field.value.trim()
+    send.replaceChildren(icon(stop?'stop':'send'))
+    send.setAttribute('aria-label',stop?'Stop':'Send')
+    send.disabled=!asking&&!field.value.trim()
+  }
+  field.oninput=offer
+  function working(){
+    form.classList.toggle('waiting',!!asking)
+    offer()
     clearInterval(search)
-    if(!on)return dida.stop?.()
+    if(!asking)return dida.stop?.()
     // Dida looks around until the answer arrives.
     const look=()=>{if(!holding&&!grab)dida.act('scout')}
     look()
     search=setInterval(look,durationOf.scout*1000)
   }
-  form.onsubmit=async e=>{
-    e.preventDefault()
-    if(asking)return mac.command('agentCancel',{id:'ask'})
-    const text=field.value.trim()
-    if(field.hidden||!text)return
-    working(true)
-    const result=await mac.command('ask',{text})
-    working(false)
-    if(!result)return field.focus()
-    if(result.error)return error(Error(result.error))
-    field.value=''
-    send.disabled=true
-    dida.act('happy')
-    if(!result.links.length&&!result.entries.length&&result.text.length<28){
-      message(result.text,3600)
-      return field.focus()
+  async function ask(text){
+    // Without an agent Dida only looks through the archive. Unfold for finds.
+    const quick=agents.id==='dida'&&talk.empty
+    const turn=talk.add(text)
+    current=turn
+    if(!quick)show()
+    asking++
+    working()
+    const result=await mac.command('ask',{text,id:turn.id})
+    asking--
+    working()
+    if(current!==turn)return turn.stop()
+    if(!result)return turn.stop()
+    if(result.error)turn.fail(result.error,()=>ask(text))
+    else{
+      turn.finish(result)
+      dida.act('happy')
+      field.placeholder=result.choices.length?'Or say it your way':'Reply'
+      if(quick&&!result.links.length&&!result.entries.length&&!result.choices.length){
+        message(result.text,3600)
+        talk.clear()
+        field.placeholder='Ask Dida'
+        return field.focus()
+      }
     }
-    showAnswer(result)
+    if(quick)return show()
+    if(seen()&&document.hasFocus())return
+    // Nobody was watching. The line under Dida keeps a mark until it is read.
+    if(!seen())form.dataset.news=''
+    message((result.error||result.text).split('\n')[0]||result.entries[0]?.name||'Your turn',6000)
   }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const text=field.value.trim()
+    if(field.hidden)return
+    if(!text){
+      if(asking)mac.command('agentCancel',{id:'ask'})
+      return
+    }
+    field.value=''
+    offer()
+    ask(text)
+  }
+  $('endTalk').onclick=end
+  // Turning to something else folds the conversation. It goes on meanwhile.
+  window.addEventListener('blur',()=>{
+    fold()
+    document.activeElement?.blur()
+  })
   window.addEventListener('keydown',e=>{
     if(e.isComposing)return
     if((e.metaKey||e.ctrlKey)&&e.key==='/'){
       e.preventDefault()
       expand(field.hidden)
-    }else if(e.key==='Escape'&&form.contains(e.target)&&!field.hidden){
+    }else if(e.key==='Escape'&&!box.querySelector('.menu:not([hidden])')&&(seen()||form.contains(e.target)&&!field.hidden)){
       e.preventDefault()
+      fold()
       expand(false)
     }
   })

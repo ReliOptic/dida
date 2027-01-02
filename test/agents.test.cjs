@@ -9,6 +9,7 @@ const {Agents,execute,mask}=require('../desktop/agents.cjs')
 const {Assistant,takeFiles}=require('../desktop/assistant.cjs')
 const {Service}=require('../desktop/service.cjs')
 const {Tiffin}=require('../desktop/tiffin.cjs')
+const {read}=require('../app/talk.js')
 const {dayOf,sharedNote,validateDailyBrief}=require('../app/archive.js')
 
 // Stand-ins speak each tool's documented output format. They log their
@@ -43,8 +44,8 @@ test('Each tool gets only the permissions that are switched on, and its answer i
       log(fs.readFileSync(0,'utf8'))
       console.log(JSON.stringify({type:'item.completed',item:{type:'reasoning',text:'x'}}))
       console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'from Codex'}}))`,
-    gemini:`log(fs.readFileSync(args[args.indexOf('--policy')+1],'utf8'));console.log(JSON.stringify({response:'from Gemini'}))`,
-    grok:`if(args[0]==='models')console.log('grok-4');else{log(fs.readFileSync(args[args.indexOf('--prompt-file')+1],'utf8'));console.log(JSON.stringify({text:'from Grok',is_error:false}))}`
+    gemini:`log(fs.readFileSync(args[args.indexOf('--policy')+1],'utf8'));for(const content of ['from ','Gemini'])console.log(JSON.stringify({type:'message',role:'assistant',content,delta:true}));console.log(JSON.stringify({type:'result',status:'success'}))`,
+    grok:`if(args[0]==='models')console.log('grok-4');else{log(fs.readFileSync(args[args.indexOf('--prompt-file')+1],'utf8'));console.log(JSON.stringify({type:'text',data:'Let me look.'}));console.log(JSON.stringify({type:'tool_call',toolName:'read_file'}));for(const data of ['from ','Grok'])console.log(JSON.stringify({type:'text',data}));console.log(JSON.stringify({type:'end',stopReason:'end_turn'}))}`
   })
   await agents.detect()
   const states=Object.fromEntries(agents.status().presets.map(x=>[x.id,x.state]))
@@ -93,6 +94,50 @@ test('Requests run one at a time, recover from a crash, and stop on cancel or ti
   assert(Date.now()-start<2500)
   assert.equal(await agents.run('after'),'ok')
   assert.equal(agents.status().asking,false)
+})
+
+test('A conversation streams, asks back with choices, and is remembered until it is ended',async t=>{
+  const {agents,assistant,library,calls}=await setup(t,{claude:`
+    if(args[0]==='auth'){console.log('{"loggedIn":true}');process.exit()}
+    const input=fs.readFileSync(0,'utf8'),request=input.slice(input.lastIndexOf('Request: ')+9);log(request+'|'+input)
+    const event=event=>process.stdout.write(JSON.stringify({type:'stream_event',event,parent_tool_use_id:null})+'\\n')
+    const delta=text=>event({type:'content_block_delta',delta:{type:'text_delta',text}})
+    event({type:'message_start'});delta('Looking through the archive.')
+    event({type:'message_start'})
+    if(request==='long'){delta('The first half');setTimeout(()=>{},30000)}
+    else{
+      const parts=['Which ','one?\\n\`\`\`cho','ices\\n- Shorter\\n- Longer\\n\`\`\`']
+      // Half of a line now, the rest later.
+      parts.forEach((text,i)=>setTimeout(()=>delta(text),80*i))
+      setTimeout(()=>console.log(JSON.stringify({type:'result',is_error:false,result:parts.join('')})),240)
+    }`})
+  await agents.detect()
+  await agents.configure({id:'claude'})
+  const seen=[]
+  const first=await assistant.ask('Draft a note',{onText:x=>seen.push(x)})
+  assert(seen.includes('Which '),'the answer arrives in parts')
+  assert.deepEqual([first.text,first.choices],['Which one?',['Shorter','Longer']])
+  for(const raw of seen)assert.doesNotMatch(read(raw).text,/`|choices/)
+  // Words added while an answer is being written stop it and build on it.
+  const stopped=assistant.ask('long').catch(e=>e.name)
+  while(!assistant.turns.at(-1).answer.includes('half'))await new Promise(r=>setTimeout(r,20))
+  const next=await assistant.ask('Shorter')
+  assert.equal(await stopped,'AbortError')
+  assert.equal(next.text,'Which one?')
+  const inputs=(await calls('claude')).map(x=>x.input)
+  const last=inputs.at(-1)
+  assert.match(last,/"from":"person","text":"Draft a note"/)
+  assert.match(last,/"from":"you","text":"Which one\?\\nShorter\\nLonger"/)
+  assert.match(last,/"text":"The first half","stopped":true/)
+  assert.doesNotMatch(inputs[0],/Conversation so far/)
+  // Ended means gone: nothing in the next request, nothing on disk.
+  assistant.forget()
+  await assistant.ask('Hello')
+  assert.doesNotMatch((await calls('claude')).at(-1).input,/Conversation so far|Draft a note/)
+  assert.doesNotMatch(JSON.stringify(library.data),/Draft a note|first half/)
+  // Only the last of several quick messages is answered.
+  const quick=await Promise.allSettled(['a','b','c'].map(x=>assistant.ask(x)))
+  assert.deepEqual(quick.map(x=>x.status),['rejected','rejected','fulfilled'])
 })
 
 test('A failed sign-in is reported without exposing anything the tool printed',async t=>{

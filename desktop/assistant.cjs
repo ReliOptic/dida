@@ -4,6 +4,7 @@ const os=require('node:os')
 const path=require('node:path')
 const {briefFor,dayOf,savedDay,linkInfo,sharedNote,groupOf}=require('../app/archive.js')
 const {count,join,valid}=require('../app/files.js')
+const {read,manners,making,recall}=require('../app/talk.js')
 
 // The skill every connected agent receives with a request.
 const skill=`You are Dida, a squirrel who looks after the photos, files and links a person collects.
@@ -12,8 +13,6 @@ const skill=`You are Dida, a squirrel who looks after the photos, files and link
 - Say only what you have checked, and say so when you do not know. Never repeat passwords or tokens.
 - Reply in the language of the request, with the result alone, short and in plain text. No process, tool names, greetings, heading marks or tables.`
 
-const clean=text=>text.replace(/^#{1,6}\s+/gm,'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g,'$1 $2')
-  .replace(/\n{3,}/g,'\n\n').trim()
 const web=/https:\/\/[^\s<>"'`)\]]+/g
 
 function links(text){
@@ -29,20 +28,21 @@ function links(text){
 
 // Agents never write to disk. They return text files, and Dida files them
 // through the same path as a drop, including duplicate checks and Drive.
-function takeFiles(text){
-  const files=[]
-  const rest=text.replace(/^```file:([^\n`]+)\n([\s\S]*?)^```[ \t]*$/gm,(_,raw,body)=>{
-    const name=raw.trim()
-    if(!valid(name)||!/\.(md|txt|csv|html|json)$/i.test(name)||files.length>=5||body.length>1e6)return ''
-    files.push({name,body})
-    return ''
-  })
-  return {text:rest,files}
+function takeFiles(raw){
+  const {files,...rest}=read(raw)
+  return {...rest,files:files.filter(x=>valid(x.name)&&/\.(md|txt|csv|html|json)$/i.test(x.name)&&x.body.length<=1e6).slice(0,5)}
 }
 
 class Assistant {
   constructor(library,agents,enqueue){
     Object.assign(this,{library,agents,enqueue})
+    this.forget()
+  }
+  // The conversation lives here, in memory, until the person ends it or quits.
+  forget(){
+    this.turns=[]
+    this.latest=null
+    this.agents.cancel?.('ask')
   }
   entries(){
     const {items,remoteItems}=this.library
@@ -53,40 +53,65 @@ class Assistant {
       kind:groupOf(entry),from:entry.source,url:entry.url,
       path:this.agents.settings.read&&entry.parent!==undefined?join(entry.parent,entry.name):undefined})
   }
-  ask(raw){
-    const prompt=String(raw||'').trim().slice(0,500)
+  // Something said while an answer is being written stops that answer. What was
+  // already written stays in the conversation, so the next answer builds on it.
+  ask(raw,{onText}={}){
+    const prompt=String(raw||'').trim().slice(0,2000)
     if(!prompt)throw Error('Type something to ask.')
-    return this.agents.job('ask',async signal=>{
-      const shared=links(prompt)
-      let saved=0
-      for(const {url} of shared){
-        if(await this.enqueue(()=>this.library.note(sharedNote({url}),'',false)))saved++
+    const turns=this.turns,turn={person:prompt,answer:''},earlier=this.talking
+    turns.push(turn)
+    this.latest=turn
+    this.agents.cancel('ask')
+    const talking=(async()=>{
+      await earlier?.catch(()=>{})
+      if(this.latest!==turn)throw new DOMException('Cancelled','AbortError')
+      try{
+        const result=await this.agents.job('ask',signal=>this.answer(prompt,turns.slice(0,-1),{signal,onText:raw=>{
+          turn.answer=read(raw).text
+          onText?.(raw)
+        }}))
+        turn.answer=[result.text,...result.choices,...result.entries.map(x=>x.name)].join('\n')
+        return result
+      }catch(e){
+        if(e.name==='AbortError')turn.stopped=true
+        else turns.splice(turns.indexOf(turn),1)
+        throw e
       }
-      const question=prompt.replace(web,' ').trim()
-      if(!question)return {text:saved?'Link saved':'You already have that link',links:[],entries:[],files:0}
-      if(this.agents.settings.id==='dida')return this.search(question,signal)
-      const recent=this.entries().sort((a,b)=>(savedDay(b)||'').localeCompare(savedDay(a)||'')).slice(0,80)
-      const rules=this.agents.settings.files?
-        '- Only when asked to make a document or file, put its contents in a block that starts with ```file:name.md and ends with ```. Dida files it.':
-        '- You cannot make files.'
-      const answer=await this.agents.run([skill,rules,'','Today: '+dayOf(),'Archive:',...recent.map(x=>this.describe(x)),
-        '','Request: '+prompt].join('\n'),{signal})
-      const {text,files}=takeFiles(answer)
-      const made=[]
-      if(files.length&&this.agents.settings.files){
-        const dir=await fs.mkdtemp(path.join(os.tmpdir(),'dida-file-'))
-        try{
-          for(const {name,body} of files){
-            const file=path.join(dir,name)
-            await fs.writeFile(file,body,{mode:0o600})
-            if(await this.enqueue(()=>this.library.ingest('',file,false)))made.push(this.library.items.at(-1))
+    })()
+    this.talking=talking
+    return talking
+  }
+  async answer(prompt,before,{signal,onText}){
+    const shared=links(prompt)
+    let saved=0
+    for(const {url} of shared){
+      if(await this.enqueue(()=>this.library.note(sharedNote({url}),'',false)))saved++
+    }
+    const question=prompt.replace(web,' ').trim()
+    if(!question)return {text:saved?'Link saved':'You already have that link',links:[],entries:[],choices:[],files:0}
+    if(this.agents.settings.id==='dida')return this.search(question,signal)
+    const recent=this.entries().sort((a,b)=>(savedDay(b)||'').localeCompare(savedDay(a)||'')).slice(0,80)
+    const earlier=recall(before)
+    const answer=await this.agents.run([skill,manners,this.agents.settings.files?making:'- You cannot make files.','','Today: '+dayOf(),
+      'Archive:',...recent.map(x=>this.describe(x)),...(earlier.length?['','Conversation so far:',...earlier]:[]),
+      '','Request: '+prompt].join('\n'),{signal,onText})
+    const {text:body,files,choices}=takeFiles(answer)
+    const made=[]
+    if(files.length&&this.agents.settings.files){
+      const dir=await fs.mkdtemp(path.join(os.tmpdir(),'dida-file-'))
+      try{
+        for(const {name,body} of files){
+          const file=path.join(dir,name)
+          await fs.writeFile(file,body,{mode:0o600})
+          if(await this.enqueue(()=>this.library.ingest('',file,false))){
+            const {id,name}=this.library.items.at(-1)
+            made.push({id,name,text:body.trim().slice(0,2000)})
           }
-        }finally{await fs.rm(dir,{recursive:true,force:true})}
-      }
-      const body=clean(text)
-      return {text:body||(made.length?'File saved':'The answer was empty'),links:links(body).slice(0,4),
-        entries:[...made,...recent.filter(x=>body.includes(x.name))].slice(0,5).map(({id,name})=>({id,name})),files:made.length}
-    })
+        }
+      }finally{await fs.rm(dir,{recursive:true,force:true})}
+    }
+    return {text:body||(made.length?'File saved':choices.length?'':'The answer was empty'),links:links(body).slice(0,4),choices,
+      entries:[...made,...recent.filter(x=>body.includes(x.name)).map(({id,name})=>({id,name}))].slice(0,5),files:made.length}
   }
   // Without an agent: names and notes already on this Mac, then shared works.
   async search(question,signal){
@@ -103,7 +128,7 @@ class Assistant {
       return []
     })
     const text=[entries.length?count(entries.length,'match')+' in your archive':'',works.length?count(works.length,'shared work'):''].filter(Boolean).join(', ')
-    return {text:text||'Nothing matched',entries,links:works,files:0}
+    return {text:text||'Nothing matched',entries,links:works,choices:[],files:0}
   }
   // Improve wording only. Titles, links and counts always come from Dida.
   async enrich(day,{signal}={}){
@@ -135,4 +160,4 @@ class Assistant {
     return true
   }
 }
-module.exports={Assistant,takeFiles,clean,links}
+module.exports={Assistant,takeFiles,links}

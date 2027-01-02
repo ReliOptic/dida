@@ -36,11 +36,13 @@ try{
           return wait('finishLogin')
         }
         if(name==='agentOptions')Object.assign(agents,args)
+        if(name==='agentForget')window.forgotten=true
         if(name.startsWith('agent'))return structuredClone(agents)
-        if(name==='ask'){window.asked=args.text;return wait('answer')}
+        if(name==='ask'){(window.asked??=[]).push(args);return wait('answer'+args.id)}
+        if(name==='peek')return {text:'# Meeting notes\nThe beta opens January 20.'}
         return structuredClone(status)
       },
-      widget(kind,value){if(kind==='surface')window.frameSent=value},onError(){},onAgents(){},onBrief(){},onFound(){},onNearby(){},
+      widget(kind,value){if(kind==='surface')window.frameSent=value},onError(){},onAnswer(f){window.part=f},onAgents(){},onBrief(){},onFound(){},onNearby(){},
       onPosition(f){window.reposition=f;f(position)},
       onUpdate(f){window.refresh=patch=>f(structuredClone(Object.assign(status,patch)))}
     }
@@ -190,19 +192,64 @@ try{
   await escape()
   await escape()
   await page.click('#promptToggle')
-  await page.fill('#promptText','Summarize the meeting')
-  await page.click('#promptSend')
-  assert.equal(await page.getAttribute('#promptSend','aria-label'),'Stop')
-  assert(await page.isVisible('#home'))
-  await page.evaluate(()=>window.answer({text:'The beta opens January 20. Icon signing is still open.\nThe design team owns it.',
-    links:[{url:'https://example.org/',title:'example.org'}],entries:[{id:'1',name:'Meeting notes.txt'}],files:0}))
+  // The conversation unfolds beside Dida and streams there.
+  const say=async words=>{
+    await page.fill('#promptText',words)
+    await page.keyboard.press('Enter')
+  }
+  const said=()=>page.locator('.turn:last-child .said').textContent()
+  await say('Summarize the meeting')
   await page.waitForSelector('#answer:not([hidden])')
   assert.equal(await page.inputValue('#promptText'),'')
-  assert.equal(await page.locator('#answerRows button').count(),2)
-  await check('answer')
+  assert.equal(await page.getAttribute('#promptSend','aria-label'),'Stop')
+  await check('talk-thinking')
+  await page.evaluate(()=>window.part({id:1,raw:'Which mee'}))
+  assert.equal(await said(),'Which mee')
+  await page.evaluate(()=>window.part({id:1,raw:'Which meeting?\n```choices\n- Mon'}))
+  assert.equal(await said(),'Which meeting?')
+  await page.evaluate(()=>window.answer1({text:'Which meeting?',choices:['Monday, beta plan','Thursday, icons','Both'],links:[],entries:[],files:0}))
+  await page.waitForSelector('.choices')
+  await check('talk-choices')
+  // One click answers it. The choices leave with the turn they belong to.
+  await page.click('.choices button')
+  assert.equal(await page.evaluate(()=>window.asked.at(-1).text),'Monday, beta plan')
+  assert.equal(await page.locator('.choices').count(),0)
+  await page.evaluate(()=>window.part({id:2,raw:'The beta opens January 20.'}))
+  // Words typed while it answers send at once. What was written stays.
+  await page.fill('#promptText','Who owns icons?')
+  assert.equal(await page.getAttribute('#promptSend','aria-label'),'Send')
+  await page.keyboard.press('Enter')
+  await page.evaluate(()=>window.answer2(null))
+  await page.waitForSelector('.turn:nth-child(2).stopped')
+  await page.evaluate(()=>window.answer3({text:'The design team owns them. Signing is still open.',choices:[],
+    links:[{url:'https://example.org/',title:'example.org'}],entries:[{id:'1',name:'Meeting notes.txt'}],files:0}))
+  await page.click('.turn:last-child .bar .file')
+  await page.waitForSelector('.peek pre')
+  await check('talk-result')
+  // Something else comes up. The answer waits behind a mark on the one line.
+  await say('And the budget?')
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  assert(await page.isHidden('#box'))
+  await page.evaluate(()=>window.answer4({text:'No budget in your notes.',choices:[],links:[],entries:[],files:0}))
+  await page.waitForSelector('#prompt[data-news]')
+  assert.equal(await page.textContent('#notice'),'No budget in your notes.')
+  await page.screenshot({path:'test-results/ui-talk-news.png',omitBackground:true})
   await page.click('#promptToggle')
-  await page.click('#heading')
-  await escape()
+  await page.click('#promptToggle')
+  assert(await page.isVisible('#answer'))
+  assert.equal(await page.locator('#prompt[data-news]').count(),0)
+  await say('Once more')
+  await page.evaluate(()=>window.answer5({error:'Claude took too long. Try again.'}))
+  await page.click('.failed .file')
+  await page.evaluate(()=>window.answer6({text:'Done.',choices:[],links:[],entries:[],files:0}))
+  await page.waitForFunction(()=>document.querySelector('.turn:last-child .said').textContent==='Done.')
+  assert.equal(await page.locator('.turn.failed').count(),0)
+  await page.click('#endTalk')
+  assert(await page.isHidden('#box'))
+  assert(await page.isHidden('#promptText'))
+  assert.equal(await page.locator('.turn').count(),0)
+  assert(await page.evaluate(()=>window.forgotten))
+  await click('squirrel')
   await click('settings')
   await click('prefsStorage')
   const cloud={email:'user@example.com',rootId:'root',error:''}

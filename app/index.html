@@ -35,6 +35,7 @@
         </div>
         <button id="add" class="round" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu" data-icon="plus"></button>
         <button id="more" class="round" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" data-icon="more"></button>
+        <button id="endTalk" class="round" aria-label="End conversation" title="End conversation" data-icon="close" hidden></button>
         <div id="addMenu" class="menu" role="menu" aria-label="Add" hidden>
           <button id="pick" role="menuitem" data-icon="file">Files…</button>
           <button id="oneLink" role="menuitem" data-icon="link">Link</button>
@@ -225,8 +226,7 @@
         </div>
       </section>
       <section id="answer" data-page hidden>
-        <p id="answerText"></p>
-        <div id="answerRows"></div>
+        <div id="turns" role="log" aria-label="Conversation" tabindex="0"></div>
       </section>
       <form id="make" data-page hidden>
         <input id="name" required autocomplete="off" maxlength="100" placeholder="Folder name" aria-label="Folder name">

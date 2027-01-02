@@ -1,4 +1,4 @@
-const {app,BrowserWindow,dialog,ipcMain,screen,shell,Menu}=require('electron')
+const {app,BrowserWindow,dialog,ipcMain,nativeImage,screen,shell,Menu}=require('electron')
 const fs=require('node:fs')
 const path=require('node:path')
 const {original}=require('./forage.cjs')
@@ -147,7 +147,33 @@ const independent={
     await agents.check('dida')
     return agents.status()
   },
-  ask:({text})=>assistant.ask(text),
+  ask({text,id}){
+    // The answer so far, a few times a second at most.
+    let raw,timer
+    const send=()=>{
+      timer=null
+      if(!win.isDestroyed())win.webContents.send('answer',{id,raw})
+    }
+    return assistant.ask(text,{onText:next=>{raw=next;timer??=setTimeout(send,60)}}).finally(()=>clearTimeout(timer))
+  },
+  // A look inside something the conversation mentions.
+  async peek({id}){
+    const entry=library.items.find(x=>x.id===id&&!x.folder)
+    if(!entry)return {}
+    if(entry.url)return {text:[entry.excerpt,entry.url].filter(Boolean).join('\n\n')}
+    const file=await library.location(id)
+    if(/\.(md|txt|csv|json|html)$/i.test(entry.name)){
+      const handle=await fs.promises.open(file)
+      try{
+        const {buffer,bytesRead}=await handle.read(Buffer.alloc(8000),0,8000,0)
+        return {text:new TextDecoder().decode(buffer.subarray(0,bytesRead),{stream:true})}
+      }finally{await handle.close()}
+    }
+    // The system draws the picture, so documents and videos have one too.
+    const image=await nativeImage.createThumbnailFromPath(file,{width:560,height:400}).catch(()=>null)
+    return image&&!image.isEmpty()?{image:image.toDataURL()}:{}
+  },
+  async agentForget(){assistant.forget();return agents.status()},
   async google(){
     if(connecting)return connecting.abort()
     connecting=new AbortController()
