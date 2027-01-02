@@ -184,3 +184,21 @@ button.row:active{background:var(--well)}
   .macwindow{overflow-x:auto}
   .rate .device{width:100%}
 }
+
+/* The web page, and the browser it is shown in. */
+.browser{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--edge);border-radius:16px;background:var(--ground);box-shadow:var(--shadow);container-type:inline-size}
+.browserbar{display:flex;align-items:center;justify-content:space-between;gap:16px;height:44px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--edge)}
+.browserbar i{width:12px;height:12px;border-radius:50%;background:var(--well);box-shadow:inset 0 0 0 1px var(--edge)}
+.webpage{display:flex;gap:32px;padding:32px;transition:background-color .15s}
+.webpage[data-over]{background:var(--well)}
+.webside{display:flex;flex-direction:column;gap:12px;width:232px;flex-shrink:0}
+.webcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.webopen{width:min(560px,calc(100vw - 32px));margin:auto;padding:24px;border:1px solid var(--edge);border-radius:24px;background:var(--ground);color:var(--ink)}
+.webopen::backdrop{background:rgb(0 0 0/.4)}
+@container(min-width:720.1px){.websaid{min-height:56px}}
+@container(max-width:720px){
+  .webcards{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .webpage{flex-direction:column;gap:16px;padding:16px}
+  .webside{width:100%}
+  .webdays>:is(:nth-child(-n+3),:nth-last-child(-n+3)){display:none}
+}

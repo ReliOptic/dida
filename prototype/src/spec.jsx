@@ -4,6 +4,7 @@ import {fileGroup,groupOf,recordInfo} from 'product/archive.js'
 import {kind,reactionTo,signs} from 'product/sign.js'
 import {GlassActionButton,GlassButton,GlassTabs} from '@/components/liquid-glass'
 import {stepSpring} from '@/components/liquid-glass/engine'
+import {contract} from './contract'
 import {decisions,haptics,screens,springs,states} from './data'
 import {agenda,cardFor,choose,medium,useStore} from './store'
 import {extension,fileOf,samples} from './files'
@@ -46,16 +47,17 @@ const heads={drop:['확장자','샘플','MIME','팻말','분류','미리보기',
 const dropRow=r=>[r.ext,r.name,r.mime,r.sign,r.group,r.see,r.move,r.now,r.next]
 const titleOf=id=>screens.find(s=>s.id===id).title
 export async function document_(){
-  return ['# Dida 스펙 시드','','시제품(`prototype/`)이 제품 함수와 실제 파일로 계산한 표입니다. `npm run spec`으로 다시 만듭니다. 손으로 고치지 마세요.','','## 놓은 파일의 처리','',md(heads.drop,(await matrix()).map(dropRow)),'## iPhone 화면','',md(heads.screen,screens.map(s=>[s.title,s.is==='now'?'있음':'제안',s.via,s.say,s.kit.join(', ')||'–',s.native])),'## 상태','',md(heads.state,states.map(s=>[titleOf(s.id),s.empty,s.loading,s.error,s.offline])),'## 유리 컴포넌트와 SwiftUI','',md(heads.part,parts),'## 스프링','','원본은 `bilalgursen/liquid-glass`의 상수이고 `response = 2π / omega`, `dampingFraction = zeta`로 옮겼습니다.','',md(heads.spring,springs.map(s=>[s.title,s.where,s.from,s.response,s.damping])),'## 햅틱','',md(heads.haptic,Object.values(haptics).map(h=>[h.title,h.when,h.events.map(e=>e.join(' · ')).join(', ')])),agenda().replace('# Dida 스펙 세션 안건','## 정할 것')].join('\n')
+  return ['# Dida 스펙 시드','','시제품(`prototype/`)이 제품 함수와 실제 파일로 계산한 표입니다. `npm run spec`으로 다시 만듭니다. 손으로 고치지 마세요.','',...contract.flatMap(c=>['## '+c.title,'',c.note,'',md(c.head,c.rows)]),'## 놓은 파일의 처리','',md(heads.drop,(await matrix()).map(dropRow)),'## iPhone 화면','',md(heads.screen,screens.map(s=>[s.title,s.is==='now'?'있음':'제안',s.via,s.say,s.kit.join(', ')||'–',s.native])),'## 상태','',md(heads.state,states.map(s=>[titleOf(s.id),s.empty,s.loading,s.error,s.offline])),'## 유리 컴포넌트와 SwiftUI','',md(heads.part,parts),'## 스프링','','원본은 `bilalgursen/liquid-glass`의 상수이고 `response = 2π / omega`, `dampingFraction = zeta`로 옮겼습니다.','',md(heads.spring,springs.map(s=>[s.title,s.where,s.from,s.response,s.damping])),'## 햅틱','',md(heads.haptic,Object.values(haptics).map(h=>[h.title,h.when,h.events.map(e=>e.join(' · ')).join(', ')])),agenda().replace('# Dida 스펙 세션 안건','## 정할 것')].join('\n')
 }
 
 export function Spec({go}){
   const s=useStore(),[tab,setTab]=useState('open'),[list,setList]=useState([])
   useEffect(()=>{matrix().then(setList);window.didaSpec=document_},[])
   return <main className="view mx-auto flex max-w-[1120px] flex-col gap-4 px-4 pb-16">
-    <div className="-mx-4 overflow-x-auto px-4 pt-4 pb-3"><GlassTabs aria-label="스펙" options={[['open','정할 것'],['drop','확장자'],['state','상태'],['part','컴포넌트'],['feel','움직임과 햅틱']].map(([value,label])=>({value,label}))} value={tab} onValueChange={setTab}/></div>
+    <div className="-mx-4 overflow-x-auto px-4 pt-4 pb-3"><GlassTabs aria-label="스펙" options={[['open','정할 것'],['do','구현 계약'],['drop','확장자'],['state','상태'],['part','컴포넌트'],['feel','움직임과 햅틱']].map(([value,label])=>({value,label}))} value={tab} onValueChange={setTab}/></div>
     {tab==='open'&&<><div className="flex flex-wrap items-center justify-between gap-4"><h1 className="text-[28px] leading-9 font-semibold">스펙 세션에서 정할 {decisions.length}가지</h1><GlassActionButton pendingLabel="복사 중" successLabel="복사함" errorLabel="복사 못 함" resetAfter={1800} onAction={()=>navigator.clipboard.writeText(agenda())}>안건 복사</GlassActionButton></div>
       <div className="grid gap-4 md:grid-cols-2">{decisions.map(d=><section key={d.id} className="panel flex flex-col p-5"><div className="flex min-h-8 items-start justify-between gap-4"><h2 className="text-[16px] leading-6 font-semibold">{d.ask}</h2>{d.see&&<button onClick={()=>go(d.see)} className="-my-2 -mr-2 h-11 shrink-0 px-2 font-semibold text-pine">화면 열기</button>}</div><p className="mt-1 mb-4 text-soft">{d.why}</p><div role="radiogroup" aria-label={d.ask} className="flex flex-col gap-1">{d.options.map((o,i)=><label key={o} className={'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 has-focus-visible:outline-2 '+(s.choices[d.id]===i?'bg-well font-medium':'hover:bg-well/50')}><input type="radio" name={d.id} checked={s.choices[d.id]===i} onChange={()=>choose(d.id,i)} className="size-4 accent-[var(--action)]"/>{o}</label>)}</div></section>)}</div></>}
+    {tab==='do'&&contract.map(c=><section key={c.id} id={'do-'+c.id} className="pt-4"><h2 className="text-[20px] leading-7 font-semibold">{c.title}</h2><p className="mt-1 mb-4 max-w-[72ch] text-soft">{c.note}</p><Table head={c.head} body={c.rows} wide={c.head.length>5?'min-w-[1080px]':undefined}/></section>)}
     {tab==='drop'&&<Table head={heads.drop} body={list.map(r=>{const c=dropRow(r);if(r.now!==r.next)c[8]=<b className="font-semibold text-pine">{r.next}</b>;return c})} wide="min-w-[1040px]"/>}
     {tab==='state'&&<Table head={heads.state} body={states.map(x=>[<button className="h-8 font-semibold text-pine" onClick={()=>go(x.id)}>{titleOf(x.id)}</button>,x.empty,x.loading,x.error,x.offline])} wide="min-w-[960px]"/>}
     {tab==='part'&&<Table head={heads.part} body={parts}/>}

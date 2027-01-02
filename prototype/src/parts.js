@@ -155,6 +155,9 @@ const n=(id,name,at,rec,why,more)=>part('new-'+id,name,at,'',rec,why,more)
 const phoneNext=[
   {id:'connect',title:'Drive 연결',parts:[n('tree','날짜별 묶음','[data-part=days]',I,'무엇이 생기는지 모양으로 안다'),n('connect','연결 버튼과 나중에','.device .screen>button, .screen>[data-slot], .screen button',I,'건너뛸 수 있다')]},
   {id:'photos',title:'사진',parts:[n('gear','설정 버튼','[data-part=menu]',O,'점 셋을 대신한다'),n('tabs','탭 셋','[aria-label=Tabs]',O,'Library 탭이 늘어난다'),n('merge','물방울 저장 버튼','[data-part=save]',I,'저장이 끝난 것을 모양으로 안다')]},
+  {id:'brief',title:'오늘과 일정',parts:[n('plan','오늘 일정','[data-part=plan]',O,'다음 일정이 먼저 펼쳐지고 맞는 파일이 옆에 있다')]},
+  {id:'ahead',title:'앞날',parts:[n('ahead','옅은 날짜 띠','[data-part=strip]',O,'멀수록 옅어진다')]},
+  {id:'event',title:'일정 하나',parts:[n('ev-todo','가기 전에','[data-group=Before]',O,'할 것만 짧게'),n('ev-ready','준비된 파일','[data-group=Ready]',O,'저장해 둔 것이 따라온다')]},
   {id:'library',title:'라이브러리',parts:[n('lib-search','돋보기','[aria-label=Search]',I,'날짜를 몰라도 찾는다'),n('lib-kinds','종류 탭','[aria-label=Type]',I,'렌즈가 미끄러진다'),n('lib-filter','필터 버튼','[aria-label^=Filter]',I,'켜지면 색이 바뀐다'),n('lib-list','날짜별 목록','.scroll section .group',I,'작은 그림으로 구분한다')]},
   {id:'search',title:'검색',parts:[n('search','물방울 검색','[data-part=search]',I,'갈래가 돋아난다')]},
   {id:'filter',title:'필터',parts:[n('when','기간','[aria-label=When]',I,'세 가지면 충분하다'),n('from','출처','[role=dialog] .group',O,'다섯 줄이 길다'),n('show','결과 보기 버튼','[role=dialog] .mt-6',I,'몇 개인지 먼저 보인다')]},
@@ -162,14 +165,21 @@ const phoneNext=[
   {id:'settings',title:'설정',parts:[n('set-acc','Drive 타일','[data-group=Drive]',I,'상태가 한 줄에 보인다'),n('set-files','내 파일 묶음','[data-group="Your files"]',I,'로고를 누르면 바로 켜지고 꺼진다'),n('set-phone','이 iPhone 묶음','[data-group="This iPhone"]',I,'지금 값이 보인다'),n('set-dida','Dida 묶음','[data-group=Dida]',O,'자주 쓰지 않는다')]},
   {id:'account',title:'계정과 폴더',parts:[n('acc-drive','계정 상태','[data-group="Google Drive"]',I,'끊기면 고치는 줄이 나온다'),n('acc-folder','폴더와 용량','[data-group=Folder]',I,'볼 수 있는 범위를 말해 준다'),n('acc-off','연결 끊기 줄','.group:has(.text-warn.justify-center)',I,'맨 아래 혼자 있다')]},
   {id:'disconnect',title:'연결 끊기',parts:[n('off-what','남는 것과 멈추는 것','[role=dialog] .group',I,'네 줄로 안심시킨다'),n('off-slide','밀어서 끊기','[role=dialog] .pt-6',I,'실수로 끊기지 않는다')]},
-  {id:'agents',title:'에이전트와 출처',parts:[n('ag-who','폴더를 읽는 에이전트','[data-group="Who reads your folder"]',I,'네 줄로 비교된다'),n('ag-src','자동 수집 스위치','[data-group="Collected for you"]',O,'Mac이 켜져야 반영된다')]},
+  {id:'agents',title:'에이전트',parts:[n('ag-who','폴더를 읽는 에이전트','[data-group="Who reads your folder"]',I,'네 줄로 비교된다'),n('ag-web','웹으로 들어온 에이전트','[data-group="Signed in on the web"]',O,'누가 들어와 있는지 보이고 바로 내보낸다')]},
+  {id:'pair',title:'에이전트 들이기',parts:[n('pair','번호 맞추기','[data-part=pair]',O,'비밀번호를 건네지 않는다')]},
+  {id:'collect',title:'모으기',parts:[n('col-phone','이 iPhone','[data-group="This iPhone"]',O,'이 기기 것만 앞에 있다')]},
+  {id:'macs',title:'내 Mac',parts:[n('ag-src','자동 수집 스위치','[data-group="Collects while awake"]',O,'Mac이 켜져야 반영된다')]},
+  {id:'gcal',title:'Google Calendar',parts:[n('gcal','캘린더 고르기','[data-group=Calendars]',O,'보일 것만 켠다')]},
+  {id:'flows',title:'단축어 설정',parts:[n('flows','부르는 것과 하는 일','.scroll .flex-col',O,'그림 한 줄로 이어진다')]},
+  {id:'flow',title:'단축어 하나',parts:[n('flow-set','한 번 할 설정','[data-group="Set up once"]',O,'앱이 대신 못 하는 일만 남는다'),n('flow-try','지금 해 보기','[data-part=flow-acts]',O,'되는지 바로 안다')]},
   {id:'agent',title:'폴더 넘기기',parts:[n('ag-use','에이전트 켜기','.sw',I,'스위치 하나다'),n('ag-steps','두 단계 안내','[data-group="Hand over the folder"]',O,'앱 밖에서 할 일이 남는다'),n('ag-copy','한 줄 복사','.scroll>.pt-6',I,'복사됐는지 버튼이 알려 준다')]},
   {id:'sync',title:'동기화',parts:[n('sync-now','지금 상태','[data-group=Now]',I,'기다리는 개수가 보인다'),n('sync-often','주기와 보관','.scroll>.flex-col',O,'기간을 아직 정하지 않았다')]},
   {id:'notifications',title:'알림',parts:[n('ntf-what','알림 세 가지','[data-group="Tell me when"]',I,'셋이면 충분하다'),n('ntf-reel','시각 바퀴','.reel',I,'굴리는 맛이 있다')]},
   {id:'widget',title:'위젯 꾸미기',parts:[n('wd-see','위젯 미리 보기','.bg-well.rounded-3xl',I,'바꾸는 즉시 보인다'),n('wd-show','보여 줄 것','[aria-label=Shows]',I,'세 가지로 끝난다'),n('wd-color','색','[aria-label=Color]',O,'세 색을 아직 고르는 중이다'),n('wd-feel','진동 스위치','[data-group=Feel]',I,'스위치 하나다')]},
   {id:'privacy',title:'개인정보',parts:[n('prv','권한별 설명','.scroll>.pt-4',I,'궁금한 것만 편다')]},
   {id:'about',title:'앱 정보',parts:[n('abt-pet','다람쥐와 버전','.scroll>.items-center',I,'다람쥐가 한 번 더 나온다'),n('abt-more','문제 알리기','[data-group=More]',I,'두 줄이면 된다')]},
-  {id:'shortcuts',title:'단축어',parts:[n('short','단축어 셋','.grid',I,'말로도 부른다')]}
+  {id:'shortcuts',title:'단축어',parts:[n('short','단축어 타일','.grid',I,'말로도 부른다')]},
+  {id:'share',title:'공유 시트',parts:[n('share','저장된 순간','[data-part=share]',O,'묻지 않고 저장한다')]}
 ]
 phoneNext[0].parts[1].at='[data-part=connect]'
 

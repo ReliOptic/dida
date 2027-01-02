@@ -160,6 +160,36 @@ jobs['month and sync']=async()=>{
   await page.waitForFunction(()=>document.querySelector('[data-part=sync]').dataset.sync==='done',null,{timeout:5000})
   assert.deepEqual(errors,[]);await close()
 }
+jobs['ahead, sources and shortcuts']=async()=>{
+  const {page,errors,close}=await visit({},'#phone'),open=async id=>{await page.evaluate(id=>didaGo(id),id);await page.waitForTimeout(900)},phone=page.locator('.device')
+  await open('brief');assert.equal(await phone.locator('[data-event]').count(),3);assert.ok(await phone.locator('[data-event]').first().locator('.size-8').count(),'the lease call brings its file')
+  const faint=await phone.locator('[data-later]').evaluateAll(a=>a.map(x=>+getComputedStyle(x).opacity))
+  assert.equal(faint.length,45);assert.ok(faint[0]<.7&&faint.at(-1)>=.37&&faint.every((x,i)=>!i||x<=faint[i-1]),'days fade as they go')
+  await phone.locator('[data-later]').nth(2).click();await page.waitForTimeout(500);assert.match(await phone.locator('[data-part=count]').textContent(),/2planned/)
+  await phone.locator('[data-part=day]').click();await page.waitForTimeout(700);await page.getByLabel('Next month').click();await page.waitForTimeout(300)
+  assert.equal(await phone.locator('.turnmonth button:disabled').count(),0);assert.match(await phone.locator('[data-part=month] b').first().textContent(),/^[A-Z]/)
+  await open('collect');assert.ok(await phone.getByText('Share sheet').isVisible());assert.equal(await phone.getByText('Downloads').count(),0,'the Mac stays out of the way')
+  await open('macs');assert.equal(await phone.getByRole('switch').count(),3)
+  await open('gcal');await phone.getByRole('switch').first().click();await open('event');await open('brief');assert.equal(await phone.locator('[data-event]').count(),0);await phone.getByText('Show what’s ahead').click();assert.equal(await phone.locator('[data-event]').count(),3)
+  await open('flow');await phone.getByRole('button',{name:/^Try it now/}).first().click();await page.waitForTimeout(1800);await open('flows');assert.match(await phone.locator('[data-flow=shot]').textContent(),/Just now/)
+  assert.deepEqual(errors,[]);await close()
+}
+// Keyboard and file picker only, the way an agent's browser works.
+jobs['web for people and agents']=async()=>{
+  for(const width of [1280,400]){
+    const {page,errors,close}=await visit({viewport:{width,height:900}},'#web')
+    await page.waitForSelector('.webpage');const wide=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(wide<=0,'no sideways scroll at '+width)
+    await page.getByLabel('Add files').setInputFiles({name:'Notes from the web.txt',mimeType:'text/plain',buffer:Buffer.from('web '+width)})
+    await page.getByRole('status').getByText('Saved to today').waitFor();assert.ok(await page.locator('.webcards').getByText('Notes from the web.txt').count())
+    await page.getByLabel('Add files').setInputFiles({name:'Again.txt',mimeType:'text/plain',buffer:Buffer.from('web '+width)});await page.getByText('Already here').waitFor()
+    const box=page.getByLabel('Find, or paste a link');await box.fill('https://example.com/agenda');await box.press('Enter');await page.getByRole('status').getByText('example.com').waitFor()
+    await box.fill('lease');assert.ok(await page.locator('.webcards .card').count());await box.fill('')
+    await page.getByRole('tab',{name:'에이전트'}).or(page.getByRole('radio',{name:'에이전트'})).first().click();assert.equal(await page.locator('[data-part=code]').textContent(),'47 29')
+    await page.getByText('Show it on the iPhone').click();await page.waitForTimeout(900);await page.getByRole('button',{name:/^Let it in/}).first().click();await page.waitForTimeout(2200)
+    assert.ok(await page.locator('.device').getByText('Pickle').count());await page.evaluate(()=>{location.hash='web'});await page.waitForSelector('.webpage')
+    assert.equal(await page.getByText(/delete/i).count(),0);assert.deepEqual(errors,[]);await close()
+  }
+}
 jobs['without WebGL']=async()=>{
   const {page,errors,close}=await visit({},'',['--disable-3d-apis']);await page.waitForTimeout(1200)
   await page.locator('[data-sample="Screenshot.png"]').click()

@@ -8,7 +8,8 @@ import {active,cardFor,dayName,resume,set,useStore,when} from './store'
 import {back,gone,keep,phone} from './nav'
 import {Brief,Filter,Library,Photos} from './screens'
 import {Connect,Consent,Home,Shortcuts,Welcome} from './outside'
-import {pages,Disconnect} from './settings'
+import {pages,Disconnect,Pair} from './settings'
+import {Share} from './flows'
 
 export function StatusBar(){
   const {condition}=useStore()
@@ -143,7 +144,7 @@ function Detail({entry,frame}){
 }
 
 const covers={welcome:Welcome,connect:Connect}
-const sheets={consent:Consent,filter:Filter,disconnect:Disconnect}
+const sheets={consent:Consent,filter:Filter,disconnect:Disconnect,pair:Pair}
 export function Device(){
   const s=useStore(),p=s.phone,frame=useRef()
   const tabs=[['photos','Photos',Images],['brief','Brief',BookOpen],...(s.scope==='next'?[['library','Library',FolderOpen]]:[])]
@@ -152,7 +153,7 @@ export function Device(){
   const shown=p.stack.find(x=>x.id==='detail')?.item
   return <div ref={frame} className="device" lang="en" data-screen={p.sheet||p.outside||p.cover||top?.id||(p.month&&p.tab==='brief'?'calendar':p.tab)}>
     <StatusBar/>
-    {p.outside?(p.outside==='home'?<Home/>:<Shortcuts/>):Cover?<Cover/>:<>
+    {p.outside?({home:<Home/>,shortcuts:<Shortcuts/>,share:<Share/>}[p.outside]):Cover?<Cover/>:<>
       <section className="screen" inert={!!top||!!p.sheet}>
         <GlassTabBar items={tabs.map(([value,label,icon])=>({value,label,icon:<Icon of={icon}/>}))} value={p.tab} onValueChange={tab=>phone({tab,search:false,month:false,menu:false})} className="absolute bottom-6 left-1/2 z-20 -translate-x-1/2" aria-label="Tabs">
           <GlassTabBarPanel keepMounted={false} value="photos"><Photos/></GlassTabBarPanel>

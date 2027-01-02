@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {BookOpen,Camera,Images,Link2,Play,Shield} from 'lucide-react'
+import {Camera,Images,Play,Shield} from 'lucide-react'
 import {GlassActionButton,GlassButton} from '@/components/liquid-glass'
 import {briefOn,resume,set,today,useStore,when} from './store'
 import {go,phone} from './nav'
@@ -7,6 +7,7 @@ import {Icon} from './cards'
 import {Sheet} from './phone'
 import {Squirrel} from './screens'
 import {Days} from './settings'
+import {actions} from './flows'
 
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 const looks={forest:'linear-gradient(135deg,var(--canopy),var(--clearing))',paper:'var(--surface)',night:'#16211c'}
@@ -29,8 +30,7 @@ export function Home(){
   </section>
 }
 export function Shortcuts(){
-  const rows=[['Check today’s photos',Images,'photos','now'],['Open today’s brief',BookOpen,'brief','next'],['Save the copied link',Link2,'brief','next']]
-  return <section className="screen still"><div className="scroll pt-[72px]!"><h2 className="pl-1 text-[28px] leading-8 font-semibold">Shortcuts</h2><h3 className="grouphead">Dida</h3><div className="grid grid-cols-2 gap-3">{rows.map(([name,icon,to])=><button key={name} onClick={()=>go(to)} className="wd flex h-[112px] flex-col justify-between rounded-[24px] bg-action p-4 text-left font-semibold text-white"><Icon of={icon} size={24}/>{name}</button>)}</div><p className="hint">Also by voice: “Check today’s photos in Dida”</p><div className="pt-6"><GlassButton onClick={()=>go('settings')}>Back to Dida</GlassButton></div></div></section>
+  return <section className="screen still"><div className="scroll pt-[72px]!"><h2 className="pl-1 text-[28px] leading-8 font-semibold">Shortcuts</h2><h3 className="grouphead">Dida</h3><div className="grid grid-cols-2 gap-3">{actions.map(({id,name,icon,to})=><button key={id} onClick={()=>go(to||'share')} className="wd flex h-[112px] flex-col justify-between rounded-[24px] bg-action p-4 text-left font-semibold text-white"><Icon of={icon} size={24}/>{name}</button>)}</div><div className="pt-6"><GlassButton onClick={()=>go('flows')}>Back to Dida</GlassButton></div></div></section>
 }
 export function Welcome(){
   return <section className="screen flex flex-col items-center justify-end px-6 pb-12 text-center"><div data-part="hello-pet"><Squirrel height={300}/></div><div data-part="hello-line" className="pt-6 pb-8"><h2 className="text-[28px] leading-8 font-semibold">Keep today’s best photos</h2><p className="mt-2 mb-0 text-[17px] leading-6 text-soft">Filed by date in your own Google Drive</p></div>
@@ -44,7 +44,7 @@ export function Connect(){
 export function Consent(){
   return <Sheet title="Sign-in happens here">
     <div className="flex flex-col"><p className="m-0 text-[17px] leading-6 text-soft">In the app, Google’s own page opens in a secure browser sheet. This prototype skips it and asks for nothing.</p>
-      <div className="group mt-6"><div className="row">See, edit, create and delete only the files Dida saves</div><div className="row text-soft">drive.file</div></div>
+      <div className="group mt-6"><div className="row">See, edit, create and delete only the files Dida saves</div><div className="row">See your calendar events</div></div>
       <div className="mt-auto flex flex-col gap-2 pt-6"><GlassActionButton size="lg" material="tinted" className="w-full bg-action text-white" pendingLabel="Connecting" successLabel="Connected" onAction={async()=>{await pause(1100);setTimeout(()=>{set({linked:true});go('brief');resume()},800)}}>Continue as a sample</GlassActionButton></div></div>
   </Sheet>
 }

@@ -1,4 +1,4 @@
-import {Bell,ChevronRight,Download,Info,Monitor,RefreshCw,Shield,Sparkles} from 'lucide-react'
+import {Bell,CalendarDays,ChevronRight,Download,Globe,Images,Info,Laptop,Monitor,RefreshCw,ScanLine,Shield,Share,Sparkles} from 'lucide-react'
 import {GlassActionButton,GlassButton,GlassSlideToConfirm,GlassTabs} from '@/components/liquid-glass'
 import {GlassSelect} from '@/components/liquid-glass/glass-select'
 import {GlassDateReel} from '@/components/liquid-glass/glass-date-reel'
@@ -11,11 +11,14 @@ import {Icon,symbolOf} from './cards'
 import {Mark,SyncButton,health as standing} from './sync'
 import {Header,Sheet} from './phone'
 import {Widget} from './outside'
+import {Calendars,Event} from './ahead'
+import {Flow,Flows} from './flows'
+import {eventsOn} from './plan'
 
-const Screen=({title,children})=><><Header title={title}/><div className="scroll" style={{paddingTop:112,paddingBottom:48}}>{children}</div></>
-const Group=({head,hint,children})=><section data-group={head}><h3 className="grouphead">{head}</h3><div className="group">{children}</div>{hint&&<p className="hint">{hint}</p>}</section>
+export const Screen=({title,children})=><><Header title={title}/><div className="scroll" style={{paddingTop:112,paddingBottom:48}}>{children}</div></>
+export const Group=({head,hint,children})=><section data-group={head}><h3 className="grouphead">{head}</h3><div className="group">{children}</div>{hint&&<p className="hint">{hint}</p>}</section>
 const Value=({name,children})=><div className="row num justify-between"><span>{name}</span><span className="text-right text-soft">{children}</span></div>
-const Toggle=({name,line,on,set:put,disabled,lead})=><div className="row sw">{lead}<Switch label={name} description={line} labelSide="left" color="#2f9e62" checked={on} onChange={put} disabled={disabled}/></div>
+export const Toggle=({name,line,on,set:put,disabled,lead})=><div className="row sw">{lead}<Switch label={name} description={line} labelSide="left" color="#2f9e62" checked={on} onChange={put} disabled={disabled}/></div>
 const Link=({to,more,icon,mark,children,value})=><button className="row" onClick={()=>push(to,more)}>{icon&&<Icon of={icon} className="text-pine"/>}{mark&&<Mark of={mark}/>}<span className="flex-1">{children}</span>{value&&<span className="num text-soft">{value}</span>}<Icon of={ChevronRight} size={16} className="text-soft"/></button>
 
 export const agents=[['claude','Claude'],['chatgpt','ChatGPT'],['gemini','Gemini'],['grok','Grok']]
@@ -38,13 +41,15 @@ function Root(){
       <button className="flex min-w-0 flex-1 items-center gap-3 self-stretch text-left" onClick={()=>s.linked?push('account'):phone({cover:'connect'})}><Mark of="drive" size={32}/><span className="min-w-0"><b className="block truncate text-[15px] leading-5 font-semibold">{s.linked?'maya@example.com':'Google Drive'}</b><span className={'num block text-[13px] leading-[18px] '+(kind==='error'?'text-warn':'text-soft')}>{now}</span></span></button><SyncButton flat/>
     </div>
     <div data-group="Your files" className="grid grid-cols-2 gap-3">
-      <div className="pane col-span-2"><div role="group" aria-label="Agents" className="flex gap-3">{agents.map(([id,name])=><button key={id} aria-label={name} aria-pressed={!!t.agents[id]} onClick={()=>flip(id)} className="agent"><Mark of={id}/></button>)}</div><button className="mt-auto flex h-11 items-center justify-between text-left text-[15px] font-semibold" onClick={()=>push('agents')}>Agents and sources<Icon of={ChevronRight} size={16} className="text-soft"/></button></div>
+      <div className="pane col-span-2"><div role="group" aria-label="Agents" className="flex gap-3">{agents.map(([id,name])=><button key={id} aria-label={name} aria-pressed={!!t.agents[id]} onClick={()=>flip(id)} className="agent"><Mark of={id}/></button>)}</div><button className="mt-auto flex h-11 items-center justify-between text-left text-[15px] font-semibold" onClick={()=>push('agents')}>Agents<Icon of={ChevronRight} size={16} className="text-soft"/></button></div>
+      <Pane name="Collect" line={['photos','shots'].filter(k=>t.collect[k]).map(k=>({photos:'Photos',shots:'screenshots'})[k]).join(', ')||'Shares only'} onClick={()=>push('collect')}><Icon of={Images} size={24} className="text-pine"/></Pane>
+      <Pane name="Calendar" line={s.calendar?eventsOn(today()).length+' today':'Off'} onClick={()=>push('gcal')}><Icon of={CalendarDays} size={24} className="text-pine"/></Pane>
       <Pane name="Sync and offline" line={keeps[t.keep]+' kept here'} onClick={()=>push('sync')}><Icon of={RefreshCw} size={24} className="text-pine"/></Pane>
       <Pane name="Notifications" line={t.nudge?clock(t.at):t.ready?'On':'Off'} onClick={()=>push('notifications')}><Icon of={Bell} size={24} className="text-pine"/></Pane>
     </div>
     <div data-group="This iPhone" className="grid grid-cols-2 gap-3">
       <Pane name="Widget and look" line={{both:'Brief, photos',brief:'Brief',photos:'Photos'}[t.show]} onClick={()=>push('widget')}><span className="flex h-8 w-16 items-end justify-end overflow-hidden rounded-lg" style={{background:'linear-gradient(135deg,var(--canopy),var(--clearing))'}}><img src="./dida.png" alt="" className="h-7"/></span></Pane>
-      <Pane name="Shortcuts" line="Siri and widgets" onClick={()=>go('shortcuts')}><Icon of={Sparkles} size={24} className="text-pine"/></Pane>
+      <Pane name="Shortcuts" line="Siri, Action button" onClick={()=>push('flows')}><Icon of={Sparkles} size={24} className="text-pine"/></Pane>
     </div>
     <div data-group="Dida" className="flex gap-3">{[['privacy','Privacy',Shield],['about','About',Info]].map(([to,name,icon])=><button key={to} onClick={()=>push(to)} className="pane h-12! flex-1 flex-row! items-center gap-2 text-[15px] font-medium"><Icon of={icon} className="text-pine"/><span className="num">{name}</span></button>)}</div>
   </div></Screen>
@@ -73,10 +78,36 @@ export function Disconnect(){
 }
 function Agents(){
   const {settings:t,condition}=useStore(),wait=condition==='loading'
-  return <Screen title="Agents and sources">
-    <Group head="Who reads your folder" hint={condition==='error'?'Couldn’t check. Try again in a moment.':'Each agent reads through its own Google Drive connection. Dida never holds its password.'}>{agents.map(([id,name])=><Link key={id} to="agent" mark={id} more={{agent:id}} value={wait?'…':t.agents[id]?'On':'Off'}>{name}</Link>)}</Group>
-    <Group head="Collected for you" hint="These run on your Mac. Changes here reach it the next time it’s awake.">{[['downloads','Downloads',<Icon of={Download} className="text-pine"/>],['screenshots','Screenshots',<Icon of={Monitor} className="text-pine"/>],['obsidian','Obsidian vault',<Mark of="obsidian" size={20}/>]].map(([k,name,lead])=><Toggle key={k} name={name} lead={lead} disabled={wait} on={!!t.sources[k]} set={v=>setting('sources',{...t.sources,[k]:v})}/>)}</Group>
+  const {browsers}=useStore()
+  return <Screen title="Agents">
+    <Group head="Who reads your folder" hint={condition==='error'?'Couldn’t check. Try again in a moment.':undefined}>{agents.map(([id,name])=><Link key={id} to="agent" mark={id} more={{agent:id}} value={wait?'…':t.agents[id]?'On':'Off'}>{name}</Link>)}</Group>
+    <Group head="Signed in on the web" hint="They read and add. They can’t delete or sign out.">{browsers.map(b=><div key={b.id} className="row"><Icon of={Globe} className="text-pine"/><span className="flex-1">{b.name}</span><span className="num text-soft">{b.at}</span><button className="-my-2 -mr-2 h-11 px-2 font-semibold text-pine" onClick={()=>set({browsers:browsers.filter(x=>x!==b)})}>Sign out</button></div>)}<button className="row font-semibold text-pine" onClick={()=>phone({sheet:'pair'})}>Let an agent in</button></Group>
   </Screen>
+}
+// What this iPhone brings in. The Mac keeps its own list, one step further.
+function Collect(){
+  const {settings:t,condition}=useStore(),c=t.collect,flip=k=>setting('collect',{...c,[k]:!c[k]})
+  const tile=(k,name,line,icon)=><button key={k} aria-pressed={c[k]} onClick={()=>flip(k)} className="pane h-[132px]!"><span className={'grid size-11 place-items-center rounded-full transition-colors duration-150 '+(c[k]?'bg-action text-white':'bg-well text-soft')}><Icon of={icon} size={20}/></span><span className="mt-auto"><b className="block text-[15px] leading-5 font-semibold">{name}</b><span className="block text-[13px] leading-[18px] text-soft">{line}</span></span></button>
+  return <Screen title="Collect">
+    <section data-group="This iPhone"><h3 className="grouphead">This iPhone</h3><div className="grid grid-cols-2 gap-3">{tile('photos','Photos',c.photos?'You pick':'Off',Images)}{tile('shots','Screenshots',c.shots?'You pick':'Off',ScanLine)}
+      <button className="pane col-span-2 h-20! flex-row! items-center gap-3" onClick={()=>go('share')}><span className="grid size-11 place-items-center rounded-full bg-action text-white"><Icon of={Share} size={20}/></span><span className="flex-1"><b className="block text-[15px] leading-5 font-semibold">Share sheet</b><span className="block text-[13px] leading-[18px] text-soft">From any app</span></span><Icon of={ChevronRight} size={16} className="text-soft"/></button></div></section>
+    <Group head="Elsewhere"><Link to="macs" icon={Laptop} value={condition==='offline'?'Asleep':'Awake'}>Your Mac</Link></Group>
+  </Screen>
+}
+function Macs(){
+  const {settings:t,condition}=useStore(),wait=condition==='loading'
+  return <Screen title="Your Mac">
+    <Group head="Collects while awake" hint="Changes reach it the next time it’s awake.">{[['downloads','Downloads',<Icon of={Download} className="text-pine"/>],['screenshots','Screenshots',<Icon of={Monitor} className="text-pine"/>],['obsidian','Obsidian vault',<Mark of="obsidian" size={20}/>]].map(([k,name,lead])=><Toggle key={k} name={name} lead={lead} disabled={wait} on={!!t.sources[k]} set={v=>setting('sources',{...t.sources,[k]:v})}/>)}</Group>
+  </Screen>
+}
+// An agent's browser shows a code. Approving it here signs that browser in, without a password there.
+export function Pair(){
+  const {browsers}=useStore()
+  return <Sheet title="Let an agent in">
+    <div data-part="pair" className="flex flex-col items-center gap-2 py-4 text-center"><span className="grid size-16 place-items-center rounded-full bg-well text-pine"><Icon of={Globe} size={28}/></span><b className="num mt-2 text-[40px] leading-[48px] font-medium tracking-[.04em]">47 29</b><span className="text-soft">The same number is on its screen</span></div>
+    <div className="group"><Value name="Read and search">Yes</Value><Value name="Add to today">Yes</Value><Value name="Delete or sign out">No</Value></div>
+    <div className="pt-6"><GlassActionButton size="lg" material="tinted" className="w-full bg-action text-white" pendingLabel="Letting in" successLabel="Signed in" onAction={async()=>{await new Promise(ok=>setTimeout(ok,700));setTimeout(()=>{set({browsers:[...browsers.filter(b=>b.id!=='pickle'),{id:'pickle',name:'Pickle',at:'Now'}]});phone({sheet:null})},800)}}>Let it in</GlassActionButton></div>
+  </Sheet>
 }
 function Agent({entry}){
   const {settings:t}=useStore(),id=entry.agent||'claude',name=agents.find(x=>x[0]===id)[1]
@@ -112,7 +143,7 @@ function Look(){
     <Group head="Feel" hint="Reduce Motion, Reduce Transparency and text size follow your iPhone."><Toggle name="Haptics" on={t.haptics} set={v=>setting('haptics',v)}/></Group>
   </Screen>
 }
-const rights=[['photos','Photos','Today’s photos, only to show them and to save the ones you pick.'],['drive','Google Drive','Only files Dida saved. It can’t list or open anything else.'],['notice','Notifications','Sent from this iPhone. Nothing about them leaves it.'],['phone','Kept on this iPhone','Recent briefs and previews, for offline reading. Removed when you disconnect.'],['never','What Dida never sees','Your other Drive files, your agents’ passwords, and what you ask them.']]
+const rights=[['photos','Photos','Today’s photos, only to show them and to save the ones you pick.'],['drive','Google Drive','Only files Dida saved. It can’t list or open anything else.'],['calendar','Google Calendar','Reads your events to show what’s ahead. It never changes them.'],['notice','Notifications','Sent from this iPhone. Nothing about them leaves it.'],['phone','Kept on this iPhone','Recent briefs and previews, for offline reading. Removed when you disconnect.'],['never','What Dida never sees','Your other Drive files, your agents’ passwords, and what you ask them.']]
 function Privacy(){
   return <Screen title="Privacy"><div className="pt-4"><GlassAccordion variant="tiles" defaultValue={['photos']}>{rights.map(([value,title,text])=><GlassAccordionItem key={value} value={value}><GlassAccordionTrigger>{title}</GlassAccordionTrigger><GlassAccordionContent><p>{text}</p></GlassAccordionContent></GlassAccordionItem>)}</GlassAccordion></div>
     <div className="group mt-6"><button className="row">Open iPhone Settings</button></div></Screen>
@@ -121,4 +152,4 @@ function About(){
   return <Screen title="About"><div className="flex flex-col items-center gap-2 pt-6"><img src="./dida.png" alt="" className="h-40"/><b className="text-[20px] font-semibold">Dida</b><span className="num text-soft">{product.version}</span></div>
     <Group head="More"><button className="row">Report a problem</button><button className="row">Licenses</button></Group></Screen>
 }
-export const pages={settings:Root,account:Account,agents:Agents,agent:Agent,sync:Sync,notifications:Notifications,widget:Look,privacy:Privacy,about:About}
+export const pages={settings:Root,account:Account,agents:Agents,agent:Agent,collect:Collect,macs:Macs,gcal:Calendars,event:Event,flows:Flows,flow:Flow,sync:Sync,notifications:Notifications,widget:Look,privacy:Privacy,about:About}

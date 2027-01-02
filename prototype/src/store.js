@@ -9,7 +9,8 @@ import {decisions} from './data'
 const listeners=new Set()
 export let state={
   items:[],linked:true,allowed:true,condition:'ready',scope:'next',last:null,
-  settings:{wifi:false,keep:'30',every:'hour',ready:true,failed:true,nudge:true,at:'21:00',show:'both',look:'forest',agents:{claude:true},sources:{downloads:true},haptics:true},
+  settings:{wifi:false,keep:'30',every:'hour',ready:true,failed:true,nudge:true,at:'21:00',show:'both',look:'forest',agents:{claude:true},sources:{downloads:true},collect:{photos:true,shots:true},calendars:{personal:true,work:true},planShared:true,haptics:true},
+  calendar:true,marks:{},ran:{night:'9:00 PM'},browsers:[{id:'muse',name:'Muse',at:'Now'}],
   choices:Object.fromEntries(decisions.map(d=>[d.id,0]))
 }
 try{Object.assign(state.choices,JSON.parse(localStorage.getItem('dida-spec'))||{})}catch{}
@@ -38,7 +39,7 @@ export function jsonOn(items,day){
   return {value,valid:validateDailyBrief(value)}
 }
 export const when=(day,options={weekday:'long',month:'long',day:'numeric'})=>new Date(day+'T12:00:00').toLocaleDateString('en-US',options)
-export const dayName=day=>day===today()?'Today':day===shift(today(),-1)?'Yesterday':when(day,{weekday:'long'})
+export const dayName=day=>day===today()?'Today':day===shift(today(),-1)?'Yesterday':day===shift(today(),1)?'Tomorrow':when(day,{weekday:'long'})
 
 // Medium.init in ios/Dida/Previews.swift. These are the cards the iPhone draws today.
 export function medium(item){
@@ -71,7 +72,7 @@ export const resume=()=>{if(online()&&waiting(state.items))upload()}
 
 // The same steps as the Mac app: date, group, fingerprint, then a name that is free.
 export async function add(files,share){
-  const batch=await prepareBatch(files,true,share||{source:'Mac'})
+  const batch=await prepareBatch(files,true,{source:'Mac',...share})
   const saved=[]
   let items=[...state.items],skipped=0
   for(const [i,file] of files.entries()){

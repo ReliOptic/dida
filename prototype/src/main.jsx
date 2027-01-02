@@ -8,6 +8,7 @@ import {resume,set,useStore} from './store'
 import {visit as open,whereIs} from './nav'
 import {Device} from './phone'
 import {Mac} from './mac'
+import {Web} from './web'
 import {Map_} from './map'
 import {Spec} from './spec'
 import {Rate} from './rate'
@@ -33,7 +34,7 @@ function Phone(){
     </aside>
   </main>
 }
-const views=[['mac','Mac에 놓기','놓기'],['phone','iPhone','iPhone'],['rate','점수와 잠금','점수'],['map','화면 지도','지도'],['spec','스펙','스펙']]
+const views=[['mac','Mac에 놓기','놓기'],['phone','iPhone','iPhone'],['web','웹','웹'],['rate','점수와 잠금','점수'],['map','화면 지도','지도'],['spec','스펙','스펙']]
 function App(){
   const first=location.hash.slice(1),[view,setView]=useState(views.some(v=>v[0]===first)?first:'mac'),[dark,setDark]=useState(resolved()==='dark'),[slim,setSlim]=useState(innerWidth<640)
   useEffect(()=>{
@@ -50,7 +51,7 @@ function App(){
   window.didaGo=visit
   return <><header className="bar"><b className="text-[18px] leading-none font-semibold max-[639px]:hidden">Dida</b><GlassTabs aria-label="시제품" options={views.map(([value,long,short])=>({value,label:slim?short:long}))} value={view} onValueChange={show}/><GlassButton aria-label={dark?'밝게':'어둡게'} className="size-10 px-0" onClick={()=>{root.dataset.theme=dark?'light':'dark'}}><Icon of={dark?Sun:Moon}/></GlassButton></header>
     {mac.current&&<Mac off={view!=='mac'} onPhone={()=>show('phone')}/>}
-    {view==='phone'&&<Phone/>}{view==='rate'&&<Rate dark={dark}/>}{view==='map'&&<Map_ go={visit} dark={dark}/>}{view==='spec'&&<Spec go={visit}/>}
+    {view==='phone'&&<Phone/>}{view==='web'&&<Web go={visit}/>}{view==='rate'&&<Rate dark={dark}/>}{view==='map'&&<Map_ go={visit} dark={dark}/>}{view==='spec'&&<Spec go={visit}/>}
   </>
 }
 createRoot(document.getElementById('root')).render(<App/>)

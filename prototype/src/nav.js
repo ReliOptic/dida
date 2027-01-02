@@ -1,9 +1,10 @@
 // Where the iPhone is. Every screen in the map can be opened from anywhere.
-import {active,set,state,today} from './store'
+import {active,set,shift,state,today} from './store'
 import {screens} from './data'
 
+export const places=['Mac','iPhone','Web','Obsidian','Notion','Slack','Link']
 const rest={cover:null,tab:'brief',stack:[],sheet:null,outside:null,search:false,month:false,menu:false}
-set({phone:rest,day:today(),filter:{kind:'all',sources:['Mac','Obsidian','Notion','Slack','Link'],range:'any'},chosen:[0,1]})
+set({phone:rest,day:today(),filter:{kind:'all',sources:[...places],range:'any'},chosen:[0,1]})
 export const phone=next=>set(s=>({phone:{...s.phone,...(typeof next==='function'?next(s.phone):next)}}))
 let n=0
 const page=(id,more)=>({id,key:++n,instant:true,...more})
@@ -16,11 +17,12 @@ export function go(id){
   const inSettings=(...ids)=>({...rest,tab:state.phone.tab,stack:['settings',...ids].map(x=>page(x))})
   const to={
     welcome:{...rest,cover:'welcome'},connect:{...rest,cover:'connect'},consent:{...rest,cover:'connect',sheet:'consent'},
-    photos:{...rest,tab:'photos'},brief:rest,calendar:{...rest,month:true},
+    photos:{...rest,tab:'photos'},brief:rest,calendar:{...rest,month:true},ahead:rest,event:{...rest,stack:[page('event')]},
     library:{...rest,tab:'library'},search:{...rest,tab:'library',search:true},filter:{...rest,tab:'library',sheet:'filter'},
-    settings:inSettings(),agent:inSettings('agents','agent'),disconnect:{...inSettings('account'),sheet:'disconnect'},
-    home:{...rest,outside:'home'},shortcuts:{...rest,outside:'shortcuts'}
+    settings:inSettings(),macs:inSettings('collect','macs'),flow:inSettings('flows','flow'),pair:{...inSettings('agents'),sheet:'pair'},agent:inSettings('agents','agent'),disconnect:{...inSettings('account'),sheet:'disconnect'},
+    home:{...rest,outside:'home'},shortcuts:{...rest,outside:'shortcuts'},share:{...rest,outside:'share'}
   }[id]
+  if(id==='ahead'||id==='event')set({day:shift(today(),id==='ahead'?3:0)})
   if(id==='detail'){
     const list=active(state.items),item=list.find(x=>x.peek?.look==='picture')||list[0]
     set({scope,day:item.day,phone:{...rest,stack:[page('detail',{item:item.id})]}})
