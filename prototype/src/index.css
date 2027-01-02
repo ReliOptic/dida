@@ -1,0 +1,113 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* The colours of ios/Dida/Style.swift, light and dark. */
+:root{
+  color-scheme:light;
+  --canopy:#a9c1ac;--clearing:#dce7dd;--ground:#f1f5f1;--sunlight:#f4f8e6;
+  --ink:#12291f;--soft:#4a5d53;--surface:#fff;--well:#e2eae3;--edge:#12291f14;
+  --pine:#17604a;--action:#17604a;--warn:#9a3412;--live:#2f9e62;
+  --tab-bar-accent:var(--pine);
+  --shadow:0 8px 24px rgb(18 41 31/.08);
+}
+[data-theme=dark]{
+  color-scheme:dark;
+  --canopy:#24382f;--clearing:#16211c;--ground:#0c110f;--sunlight:#4a6b58;
+  --ink:#f0f4f0;--soft:#aab8b0;--surface:#1c2521;--well:#27322d;--edge:#ffffff17;
+  --pine:#9addbf;--action:#24765c;--warn:#fdba8c;--live:#4cc38a;
+  --shadow:0 8px 24px rgb(0 0 0/.24);
+}
+@theme inline{
+  --color-ink:var(--ink);--color-soft:var(--soft);--color-surface:var(--surface);--color-well:var(--well);
+  --color-edge:var(--edge);--color-pine:var(--pine);--color-action:var(--action);--color-ground:var(--ground);
+  --color-warn:var(--warn);--color-live:var(--live);
+  --font-sans:-apple-system,BlinkMacSystemFont,"Inter","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+}
+@layer base{
+  html,body{margin:0;overflow-x:clip;background:var(--ground);color:var(--ink);font-family:var(--font-sans);font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--pine);outline-offset:2px}
+  .num{font-variant-numeric:tabular-nums}
+}
+
+/* App frame */
+.bar{position:fixed;z-index:40;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;pointer-events:none}
+.bar>*{pointer-events:auto}
+.scene{position:fixed;inset:0;z-index:0;background:var(--clearing) center bottom/cover;background-image:url(/media/forest-light.webp)}
+[data-theme=dark] .scene{background-image:url(/media/forest-dark.webp)}
+.plain .scene{display:none}
+.view{position:relative;z-index:1;min-height:100dvh;padding-top:72px}
+.view[data-off]{position:fixed;inset:0;visibility:hidden;pointer-events:none}
+.panel{background:var(--surface);border:1px solid var(--edge);border-radius:20px;box-shadow:var(--shadow)}
+.rows>*+*{border-top:1px solid var(--edge)}
+
+/* Mac */
+.mac{display:grid;grid-template-columns:320px minmax(320px,1fr) 320px;grid-template-rows:minmax(0,1fr) auto;gap:16px;padding:72px 24px 16px;height:100dvh;min-height:720px}
+.mac>aside{min-height:0;overflow:auto;scrollbar-width:none}
+.stagepet{position:relative;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.pet{position:relative;flex:1 1 0;min-height:0;aspect-ratio:1;max-width:100%;margin-inline:auto;touch-action:none;cursor:grab}
+.pet canvas,.pet img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pet [hidden]{display:none}
+.tray{grid-column:1/-1;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 12px;border-radius:12px;background:var(--surface);border:1px solid var(--edge);color:var(--ink);white-space:nowrap;font-weight:500;touch-action:pan-x;user-select:none;-webkit-user-select:none;transition:background-color .15s,opacity .15s,transform .15s}
+.chip:hover{background:var(--well)}
+.chip:active{transform:scale(.98)}
+.chip[data-lifted]{opacity:.4}
+.flying{position:fixed;z-index:60;left:0;top:0;pointer-events:none;will-change:transform}
+@media(max-width:1119px){
+  .mac{display:flex;flex-direction:column;height:auto;min-height:0;padding:64px 16px 24px}
+  .stagepet{order:-2;height:min(54dvh,460px)}
+  .tray{order:-1}
+  .mac>aside{overflow:visible}
+  #board{order:1}
+}
+
+/* Phone */
+.device{position:relative;isolation:isolate;width:393px;height:clamp(660px,calc(100dvh - 104px),852px);border-radius:52px;overflow:hidden;background:var(--ground);box-shadow:0 0 0 1px var(--edge),0 0 0 10px #17201c,0 24px 48px rgb(18 41 31/.18);font-size:15px;contain:paint}
+.screen{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:linear-gradient(var(--canopy),var(--clearing) 42%,var(--ground) 80%)}
+.screen.still{background:var(--ground)}
+.scroll{position:absolute;inset:0;overflow:hidden auto;scrollbar-width:none;overscroll-behavior:contain;padding:0 16px 168px}
+.scroll::-webkit-scrollbar,.strip::-webkit-scrollbar,.tray ::-webkit-scrollbar{display:none}
+.strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:8px;scroll-snap-type:x proximity}
+.card{position:relative;overflow:hidden;background:var(--surface);border-radius:24px;box-shadow:0 0 0 1px var(--edge),0 8px 16px rgb(0 0 0/.06);text-align:left;color:var(--ink);transition:transform .14s ease-out}
+button.card:active{transform:scale(.975)}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 16px;text-align:left;color:var(--ink)}
+button.row{transition:background-color .15s}
+button.row:hover{background:color-mix(in srgb,var(--well) 50%,transparent)}
+button.row:active{background:var(--well)}
+.group{background:var(--surface);border-radius:20px;overflow:clip;box-shadow:0 0 0 1px var(--edge)}
+.group>*+*{border-top:1px solid var(--edge)}
+.grouphead{font-size:13px;line-height:16px;color:var(--soft);padding:24px 16px 8px}
+.hint{font-size:13px;line-height:18px;color:var(--soft);padding:8px 16px 0}
+.hop{animation:hop .62s}
+@keyframes hop{0%,100%{transform:none}18%{transform:scale(1.05,.92)}48%{transform:translateY(-20px) scale(.97,1.05)}78%{transform:scale(1.03,.96)}}
+.ghost{background:var(--well);border-radius:24px;animation:wait 1.2s ease-in-out infinite alternate}
+@keyframes wait{to{opacity:.5}}
+.fade{animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0}}
+@media(max-width:599px){
+  .device{width:100%;height:calc(100dvh - 64px);min-height:600px;border-radius:0;box-shadow:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .hop,.ghost,.fade{animation:none}
+  .chip,.card,button.row{transition:none}
+}
+
+.sw label span:first-child,.ck label span:first-child{font-size:15px!important;line-height:20px;font-weight:400!important}
+.sw>div{display:flex;width:100%;justify-content:space-between}
+.sw label{flex:1;padding-block:2px}
+.sw label span:first-child{font-size:15px;line-height:20px;font-weight:400;color:var(--ink)}
+.sw label span:nth-child(2){font-size:13px;line-height:18px;color:var(--soft)}
+
+/* The same live screens, drawn as a wireframe. */
+.wire .device *:not(.reel *){color:#1f2937!important}
+.wire .device *{background-image:none!important;background-color:transparent!important;box-shadow:none!important;border-color:#9ca3af!important;backdrop-filter:none!important}
+.wire .device,.wire .screen,.wire .device :is([role=dialog],header,.bg-ground,.group,.card,[data-glass-host]){background-color:#fff!important}
+.wire :is(.group,.card,.strip,.wd,.ghost,[role=dialog],[data-glass-host]){outline:1px solid #9ca3af;outline-offset:-1px}
+.wire .device :is([aria-pressed=true],.bg-action,[data-glass-highlight]){background-color:#e5e7eb!important}
+.wire .device .bg-well{background-color:#f3f4f6!important}
+.wire .device .bg-black\/40{background-color:rgb(17 24 39/.16)!important}
+.wire canvas,.wire video{visibility:hidden}
+.wire :is(.sw,.ck,.reel) canvas{visibility:visible;filter:grayscale(1)}
+.wire img{opacity:.12;filter:grayscale(1)}
+.wire .device i{background-color:#6b7280!important}

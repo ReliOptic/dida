@@ -1,0 +1,89 @@
+// What the spec session starts from: motion, haptics, screens, states and open decisions.
+import {SPRINGS,PULL,BUD} from '@/components/liquid-glass/engine'
+import {TAB_BAR} from '@/components/liquid-glass/glass-tab-bar-motion'
+
+// The kit writes a spring as speed (omega) and damping ratio (zeta).
+// SwiftUI takes the period: response = 2π / omega, dampingFraction = zeta.
+const swift=({omega,zeta})=>({response:+(2*Math.PI/omega).toFixed(3),damping:+zeta.toFixed(3)})
+const period=({response,damping})=>({response,damping})
+export const springs=[
+  {key:'press',title:'Press',where:'모든 유리 버튼의 눌림',from:'SPRINGS.press',...swift(SPRINGS.press)},
+  {key:'swellX',title:'Swell, 가로',where:'손끝 아래에서 부풀 때',from:'SPRINGS.hoverX',...swift(SPRINGS.hoverX)},
+  {key:'swellY',title:'Swell, 세로',where:'가로와 어긋나게 출렁임',from:'SPRINGS.hoverY',...swift(SPRINGS.hoverY)},
+  {key:'melt',title:'Merge',where:'저장 버튼의 물방울이 합쳐질 때',from:'SPRINGS.dropletIn',...swift(SPRINGS.dropletIn)},
+  {key:'split',title:'Split',where:'저장 뒤 물방울이 다시 떨어질 때',from:'SPRINGS.dropletOut',...swift(SPRINGS.dropletOut)},
+  {key:'bud',title:'Bud',where:'지우기 버튼과 검색 갈래가 돋을 때',from:'SPRINGS.budOut',...swift(SPRINGS.budOut)},
+  {key:'travel',title:'Travel',where:'종류 탭의 렌즈 이동',from:'SPRINGS.slide',...swift(SPRINGS.slide)},
+  {key:'drag',title:'Drag',where:'손가락을 따라가는 렌즈',from:'SPRINGS.drag',...swift(SPRINGS.drag)},
+  {key:'settle',title:'Settle',where:'탭바와 날짜 선택이 자리 잡을 때',from:'TAB_BAR.settle',...period(TAB_BAR.settle)},
+  {key:'rise',title:'Rise',where:'탭 렌즈가 떠오를 때',from:'TAB_BAR.rise',...period(TAB_BAR.rise)},
+  {key:'release',title:'Release',where:'당긴 버튼을 놓을 때',from:'PULL.release',response:PULL.release,damping:+(1-PULL.releaseBounce).toFixed(2)}
+]
+
+// Time for an underdamped spring to first reach its target, in ms. Haptics land there.
+const reach=({omega,zeta})=>Math.round(1000*(Math.PI-Math.acos(zeta))/(omega*Math.sqrt(1-zeta*zeta)))
+export const haptics={
+  touch:{title:'Touch',when:'유리를 누르는 순간',events:[[0,.45,.3]]},
+  tick:{title:'Tick',when:'렌즈가 탭이나 날짜를 지날 때',events:[[0,.4,.7]]},
+  merge:{title:'Merge',when:'물방울이 본체에 닿을 때',events:[[0,.5,.4],[reach(SPRINGS.dropletIn),.8,.25]]},
+  bud:{title:'Bud',when:'물방울이 떨어져 나올 때',events:[[Math.round(BUD.wait*1000),.35,.8]]},
+  catch:{title:'Catch',when:'다람쥐가 파일을 쥘 때',events:[[0,.3,.2],[320,.7,.3]]},
+  done:{title:'Done',when:'끝까지 밀어 확정할 때',events:[[0,.9,.5]]},
+  error:{title:'Refuse',when:'받을 수 없을 때',events:[[0,.7,.7],[120,.5,.7]]}
+}
+
+// The iPhone's screens. `now` is in the app today, `next` is proposed here.
+export const screens=[
+  {id:'welcome',via:'첫 실행',title:'Welcome',area:'start',is:'now',say:'첫 실행. 사진 권한 하나만 묻는다.',kit:['GlassActionButton'],native:'glassProminent'},
+  {id:'connect',via:'사진 권한 허용 뒤',title:'Connect Drive',area:'start',is:'next',say:'연결하면 무엇이 생기는지 폴더 모양으로 먼저 보여 준다.',kit:['GlassActionButton'],native:'ASWebAuthenticationSession'},
+  {id:'consent',via:'Connect Google Drive',title:'Google sign-in',area:'start',is:'now',say:'시스템 브라우저의 Google 화면. 여기서는 모형이며 아무것도 입력받지 않는다.',kit:[],native:'GoogleSignIn'},
+  {id:'photos',via:'첫 탭',title:'Photos',area:'main',is:'now',say:'오늘 찍은 사진을 골라 한 번에 저장한다.',kit:['GlassActionButton','GlassTabBar'],native:'PhotoKit, LazyVGrid'},
+  {id:'brief',via:'둘째 탭, 위젯, 알림',title:'Brief',area:'main',is:'now',say:'날짜별 피드. 날짜 띠가 그날의 양을 점 크기로 보여 준다.',kit:['GlassTabBar'],native:'matchedGeometryEffect'},
+  {id:'calendar',via:'Brief의 날짜 제목',title:'Calendar',area:'main',is:'now',say:'60일보다 먼 날로 바로 간다.',kit:[],native:'sheet, presentationDetents'},
+  {id:'library',via:'셋째 탭',title:'Library',area:'main',is:'next',say:'종류별 피드. 날짜를 몰라도 찾는다.',kit:['GlassTabs','GlassSearch'],native:'List, sections by day'},
+  {id:'search',via:'Library의 돋보기',title:'Search',area:'main',is:'next',say:'비워 두면 갈래가 물방울로 돋고, 쓰면 결과로 자란다.',kit:['GlassSearch'],native:'searchable, searchScopes'},
+  {id:'filter',via:'Library의 필터',title:'Filter',area:'main',is:'next',say:'출처와 기간. 결과 수가 버튼에 바로 나온다.',kit:['Checkbox','GlassButton'],native:'sheet, Toggle'},
+  {id:'detail',via:'모든 카드와 줄',title:'Item',area:'main',is:'next',say:'카드가 그 자리에서 커진다. 아래로 끌면 중간에도 되돌아간다.',kit:['GlassButton'],native:'navigationTransition(.zoom)'},
+  {id:'settings',via:'모든 탭의 오른쪽 위',title:'Settings',area:'settings',is:'next',say:'현재 상태가 값으로 보이는 한 장. 자세한 것은 한 단계 안에.',kit:['GlassButton'],native:'List, insetGrouped'},
+  {id:'account',via:'설정 맨 위 계정',title:'Account and folder',area:'settings',is:'next',say:'연결 계정, 폴더 위치, 저장 공간.',kit:['GlassButton'],native:'NavigationStack'},
+  {id:'disconnect',via:'계정의 Disconnect',title:'Disconnect',area:'settings',is:'next',say:'무엇이 남고 무엇이 멈추는지 말한 뒤, 밀어서 확정한다.',kit:['GlassSlideToConfirm'],native:'DragGesture, sheet'},
+  {id:'agents',via:'설정',title:'Agents and sources',area:'settings',is:'next',say:'폴더를 읽는 에이전트와 자동으로 모으는 곳.',kit:['Switch'],native:'Toggle'},
+  {id:'agent',via:'에이전트 이름',title:'Hand over the folder',area:'settings',is:'next',say:'에이전트마다 다른 연결 방법과 복사할 한 줄.',kit:['GlassActionButton'],native:'UIPasteboard'},
+  {id:'sync',via:'설정',title:'Sync and offline',area:'settings',is:'next',say:'주기, 셀룰러, 오프라인 보관 기간.',kit:['GlassSelect','Switch'],native:'BGAppRefreshTask'},
+  {id:'notifications',via:'설정',title:'Notifications',area:'settings',is:'next',say:'언제, 무엇을 알릴지. 시각은 바퀴를 돌려 정한다.',kit:['Switch','GlassDateReel'],native:'DatePicker(.wheel)'},
+  {id:'widget',via:'설정',title:'Widget and look',area:'settings',is:'next',say:'위젯을 실물로 보며 내용과 색을 고른다.',kit:['GlassTabs','Switch'],native:'WidgetKit, AppIntent'},
+  {id:'privacy',via:'설정',title:'Privacy',area:'settings',is:'next',say:'Dida가 볼 수 있는 것과 없는 것을 권한별로 편다.',kit:['GlassAccordion'],native:'DisclosureGroup'},
+  {id:'about',via:'설정',title:'About',area:'settings',is:'next',say:'버전, 라이선스, 문제 알리기.',kit:[],native:'List'},
+  {id:'home',via:'홈 화면, 잠금 화면',title:'Home Screen',area:'outside',is:'now',say:'위젯에서 원문까지 두 번.',kit:[],native:'WidgetKit, App Group'},
+  {id:'shortcuts',via:'단축어 앱, Siri',title:'Shortcuts',area:'outside',is:'next',say:'오늘 사진 확인은 이미 있다. 두 가지를 더한다.',kit:[],native:'AppShortcutsProvider'}
+]
+export const areas={start:'시작',main:'매일 쓰는 화면',settings:'설정',outside:'앱 밖'}
+
+// The same four conditions on every screen that reads from somewhere.
+export const conditions=[['ready','정상'],['empty','빈 상태'],['loading','불러오는 중'],['error','오류'],['offline','오프라인']]
+export const states=[
+  {id:'photos',empty:'Photos you take today appear here',loading:'격자 자리 여섯 칸, 숫자는 그대로',error:'Couldn’t save 2 photos · Retry',offline:'저장은 되고 Waiting으로 남는다'},
+  {id:'brief',empty:'Nothing saved yet · Pick today’s photos',loading:'지난번 브리프를 먼저 보여 주고 띠만 깜빡인다',error:'Couldn’t reach Drive · Try again',offline:'보관한 브리프와 저장 시각'},
+  {id:'library',empty:'Drop a file on your Mac to begin',loading:'날짜 제목과 줄 자리',error:'Couldn’t reach Drive · Try again',offline:'보관한 기간만, 경계선에 날짜 표시'},
+  {id:'search',empty:'No matches',loading:'기기 결과가 먼저, Drive 결과는 합류',error:'기기 결과만 보여 준다',offline:'기기 결과만 보여 준다'},
+  {id:'detail',empty:'해당 없음',loading:'카드 그림을 키워 쓰고 원본이 오면 바꾼다',error:'This file was moved or deleted in Drive',offline:'보관본이 있으면 연다. 없으면 버튼이 꺼진다'},
+  {id:'account',empty:'Connect Google Drive',loading:'주소 자리 한 줄',error:'Google signed you out · Reconnect',offline:'마지막으로 확인한 상태'},
+  {id:'agents',empty:'에이전트 네 개가 모두 꺼진 목록',loading:'스위치가 그 자리에서 기다린다',error:'Couldn’t check · Try again',offline:'바꿀 수 있고, 연결되면 적용'},
+  {id:'home',empty:'0 Brief, 0 Photos와 다람쥐',loading:'마지막 타임라인',error:'마지막 타임라인',offline:'마지막 타임라인'}
+]
+
+// Open questions for the spec session. `pick` is the option this prototype uses.
+export const decisions=[
+  {id:'tabs',ask:'탭은 몇 개인가',see:'library',options:['Photos, Brief, Library','Photos, Brief (지금)','Library를 첫 탭으로'],why:'지금은 날짜를 모르면 찾을 길이 없다.'},
+  {id:'settings',ask:'설정은 어디로 들어가나',see:'settings',options:['오른쪽 위 버튼','네 번째 탭'],why:'매일 쓰는 화면이 아니므로 탭 자리를 주지 않았다.'},
+  {id:'previews',ask:'종류별 미리보기를 늘리나',see:'brief',options:['표, 소리, 코드, 묶음까지','PDF와 사진만 (지금)'],why:'지금은 사진, 영상, 링크, 노트를 뺀 모든 파일이 같은 문서 카드다.'},
+  {id:'webloc',ask:'링크가 든 파일(.webloc, .url)은',see:null,options:['링크로 풀어서 저장','파일로 저장 (지금)'],why:'다람쥐는 Link 팻말을 들지만 저장은 Files로 간다. 두 규칙이 어긋난다.'},
+  {id:'markdown',ask:'놓은 .md 파일은',see:null,options:['노트 카드로 본문을 보여 줌','문서 카드 (지금)'],why:'Mac은 Notes and links로 분류하는데 iPhone은 문서로 그린다.'},
+  {id:'folder',ask:'폴더째 놓으면',see:null,options:['안의 파일을 받고 개수를 확인','거절하고 안내 (지금)'],why:'거절은 안전하지만 흐름이 끊긴다. 받는다면 상한이 필요하다.'},
+  {id:'undo',ask:'놓은 뒤 되돌리기',see:null,options:['알림에서 Undo 5초','없음 (지금)'],why:'놓으면 곧바로 올라가므로, 잘못 놓았을 때 Drive까지 가야 한다.'},
+  {id:'offline',ask:'오프라인 보관 기간',see:'sync',options:['30일','7일','60일'],why:'날짜 띠가 60일이므로 그 절반을 기본값으로 두었다.'},
+  {id:'interval',ask:'iPhone 동기화 주기 표현',see:'sync',options:['“About every hour”처럼 대략','분 단위 선택'],why:'iOS는 백그라운드 새로고침 시각을 보장하지 않는다. 지킬 수 없는 숫자를 쓰지 않는다.'},
+  {id:'agents',ask:'iPhone에서 에이전트 연결은',see:'agents',options:['폴더를 넘기는 방법과 한 줄 복사','앱 안에서 직접 로그인'],why:'파일은 본인 Drive에 있고, 각 에이전트는 자기 Drive 연결로 읽는다.'},
+  {id:'share',ask:'iPhone에서 파일과 링크 넣기',see:'shortcuts',options:['공유 시트 확장을 만든다','사진만 (지금)'],why:'지금 iPhone은 사진만 넣을 수 있다. 링크와 PDF는 Mac에서만 된다.'},
+  {id:'disconnect',ask:'연결 해제 확인',see:'disconnect',options:['밀어서 확정','버튼 두 개 대화상자'],why:'잘못 누르면 동기화가 멈춘다. 드문 일이라 한 번 더 손을 쓰게 했다.'}
+]
