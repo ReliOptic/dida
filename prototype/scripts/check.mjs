@@ -59,7 +59,7 @@ jobs['gestures']=async()=>{
   await page.evaluate(()=>didaGo('brief'));await page.waitForTimeout(900)
   // The first use starts up software graphics, which takes seconds here. Measure the second.
   await page.locator('.device .card').nth(1).click();await page.waitForTimeout(3000);await page.getByLabel('Close',{exact:true}).first().click();await page.waitForTimeout(1200)
-  const frames=await page.evaluate(()=>new Promise(ok=>{const out=[];document.querySelectorAll('.device .card')[1].click();const t=performance.now();(function f(){const e=document.querySelector('[aria-label="Lands End.jpg"] .origin-top-left');if(e)out.push(+(e.style.transform.match(/scale\((.+)\)/)?.[1]));performance.now()-t<900?requestAnimationFrame(f):ok(out)})()}))
+  const frames=await page.evaluate(()=>new Promise(ok=>{const out=[];document.querySelectorAll('.device .card')[1].click();const t=performance.now();(function f(){const e=document.querySelector('[aria-label="Meetup agenda.pdf"] .origin-top-left');if(e)out.push(+(e.style.transform.match(/scale\((.+)\)/)?.[1]));performance.now()-t<900?requestAnimationFrame(f):ok(out)})()}))
   assert.ok(frames[0]<.6&&Math.abs(frames.at(-1)-1)<.02,'card grows '+frames.length+': '+frames.slice(0,3)+' … '+frames.slice(-3));assert.ok(new Set(frames).size>4,'in steps')
   const d=await page.locator('.device').boundingBox()
   const pull=async(x,y,dx,dy)=>{await page.mouse.move(d.x+x,d.y+y);await page.mouse.down();await page.mouse.move(d.x+x+dx/2,d.y+y+dy/2,{steps:3});await page.mouse.move(d.x+x+dx,d.y+y+dy,{steps:3});await page.waitForTimeout(120);await page.mouse.up();await page.waitForTimeout(1100)}
@@ -175,9 +175,9 @@ jobs['ahead, sources and shortcuts']=async()=>{
   assert.deepEqual(errors,[]);await close()
 }
 jobs['library shows what was kept']=async()=>{
-  const {page,errors,close}=await visit(),phone=page.locator('.device')
-  await page.evaluate(()=>didaGo('brief'));await page.waitForTimeout(900)
-  const doc=await phone.locator('.card[aria-label="Meetup agenda.pdf"]').boundingBox(),exits=await phone.locator('[data-part=exits]').boundingBox()
+  const {page,errors,close}=await visit({viewport:{width:1440,height:970}},'#phone'),phone=page.locator('.device')
+  await page.evaluate(()=>didaGo('brief'));await page.waitForTimeout(1500)
+  const doc=await phone.locator('.card[aria-label="Meetup agenda.pdf"]').boundingBox(),exits=await phone.locator('[data-exit=read]').boundingBox()
   assert.ok(doc.y+doc.height<=exits.y+1,'the collected document is clear of the buttons: '+(doc.y+doc.height)+' '+exits.y)
   await page.evaluate(()=>didaGo('library'));await page.waitForTimeout(900)
   assert.ok(await phone.locator('[data-part=papers] .card').count()>3);assert.match(await phone.locator('[data-part=papers] .card').first().textContent(),/Welcome and introductions/)

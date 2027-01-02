@@ -86,9 +86,11 @@ export function Sheet({title,children,close=()=>phone({sheet:null}),tall,dark,to
 const HERO=360,FULL=1000
 function Detail({entry,frame}){
   const s=useStore(),item=s.items.find(x=>x.id===entry.item)
-  const body=useRef(),veil=useRef(),tools=useRef(),hero=useRef(),move=useRef(),shift=useRef(),from=useRef(),grab=useRef([0,0])
+  const body=useRef(),veil=useRef(),tools=useRef(),hero=useRef(),move=useRef(),shift=useRef(),from=useRef(),grab=useRef([0,0]),origin=useRef()
   const source=()=>{
-    const box=frame.current.getBoundingClientRect(),card=frame.current.querySelector('[data-item="'+CSS.escape(entry.item)+'"]')?.getBoundingClientRect()
+    // The same file can lie on the shelf and in its day. Go back to the one that was tapped.
+    if(!origin.current?.isConnected){const all=[...frame.current.querySelectorAll('[data-item="'+CSS.escape(entry.item)+'"]')];origin.current=all.find(x=>x.closest('button')===document.activeElement)||all[0]}
+    const box=frame.current.getBoundingClientRect(),card=origin.current?.getBoundingClientRect()
     if(card&&card.bottom>box.top&&card.top<box.bottom)return {x:card.left-box.left,y:card.top-box.top,w:card.width,h:card.height}
     return {x:box.width*.2,y:box.height*.5,w:box.width*.6,h:180}
   }

@@ -146,6 +146,8 @@ export function Brief({open,shown}){
   </>
 }
 
+// Film sits with the photos, whatever folder it is in.
+const kindOf=x=>medium(x)==='video'?'Photos':groupOf(x)
 const kinds=[['all','All'],['Photos','Photos'],['Files','Files'],['Notes and links','Links']]
 function useFound(){
   const {items,filter,settings,condition}=useStore()
@@ -156,7 +158,7 @@ function useFound(){
 }
 // The newest papers, side by side, as they look.
 function Papers({items,open,shown}){
-  const papers=items.filter(x=>groupOf(x)==='Files').slice(0,8)
+  const papers=items.filter(x=>kindOf(x)==='Files').slice(0,8)
   return papers.length>0&&<section data-part="papers" aria-label="Documents"><h3 className="grouphead">Documents</h3><div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2" style={{scrollbarWidth:'none'}}>{papers.map(x=><div key={x.id} className="w-[150px] shrink-0 snap-start"><Card item={x} onOpen={open} hidden={shown===x.id}/></div>)}</div></section>
 }
 // A file in a row, as a scrap of its own first page.
@@ -169,9 +171,9 @@ function Leaf({item}){
 }
 export function Library({open,shown}){
   const s=useStore(),{filter,phone:p}=s,{list,cut}=useFound()
-  const rows=list.filter(x=>filter.kind==='all'||groupOf(x)===filter.kind),days=Map.groupBy(rows,x=>x.day)
+  const rows=list.filter(x=>filter.kind==='all'||kindOf(x)===filter.kind),days=Map.groupBy(rows,x=>x.day)
   const narrowed=filter.sources.length<places.length||filter.range!=='any'
-  const layers=[['Photos','Photos',Picture],['Files','Files',File],['Notes and links','Links',Link2]].map(([value,label,icon])=>({value,label,icon:<Icon of={icon}/>,items:list.filter(x=>groupOf(x)===value).map(x=>({value:x.id,label:x.name.replace(/\.md$/,''),description:dayName(x.day)===when(x.day,{weekday:'long'})?when(x.day,{month:'short',day:'numeric'}):dayName(x.day),keywords:[x.source,x.excerpt]}))}))
+  const layers=[['Photos','Photos',Picture],['Files','Files',File],['Notes and links','Links',Link2]].map(([value,label,icon])=>({value,label,icon:<Icon of={icon}/>,items:list.filter(x=>kindOf(x)===value).map(x=>({value:x.id,label:x.name.replace(/\.md$/,''),description:dayName(x.day)===when(x.day,{weekday:'long'})?when(x.day,{month:'short',day:'numeric'}):dayName(x.day),keywords:[x.source,x.excerpt]}))}))
   return <>
     <div className="absolute inset-x-0 top-0 z-10 px-4 pt-[56px]">
       <div className="flex h-12 items-center gap-2"><h2 className="flex-1 pl-1 text-[28px] leading-8 font-semibold">{p.search?'Search':'Library'}</h2>{p.search?<button onClick={()=>phone({search:false})} className="h-11 px-2 font-semibold text-pine">Cancel</button>:<><Round label="Search" icon={Search} onClick={()=>phone({search:true})}/><Menu/></>}</div>
@@ -193,7 +195,7 @@ export function Library({open,shown}){
 }
 
 export function Filter(){
-  const {filter}=useStore(),{list}=useFound(),n=list.filter(x=>filter.kind==='all'||groupOf(x)===filter.kind).length
+  const {filter}=useStore(),{list}=useFound(),n=list.filter(x=>filter.kind==='all'||kindOf(x)===filter.kind).length
   const toggle=k=>set({filter:{...filter,sources:filter.sources.includes(k)?filter.sources.filter(x=>x!==k):[...filter.sources,k]}})
   return <Sheet title="Filter">
     <h3 className="grouphead pt-0!">When</h3>

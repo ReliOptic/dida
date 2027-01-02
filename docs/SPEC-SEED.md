@@ -307,8 +307,8 @@ daily-brief.json의 형식은 바꾸지 않는다. Tiffin이 그대로 읽는다
 ## 정할 것
 
 1. **탭은 몇 개인가**
-   - 정한 안: Photos, Brief, Library (시제품 기본안)
-   - 다른 안: Photos, Brief (지금) / Library를 첫 탭으로
+   - 정한 안: Photos, Brief, Library (지금) (시제품 기본안)
+   - 다른 안: Photos, Brief / Library를 첫 탭으로
    - 근거: 지금은 날짜를 모르면 찾을 길이 없다.
 2. **설정은 어디로 들어가나**
    - 정한 안: 오른쪽 위 버튼 (시제품 기본안)
