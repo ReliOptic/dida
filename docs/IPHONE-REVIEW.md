@@ -1,0 +1,17 @@
+# iPhone brief, before and after
+
+Same simulator, same sample data. Before is `66a7fda`, after is `380222f`.
+
+<img src="screens/iphone-before-after.png" alt="Photos, the brief and a connected brief, before and after, in light and dark">
+
+| Goal | Result |
+| --- | --- |
+| Move through days | A strip of 60 days with dots that grow with what each holds. Tapping changes the brief. The title opens a calendar for older days. |
+| A useful empty day | Today offers your photos. Other days offer the way back. |
+| Cards by type | Photos fill their card, PDFs show their first page and page count, links show the site's picture, icon and domain. |
+| A slim Drive banner | One line to connect, then the folder path, last update and whether agents can read it. |
+| Depth and light | System glass on controls, opaque cards, semantic colors for light and dark. |
+| A livelier Dida | Hops when tapped, leans as you scroll, rests with Reduce Motion. The artwork is unchanged. |
+| Tab bar | The system's floating Liquid Glass bar. The selected day moves with matched geometry. |
+
+The connected state is simulated, and the dark pairs ask the app for dark mode directly. System dark mode, the widget included, is checked after a simulator restart. Real Drive previews and day counts, and haptics, need a signed-in iPhone.

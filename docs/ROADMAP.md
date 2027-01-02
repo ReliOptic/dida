@@ -18,6 +18,10 @@ macOS 26 draws the board on system Liquid Glass, earlier versions on system vibr
 
 Pick today's photos, read the brief, and open originals from the Home Screen widget in two taps.
 
+<img src="screens/iphone.png" alt="First launch, today's photos, the daily brief in light and dark, and the widget">
+
+[How the iPhone brief changed](IPHONE-REVIEW.md)
+
 ## Releases
 
 | Version | What it brought |
