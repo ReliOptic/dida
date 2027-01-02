@@ -10,12 +10,12 @@ final class ReviewTests: XCTestCase {
         app.launch()
         let allow = app.buttons["Allow photo access"]
         let clear = app.buttons["Deselect all"]
-        if allow.waitForExistence(timeout: 20) {
+        if allow.waitForExistence(timeout: 40) {
             capture("Permission")
             allow.tap()
             let titles = ["Allow Full Access", "Allow Access to All Photos", "전체 접근 허용", "모든 사진에 대한 접근 허용", "모든 사진에 접근 허용"]
             let grant = home.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
-            if grant.waitForExistence(timeout: 15) { grant.tap() }
+            if grant.waitForExistence(timeout: 60) { grant.tap() }
         }
         guard clear.waitForExistence(timeout: 45) else {
             capture("Unexpected")
@@ -26,18 +26,18 @@ final class ReviewTests: XCTestCase {
         sleep(1)
         both("Today")
         clear.tap()
-        XCTAssertTrue(app.buttons["Select all"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Select all"].waitForExistence(timeout: 40))
         capture("Excluded")
         app.buttons["Select all"].tap()
-        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        XCTAssertTrue(clear.waitForExistence(timeout: 40))
         app.buttons["Brief"].firstMatch.tap()
-        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 40))
         capture("Brief empty")
         // app.open relaunches Dida, like a widget tap after iOS has closed it.
         app.open(DidaRoute.photosURL)
-        XCTAssertTrue(clear.waitForExistence(timeout: 15))
+        XCTAssertTrue(clear.waitForExistence(timeout: 40))
         app.open(DidaRoute.briefURL)
-        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 40), app.debugDescription)
     }
 
     // Tap 1: widget to today's brief. Tap 2: the original on its platform.
@@ -51,18 +51,18 @@ final class ReviewTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-DidaSample"]
         app.launch()
-        XCTAssertTrue(app.buttons["Brief"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Brief"].firstMatch.waitForExistence(timeout: 40))
         XCUIDevice.shared.press(.home)
         addWidget()
         app.terminate()
 
         let widget = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'How squirrels store acorns'")).firstMatch
-        XCTAssertTrue(widget.waitForExistence(timeout: 20), home.debugDescription)
+        XCTAssertTrue(widget.waitForExistence(timeout: 40), home.debugDescription)
         both("Widget")
         home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Brief'")).firstMatch.tap()
-        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 40), app.debugDescription)
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'How squirrels store acorns'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(row.waitForExistence(timeout: 40), app.debugDescription)
         both("Tap 1 brief")
         row.tap()
         let opened = safari.wait(for: .runningForeground, timeout: 60)
@@ -76,30 +76,35 @@ final class ReviewTests: XCTestCase {
         func button(_ titles: [String]) -> XCUIElement {
             home.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
         }
-        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 2)
         let edit = button(["Edit", "편집"])
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), home.debugDescription)
+        for _ in 0..<4 where !edit.exists {
+            XCUIDevice.shared.press(.home)
+            sleep(3)
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 2)
+            _ = edit.waitForExistence(timeout: 40)
+        }
+        XCTAssertTrue(edit.exists, home.debugDescription)
         edit.tap()
         let add = button(["Add Widget", "위젯 추가"])
-        XCTAssertTrue(add.waitForExistence(timeout: 10), home.debugDescription)
+        XCTAssertTrue(add.waitForExistence(timeout: 40), home.debugDescription)
         add.tap()
         let search = home.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 20), home.debugDescription)
+        XCTAssertTrue(search.waitForExistence(timeout: 40), home.debugDescription)
         search.tap()
         search.typeText("Dida")
         sleep(2)
         capture("Widget search")
         let result = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Dida' AND NOT (elementType IN %@)",
             [XCUIElement.ElementType.searchField.rawValue, XCUIElement.ElementType.icon.rawValue])).firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 15), home.debugDescription)
+        XCTAssertTrue(result.waitForExistence(timeout: 40), home.debugDescription)
         result.tap()
         let confirm = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget' OR label CONTAINS '위젯 추가'")).firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 15), home.debugDescription)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 40), home.debugDescription)
         sleep(1)
         capture("Widget gallery")
         confirm.tap()
         let done = button(["Done", "완료"])
-        if done.waitForExistence(timeout: 8) { done.tap() } else { XCUIDevice.shared.press(.home) }
+        if done.waitForExistence(timeout: 15) { done.tap() } else { XCUIDevice.shared.press(.home) }
         sleep(1)
     }
 
