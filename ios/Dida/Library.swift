@@ -27,6 +27,10 @@ import UserNotifications
 
     static let span = 60
     private var recent: [String: DailyBrief] = [:]
+    // Days whose brief is missing or from before daily-brief.json, with the count they had.
+    private var unread: [String: Int] = [:]
+    private var reach = 8
+    var gathering = false
     private var reading: Task<Void, Never>?
     private var counted: Date?
 
@@ -122,6 +126,8 @@ import UserNotifications
         status = ""
         place = nil
         recent = [:]
+        unread = [:]
+        reach = 8
         activity = [:]
         counted = nil
         synced = nil
@@ -196,6 +202,36 @@ import UserNotifications
         activity = activity.filter { $0.key < first }.merging(found.filter { $0.key >= first }) { $1 }
         if start < counted ?? .distantFuture { counted = start }
         note(Today.key(day))
+    }
+
+    // Every day read so far that holds something, newest first.
+    var kept: [DailyBrief] { recent.values.filter { !$0.items.isEmpty }.sorted { $0.day > $1.day } }
+
+    private var waiting: [String] {
+        activity.filter { key, count in count > 0 && max(recent[key]?.items.count ?? 0, unread[key] ?? 0) < count }.keys.sorted(by: >)
+    }
+    private var held: [String] { activity.filter { $0.value > 0 }.keys.sorted(by: >) }
+    var more: Bool { user != nil && !failed && held.count > reach }
+
+    // Reads the briefs behind the library, a few days at a time.
+    func gather(more: Bool = false) async {
+        #if DEBUG
+        if Sample.on { for back in [0, 1, 3, 4] { let key = Sample.day(back); recent[key] = recent[key] ?? Sample.brief(key) } }
+        #endif
+        guard let user, !gathering else { return }
+        gathering = true
+        defer { gathering = false }
+        if more { reach += 8 }
+        let near = Set(held.prefix(reach)), drive = GoogleDrive(user: user)
+        await withTaskGroup(of: Void.self) { group in
+            for key in waiting where near.contains(key) {
+                group.addTask { @MainActor [self] in
+                    guard let file = try? await drive.brief(day: key), !Task.isCancelled, self.user != nil else { return }
+                    if let found = DailyBrief.parse(file.data), found.day == key { recent[key] = found }
+                    unread[key] = activity[key]
+                }
+            }
+        }
     }
 
     func send() async {

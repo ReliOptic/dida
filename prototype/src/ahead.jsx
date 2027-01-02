@@ -23,8 +23,8 @@ export function Plan({day,onEvent=id=>push('event',{event:id})}){
   return <section data-part="plan" aria-label="Ahead" className="group">{list.map((e,i)=>{
     const ready=readyFor(e,s.items),lead=!i
     return <div key={e.id} data-event={e.id} className="px-4">
-      <button onClick={()=>onEvent(e.id)} className={'flex w-full items-center gap-3 text-left '+(lead?'min-h-16':'min-h-[52px]')}><span className={'num w-[68px] shrink-0 text-[13px] '+(lead?'font-semibold text-pine':'text-soft')}>{clock(e.at)}</span><b className={'min-w-0 flex-1 truncate '+(lead?'text-[17px] font-semibold':'font-medium')}>{e.title}</b><Near items={ready}/></button>
-      {lead&&e.todo.length>0&&<div className="-mt-2 pb-2 pl-20">{e.todo.map((t,k)=><Todo key={t} id={e.id+'-'+k}>{t}</Todo>)}</div>}
+      <button onClick={()=>onEvent(e.id)} className={'flex w-full items-center gap-3 text-left '+(lead?'min-h-14':'min-h-11')}><span className={'num w-[68px] shrink-0 text-[13px] '+(lead?'font-semibold text-pine':'text-soft')}>{clock(e.at)}</span><b className={'min-w-0 flex-1 truncate '+(lead?'text-[17px] font-semibold':'font-medium')}>{e.title}</b><Near items={ready}/></button>
+      {lead&&e.todo.length>0&&<div className="-mt-2 pb-1 pl-20">{e.todo.map((t,k)=><Todo key={t} id={e.id+'-'+k}>{t}</Todo>)}</div>}
     </div>})}</section>
 }
 export function Event({entry}){

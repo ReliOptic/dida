@@ -97,15 +97,25 @@ const names={
   Links:[['Ferry Building hours','https://www.ferrybuildingmarketplace.com/'],['Reading list','obsidian://open?vault=Notes&file=Reading%20list'],['Launch notes','https://didahq.notion.site/Launch-notes']]
 }
 const shape={'dolores-park':4/3,'twin-peaks':4/3,'bridge-fog':3/4,'lands-end':3/4,'ocean-beach':4/3,coffee:3/4}
+const says={'Ferry Building hours':'Open daily from seven, farmers market on Saturday','Reading list':'Three essays on personal archives, and the one about folders by day.','Launch notes':'Ship on a Tuesday. Keep the first screen quiet, and show what was saved before asking for anything.'}
 function past(day,name,extra={}){
   const id=day+name,source=extra.url?linkInfo(extra.url).source:'Mac',group=extra.url?'Notes and links':fileGroup(name,source)
   return {id,name,day,group,source,digest:id,remoteId:'sample-'+id,collectedAt:day+'T18:00:00.000Z',parent:datedPath({day,group}),size:184000+name.length*9173,excerpt:'',peek:{look:extra.url?'site':'none'},...extra}
 }
+const inside={
+  'Meetup agenda.pdf':{look:'text',lines:['Meetup agenda','Saturday, 2 PM, Dolores Park','1. Welcome and introductions','2. What we saved this week','3. Three short demos','4. Questions and next dates']},
+  'Lease renewal.pdf':{look:'text',lines:['Lease renewal','Unit 4, Guerrero Street','Twelve months from March 1 at the current rate. Month to month adds six percent.','Reply by February 10.']},
+  'Trip budget.xlsx':{look:'grid',rows:[['Portland','USD'],['Hotel','412'],['Food','96'],['Train','78'],['Museum','25'],['Total','611']]},
+  'Demo night.key':{look:'slide',title:'Demo night',line:'Ten slides, six minutes',pages:10},
+  'Receipts.pdf':{look:'text',lines:['Receipts','Andytown Coffee  $7.50','Green Apple Books  $31.20','Muni pass  $86.00']},
+  'Poster draft.fig':{look:'slide',title:'Spring meetup',line:'Poster, second draft',pages:1}
+}
+for(const k in inside)inside[k]={peek:inside[k]}
 const pic=key=>({peek:{look:'picture',image:'./media/'+key+'.jpg',ratio:shape[key]}})
 export function seed(){
   const t=today(),items=[
     past(t,'Coffee at Andytown.jpg',pic('coffee')),
-    past(t,'Lands End.jpg',pic('lands-end')),
+    past(t,'Meetup agenda.pdf',inside['Meetup agenda.pdf']),
     past(t,'Reading list',{url:'obsidian://open?vault=Notes&file=Reading%20list%202',excerpt:'Three essays on personal archives, and the one about folders by day.'})
   ]
   for(const [back,total] of [[1,2],[3,6],[4,1],[6,9],[7,2],[9,4],[12,1],[16,3],[21,5],[30,2],[41,4]]){
@@ -113,12 +123,12 @@ export function seed(){
     for(let i=0;i<total;i++){
       const k=i+back
       if(i%3===0){const [n,key]=names.Photos[k%5];items.push(past(day,i>2?n.replace('.',' '+(i/3+1)+'.'):n,pic(key)))}
-      else if(i%3===1)items.push(past(day,i>2?names.Files[k%5].replace('.',' '+Math.ceil(i/3)+'.'):names.Files[k%5]))
-      else{const [n,url]=names.Links[k%3];items.push(past(day,i>3?n+' '+Math.ceil(i/3):n,{url:url+(url.includes('?')?'&':'?')+'n='+k}))}
+      else if(i%3===1)items.push(past(day,i>2?names.Files[k%5].replace('.',' '+Math.ceil(i/3)+'.'):names.Files[k%5],inside[names.Files[k%5]]))
+      else{const [n,url]=names.Links[k%3];items.push(past(day,i>3?n+' '+Math.ceil(i/3):n,{url:url+(url.includes('?')?'&':'?')+'n='+k,excerpt:says[n]}))}
     }
   }
   const mix=shift(t,-5)
-  items.push(past(mix,'Twin Peaks at dusk.jpg',pic('twin-peaks')),past(mix,'Lease renewal.pdf'),past(mix,'Ferry Building hours',{url:'https://www.ferrybuildingmarketplace.com/?m=1'}),
+  items.push(past(mix,'Twin Peaks at dusk.jpg',pic('twin-peaks')),past(mix,'Lease renewal.pdf',inside['Lease renewal.pdf']),past(mix,'Ferry Building hours',{url:'https://www.ferrybuildingmarketplace.com/?m=1'}),
     past(mix,'Reading list',{url:'obsidian://open?vault=Notes&file=Reading%20list%205',excerpt:'Three essays on personal archives, and the one about folders by day.'}),past(mix,'Ocean Beach.mov',{peek:{look:'film',image:'./media/ocean-beach.jpg',seconds:14}}))
   set({items})
 }

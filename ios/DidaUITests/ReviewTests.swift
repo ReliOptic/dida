@@ -67,6 +67,24 @@ final class ReviewTests: XCTestCase {
             sleep(8)
             capture("Review Connected \(look)")
 
+            // Everything kept, whatever the day, with papers showing their first page.
+            app.buttons["Library"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["Documents"].waitForExistence(timeout: 30))
+            sleep(4)
+            capture("Review Library \(look)")
+            app.buttons["Files"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["Documents"].waitForNonExistence(timeout: 20))
+            sleep(3)
+            capture("Review Library files \(look)")
+            app.textFields["Search"].tap()
+            app.textFields["Search"].typeText("lease")
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Lease renewal.pdf'")).firstMatch.waitForExistence(timeout: 20))
+            XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Trip budget.pdf'")).firstMatch.exists)
+            app.buttons["Clear"].tap()
+            app.textFields["Search"].typeText("\n")
+            app.buttons["Brief"].firstMatch.tap()
+            XCTAssertTrue(sample(in: app).waitForExistence(timeout: 20))
+
             // The brief can be read, opened in Tiffin or handed on, each in one tap.
             XCTAssertTrue(app.buttons["Your AI"].firstMatch.exists)
             XCTAssertTrue(app.descendants(matching: .any)["tiffin"].firstMatch.exists)

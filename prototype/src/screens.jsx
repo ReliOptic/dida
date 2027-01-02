@@ -122,6 +122,8 @@ function Ledge({counts}){
   },[])
   return <div ref={box} className="overflow-hidden" style={{borderRadius:28}}><div ref={inner}><div key={month?'m':'s'} className="fade">{month?<Month counts={counts}/>:<DayStrip counts={counts}/>}</div></div></div>
 }
+// Two to a row. An odd one out gets the full width.
+const pairs=(items,even)=>{const rows=[],rest=[...items];if(rest.length%2&&!even)rows.push([rest.shift()]);while(rest.length)rows.push(rest.splice(0,2));return rows}
 const rank=['photo','video','document','link','note']
 export function Brief({open,shown}){
   const s=useStore(),wait=s.condition==='loading'
@@ -130,9 +132,8 @@ export function Brief({open,shown}){
   const later=s.day>today(),events=eventsOn(s.day)
   if(s.condition!=='empty')Object.assign(counts,ahead())
   const empty=s.condition==='empty'||s.condition==='earlier',items=empty?[]:briefOn(s.items,s.day).entries.toSorted((a,b)=>rank.indexOf(medium(a))-rank.indexOf(medium(b)))
-  const rows=[],rest=[...items]
-  if(rest.length%2)rows.push([rest.shift()])
-  while(rest.length)rows.push(rest.splice(0,2))
+  // Under a plan the first two lie side by side, so what was collected shows without scrolling.
+  const rows=pairs(items,events.length)
   return <>
     <Stage bump={list.length-(Brief.base??=list.length)} title={<button data-part="day" aria-expanded={!!s.phone.month} onClick={()=>phone({month:!s.phone.month})} className="num -mb-1.5 flex h-11 items-center gap-1 text-[17px] font-semibold whitespace-nowrap">{[-1,0,1].some(n=>s.day===shift(today(),n))?dayName(s.day):when(s.day,{weekday:'short'})}<span className="font-medium opacity-70">{when(s.day,{month:'short',day:'numeric'})}</span><Icon of={ChevronDown} size={16} style={{transition:'transform .2s',transform:s.phone.month?'rotate(180deg)':''}}/></button>} figure={later?events.length:items.length} unit={later?'planned':items.length===1?'item':'items'} ledge={<Ledge counts={empty?{}:counts}/>}>
       <div key={s.day} className="fade flex flex-col gap-3">{!wait&&s.condition!=='earlier'&&<Plan day={s.day}/>}{wait?<><div className="ghost h-[188px]"/><div className="flex gap-3"><div className="ghost h-[180px] flex-1"/><div className="ghost h-[180px] flex-1"/></div></>:
@@ -153,6 +154,19 @@ function useFound(){
   const list=condition==='empty'?[]:active(items).filter(x=>filter.sources.includes(places.includes(x.source)?x.source:'Web')&&x.day>=since).sort((a,b)=>b.day.localeCompare(a.day)||b.collectedAt.localeCompare(a.collectedAt))
   return {list:list.filter(x=>x.day>=kept),cut:kept&&list.some(x=>x.day<kept)?kept:null}
 }
+// The newest papers, side by side, as they look.
+function Papers({items,open,shown}){
+  const papers=items.filter(x=>groupOf(x)==='Files').slice(0,8)
+  return papers.length>0&&<section data-part="papers" aria-label="Documents"><h3 className="grouphead">Documents</h3><div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2" style={{scrollbarWidth:'none'}}>{papers.map(x=><div key={x.id} className="w-[150px] shrink-0 snap-start"><Card item={x} onOpen={open} hidden={shown===x.id}/></div>)}</div></section>
+}
+// A file in a row, as a scrap of its own first page.
+function Leaf({item}){
+  const p=item.peek||{}
+  if(p.look==='text')return <span aria-hidden className="block h-9 w-7 overflow-hidden rounded-[3px] bg-white p-[3px] text-left text-[4px] leading-[6px] text-[#12291f] shadow-sm"><b className="block font-semibold">{p.lines[0]}</b>{p.lines.slice(1).join(' ')}</span>
+  if(p.look==='grid')return <span aria-hidden className="grid h-8 w-9 grid-cols-2 gap-px overflow-hidden rounded-[3px] bg-edge">{p.rows.slice(0,4).flat().map((_,i)=><i key={i} className={i<2?'bg-action':'bg-surface'}/>)}</span>
+  if(p.look==='slide')return <span aria-hidden className="block h-6 w-10 overflow-hidden rounded-[3px] bg-action p-1 text-left text-[5px] leading-[7px] font-semibold text-white">{p.title}</span>
+  return <Icon of={symbolOf(item)}/>
+}
 export function Library({open,shown}){
   const s=useStore(),{filter,phone:p}=s,{list,cut}=useFound()
   const rows=list.filter(x=>filter.kind==='all'||groupOf(x)===filter.kind),days=Map.groupBy(rows,x=>x.day)
@@ -167,10 +181,11 @@ export function Library({open,shown}){
     <div className="scroll" style={{paddingTop:120,maskImage:'linear-gradient(transparent 88px,#000 120px)'}}>
       <div className="flex items-center justify-between pb-2" style={{visibility:p.search?'hidden':undefined}}><GlassTabs aria-label="Type" options={kinds.map(([value,label])=>({value,label}))} value={filter.kind} onValueChange={kind=>set({filter:{...filter,kind}})}/><Round label={narrowed?'Filter, on':'Filter'} icon={SlidersHorizontal} onClick={()=>phone({sheet:'filter'})} {...(narrowed?{material:'tinted',className:'size-11 px-0 bg-action text-white'}:{})}/></div>
       {s.condition==='loading'?[0,1,2,3,4,5].map(i=><div key={i} className="ghost mt-3 h-[60px]"/>):!rows.length?<Empty line={narrowed||filter.kind!=='all'?'No matches':'Drop a file on your Mac to begin'} {...(narrowed||filter.kind!=='all'?{label:'Show everything',act:()=>set({filter:{kind:'all',range:'any',sources:[...places]}})}:{})}/>:
-      [...days].map(([day,xs])=><section key={day}><h3 className="grouphead num">{dayName(day)}{day<shift(today(),-1)&&', '+when(day,{month:'short',day:'numeric'})}</h3><div className="group">{xs.map(x=><button key={x.id} className="row" onClick={()=>open(x)}>
-        <span data-item={x.id} className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-well text-pine" style={{visibility:shown===x.id?'hidden':undefined}}>{x.peek?.image&&x.peek.look!=='paper'?<img src={x.peek.image} alt="" className="size-full object-cover"/>:<Icon of={symbolOf(x)}/>}</span>
+      <>{filter.kind==='all'&&<Papers items={rows} open={open} shown={shown}/>}
+      {[...days].map(([day,xs])=><section key={day}><h3 className="grouphead num">{dayName(day)}{day<shift(today(),-1)&&', '+when(day,{month:'short',day:'numeric'})}</h3>{filter.kind!=='all'?<div data-part="tiles" className="flex flex-col gap-3">{pairs(xs).map(r=><div key={r[0].id} className="grid auto-cols-fr grid-flow-col gap-3">{r.map(x=><Card key={x.id} item={x} wide={r.length===1} onOpen={open} hidden={shown===x.id}/>)}</div>)}</div>:<div className="group">{xs.map(x=><button key={x.id} className="row" onClick={()=>open(x)}>
+        <span data-item={x.id} className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-well text-pine" style={{visibility:shown===x.id?'hidden':undefined}}>{x.peek?.image&&x.peek.look!=='paper'?<img src={x.peek.image} alt="" className="size-full object-cover"/>:<Leaf item={x}/>}</span>
         <span className="min-w-0 flex-1"><b className="block truncate font-medium">{x.name.replace(/\.md$/,x.url?'':'.md')}</b><span className="block truncate text-[13px] leading-[18px] text-soft">{x.url?(x.source==='Link'?host(x):x.source):typeOf(x)||'File'}{!x.remoteId&&' · Waiting'}</span></span>
-      </button>)}</div></section>)}
+      </button>)}</div>}</section>)}</>}
       {cut&&<p className="hint num pt-4 text-center">Older than {when(cut,{month:'long',day:'numeric'})} needs a connection</p>}
     </div>
     {(s.condition==='error'||s.condition==='offline'||!s.linked)&&<Banner/>}

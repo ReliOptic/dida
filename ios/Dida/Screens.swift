@@ -2,7 +2,7 @@ import Photos
 import SwiftUI
 
 struct LibraryScreen: View {
-    enum Tab { case photos, brief }
+    enum Tab { case photos, brief, library }
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @ObservedObject private var router = Router.shared
@@ -15,6 +15,8 @@ struct LibraryScreen: View {
                 .tabItem { Label("Photos", systemImage: "photo.on.rectangle.angled") }.tag(Tab.photos)
             BriefScreen(library: library)
                 .tabItem { Label("Brief", systemImage: "newspaper") }.tag(Tab.brief)
+            ShelfScreen(library: library)
+                .tabItem { Label("Library", systemImage: "folder") }.tag(Tab.library)
         }
         .quietTabBar()
         .task {
@@ -38,7 +40,7 @@ struct LibraryScreen: View {
         .onChange(of: tab) { _, selected in
             guard !library.busy else { return }
             library.status = ""
-            if selected == .brief { Task { await library.showBrief() } } else { library.refresh() }
+            if selected == .brief { Task { await library.showBrief() } } else if selected == .photos { library.refresh() }
         }
     }
 

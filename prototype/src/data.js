@@ -94,7 +94,7 @@ export const states=[
 
 // Open questions for the spec session. `pick` is the option this prototype uses.
 export const decisions=[
-  {id:'tabs',ask:'탭은 몇 개인가',see:'library',options:['Photos, Brief, Library','Photos, Brief (지금)','Library를 첫 탭으로'],why:'지금은 날짜를 모르면 찾을 길이 없다.'},
+  {id:'tabs',ask:'탭은 몇 개인가',see:'library',options:['Photos, Brief, Library (지금)','Photos, Brief','Library를 첫 탭으로'],why:'지금은 날짜를 모르면 찾을 길이 없다.'},
   {id:'settings',ask:'설정은 어디로 들어가나',see:'settings',options:['오른쪽 위 버튼','네 번째 탭'],why:'매일 쓰는 화면이 아니므로 탭 자리를 주지 않았다.'},
   {id:'previews',ask:'종류별 미리보기를 늘리나',see:'brief',options:['표, 소리, 코드, 묶음까지','PDF와 사진만 (지금)'],why:'지금은 사진, 영상, 링크, 노트를 뺀 모든 파일이 같은 문서 카드다.'},
   {id:'webloc',ask:'링크가 든 파일(.webloc, .url)은',see:null,options:['링크로 풀어서 저장','파일로 저장 (지금)'],why:'다람쥐는 Link 팻말을 들지만 저장은 Files로 간다. 두 규칙이 어긋난다.'},

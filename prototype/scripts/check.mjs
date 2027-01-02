@@ -174,6 +174,20 @@ jobs['ahead, sources and shortcuts']=async()=>{
   await open('flow');await phone.getByRole('button',{name:/^Try it now/}).first().click();await page.waitForTimeout(1800);await open('flows');assert.match(await phone.locator('[data-flow=shot]').textContent(),/Just now/)
   assert.deepEqual(errors,[]);await close()
 }
+jobs['library shows what was kept']=async()=>{
+  const {page,errors,close}=await visit(),phone=page.locator('.device')
+  await page.evaluate(()=>didaGo('brief'));await page.waitForTimeout(900)
+  const doc=await phone.locator('.card[aria-label="Meetup agenda.pdf"]').boundingBox(),exits=await phone.locator('[data-part=exits]').boundingBox()
+  assert.ok(doc.y+doc.height<=exits.y+1,'the collected document is clear of the buttons: '+(doc.y+doc.height)+' '+exits.y)
+  await page.evaluate(()=>didaGo('library'));await page.waitForTimeout(900)
+  assert.ok(await phone.locator('[data-part=papers] .card').count()>3);assert.match(await phone.locator('[data-part=papers] .card').first().textContent(),/Welcome and introductions/)
+  for(const [kind,look] of [['Photos',/photo|video/],['Files',/text|slides|table|document/],['Links',/link|note/]]){
+    await phone.locator('[aria-label=Type]').getByText(kind,{exact:true}).click();await page.waitForTimeout(700)
+    const looks=await phone.locator('[data-part=tiles] .card').evaluateAll(xs=>xs.map(x=>x.dataset.look));assert.ok(looks.length>2&&looks.every(x=>look.test(x)),kind+' '+looks);assert.equal(await phone.locator('[data-part=papers]').count(),0)
+  }
+  await phone.locator('[data-part=tiles] .card').first().click();await page.waitForTimeout(900);assert.ok(await phone.getByText('Saved',{exact:true}).count())
+  assert.deepEqual(errors,[]);await close()
+}
 jobs['brief goes somewhere']=async()=>{
   const {page,errors,close}=await visit({},'#phone'),phone=page.locator('.device'),open=async id=>{await page.evaluate(id=>didaGo(id),id);await page.waitForTimeout(900)},exit=n=>phone.locator('[data-exit='+n+']')
   await open('brief');for(const n of ['read','tiffin','ai']){const b=await exit(n).boundingBox();assert.ok(b.height>=44&&b.width>=44,n)}
