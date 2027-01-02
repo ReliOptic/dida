@@ -2,7 +2,8 @@ import SwiftUI
 
 struct BriefScreen: View {
     @Bindable var library: Library
-    @State private var choosing = false
+    @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var still
 
     private var key: String { Today.key(library.day) }
     private var title: String {
@@ -13,17 +14,21 @@ struct BriefScreen: View {
 
     var body: some View {
         Stage(figure: library.brief?.items.count ?? 0, unit: library.brief?.items.count == 1 ? "item" : "items") {
-            Button { choosing = true } label: {
-                HStack(spacing: 4) {
-                    Text(title).font(.title3.weight(.semibold))
+            Button { withAnimation(still ? nil : Feel.settle) { open.toggle() } } label: {
+                HStack(spacing: 6) {
+                    Text(title).fontWeight(.semibold)
+                    Text(library.day, format: .dateTime.month(.abbreviated).day()).fontWeight(.medium).monospacedDigit().opacity(0.72)
                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).opacity(0.6)
+                        .rotationEffect(.degrees(open ? 180 : 0))
                 }
+                .font(.title3).lineLimit(1).fixedSize()
                 .frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens a calendar")
+            .accessibilityIdentifier("day")
+            .accessibilityHint(open ? "Closes the month" : "Opens the month")
         } ledge: {
-            DayStrip(day: $library.day, activity: library.activity)
+            DayPicker(library: library, open: $open)
         } content: {
             Group {
                 if let brief = library.brief, !brief.items.isEmpty {
@@ -42,14 +47,8 @@ struct BriefScreen: View {
             await library.showBrief()
             await library.countDays()
         }
-        .overlay(alignment: .topTrailing) { AccountMenu(library: library) }
+        .overlay(alignment: .topTrailing) { Corner(library: library) }
         .safeAreaInset(edge: .bottom, spacing: 0) { DriveBanner(library: library, readingBrief: true) }
-        .sheet(isPresented: $choosing) {
-            DatePicker("Date", selection: $library.day, in: ...Date(), displayedComponents: .date)
-                .datePickerStyle(.graphical).tint(.pine).padding(.horizontal, 16)
-                .presentationDetents([.medium]).presentationDragIndicator(.visible)
-                .onChange(of: key) { _, _ in choosing = false }
-        }
     }
 
     // Briefs saved by Mac versions before daily-brief.json.
@@ -66,35 +65,101 @@ struct BriefScreen: View {
     }
 }
 
-// Days run left to right and end today. A dot grows with what the day holds.
+// Days on the ledge. They unfold into their month right where they are.
+struct DayPicker: View {
+    @Bindable var library: Library
+    @Binding var open: Bool
+
+    var body: some View {
+        Group {
+            if open {
+                MonthGrid(library: library, open: $open).transition(.opacity)
+            } else {
+                DayStrip(day: $library.day, activity: library.activity).transition(.opacity)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .sensoryFeedback(.selection, trigger: Today.key(library.day))
+    }
+}
+
+// A dot grows with what the day holds.
+private struct DayCell: View {
+    let date: Date
+    let count: Int
+    let selected: Bool
+    var weekday = false
+
+    var body: some View {
+        let today = Calendar.current.isDateInToday(date)
+        let size: CGFloat = count == 0 ? 4 : count < 3 ? 5 : count < 6 ? 7 : 9
+        VStack(spacing: weekday ? 2 : 0) {
+            if weekday { Text(date, format: .dateTime.weekday(.narrow)).font(.caption2.weight(.medium)).opacity(0.72) }
+            Text(date, format: .dateTime.day()).font(.body.weight(today || selected ? .semibold : .regular)).monospacedDigit()
+            Circle().frame(width: size, height: size).opacity(count == 0 ? 0.16 : 1).frame(height: 10)
+                .foregroundStyle(selected ? .white : count == 0 ? Color.ink : Color.pine)
+        }
+        .foregroundStyle(selected ? .white : today ? Color.pine : Color.ink)
+        .frame(width: 44, height: weekday ? 60 : 44)
+        .background {
+            if selected { RoundedRectangle(cornerRadius: weekday ? 20 : 16, style: .continuous).fill(Color.action) }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+private extension View {
+    func named(_ date: Date, count: Int, selected: Bool) -> some View {
+        accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+            .accessibilityValue(count == 0 ? "No items" : count == 1 ? "1 item" : "\(count) items")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("day-" + Today.key(date))
+    }
+}
+
+private func monthName(_ date: Date, short: Bool = false) -> String {
+    let now = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
+    let style: Date.FormatStyle = .dateTime.month(short ? .abbreviated : .wide)
+    return date.formatted(now || short ? style : style.year())
+}
+
+// Days run left to right and end today. Each month's name holds on to the
+// leading edge while its days go by, and the next one pushes it away.
 struct DayStrip: View {
     @Binding var day: Date
     let activity: [String: Int]
-    @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var still
 
-    private var days: [Date] {
+    private var months: [[Date]] {
         let calendar = Calendar.current, today = calendar.startOfDay(for: Date())
         let back = calendar.dateComponents([.day], from: calendar.startOfDay(for: day), to: today).day ?? 0
-        return (0...max(Library.span, back + 7)).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
+        // A day long ago brings only the weeks around it.
+        let range = back > 150 ? (back - 45)...(back + 45) : 0...max(Library.span, back + 7)
+        let days = range.reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
+        return Dictionary(grouping: days) { calendar.dateInterval(of: .month, for: $0)!.start }
+            .sorted { $0.key < $1.key }.map(\.value)
     }
 
     var body: some View {
         let selected = Today.key(day)
         ScrollViewReader { strip in
             ScrollView(.horizontal) {
-                LazyHStack(spacing: 4) {
-                    ForEach(days, id: \.self) { date in
-                        let key = Today.key(date)
-                        Button {
-                            withAnimation(still ? nil : Feel.settle) { day = date }
-                        } label: { cell(date, count: activity[key] ?? 0, selected: key == selected) }
-                        .buttonStyle(Press())
-                        .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                        .accessibilityValue(activity[key].map { $0 == 1 ? "1 item" : "\($0) items" } ?? "No items")
-                        .accessibilityAddTraits(key == selected ? .isSelected : [])
-                        .accessibilityIdentifier("day-" + key)
-                        .id(key)
+                HStack(spacing: 4) {
+                    ForEach(months, id: \.first!) { days in
+                        VStack(alignment: .leading, spacing: 0) {
+                            name(of: days)
+                            HStack(spacing: 4) {
+                                ForEach(days, id: \.self) { date in
+                                    let key = Today.key(date), count = activity[key] ?? 0
+                                    Button {
+                                        withAnimation(still ? nil : Feel.settle) { day = date }
+                                    } label: { DayCell(date: date, count: count, selected: key == selected, weekday: true) }
+                                    .buttonStyle(Press())
+                                    .named(date, count: count, selected: key == selected)
+                                    .id(key)
+                                }
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 8)
@@ -103,31 +168,112 @@ struct DayStrip: View {
             .defaultScrollAnchor(.trailing)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("days")
+            .onAppear { if !Calendar.current.isDateInToday(day) { strip.scrollTo(selected, anchor: .center) } }
             .onChange(of: selected) { _, key in withAnimation(still ? nil : .snappy) { strip.scrollTo(key, anchor: .center) } }
         }
-        .frame(height: 76)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .sensoryFeedback(.selection, trigger: selected)
+        .frame(height: 100)
     }
 
-    private func cell(_ date: Date, count: Int, selected: Bool) -> some View {
-        let today = Calendar.current.isDateInToday(date)
-        let size: CGFloat = count == 0 ? 4 : count < 3 ? 5 : count < 6 ? 7 : 9
-        return VStack(spacing: 2) {
-            Text(date, format: .dateTime.weekday(.narrow)).font(.caption2.weight(.medium)).opacity(0.72)
-            Text(date, format: .dateTime.day()).font(.body.weight(today || selected ? .semibold : .regular)).monospacedDigit()
-            Circle().frame(width: size, height: size).opacity(count == 0 ? 0.16 : 1).frame(height: 10)
-                .foregroundStyle(selected ? .white : count == 0 ? Color.ink : Color.pine)
-        }
-        .foregroundStyle(selected ? .white : today ? Color.pine : Color.ink)
-        .frame(width: 44, height: 60)
-        .background {
-            if selected {
-                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.action)
-                    .matchedGeometryEffect(id: "selected", in: space)
+    private func name(of days: [Date]) -> some View {
+        let width = CGFloat(days.count) * 48 - 4
+        return Text(monthName(days[0], short: days.count < 3))
+            .font(.footnote.weight(.semibold)).foregroundStyle(Color.ink).fixedSize()
+            .padding(.horizontal, 10).frame(height: 24)
+            .visualEffect { label, place in
+                let passed = -place.frame(in: .scrollView(axis: .horizontal)).minX
+                return label.offset(x: min(max(0, passed), max(0, width - place.size.width)))
             }
+            .frame(width: width, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct MonthGrid: View {
+    let library: Library
+    @Binding var open: Bool
+    @State private var month: Date
+    @State private var later = false
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    init(library: Library, open: Binding<Bool>) {
+        self.library = library
+        _open = open
+        _month = State(initialValue: Calendar.current.dateInterval(of: .month, for: library.day)!.start)
+    }
+
+    private var calendar: Calendar { .current }
+    private var weekdays: [String] {
+        let all = calendar.veryShortStandaloneWeekdaySymbols, first = calendar.firstWeekday - 1
+        return Array(all[first...] + all[..<first])
+    }
+    private var days: [Date?] {
+        let before = (calendar.component(.weekday, from: month) - calendar.firstWeekday + 7) % 7
+        let count = calendar.range(of: .day, in: .month, for: month)!.count
+        return Array(repeating: nil, count: before) + (0..<count).map { calendar.date(byAdding: .day, value: $0, to: month) }
+    }
+    private var current: Bool { calendar.isDate(month, equalTo: Date(), toGranularity: .month) }
+
+    private func move(_ by: Int) {
+        guard by < 0 || !current, let next = calendar.date(byAdding: .month, value: by, to: month) else { return }
+        later = by > 0
+        withAnimation(still ? nil : Feel.settle) { month = next }
+    }
+    private func choose(_ date: Date) {
+        withAnimation(still ? nil : Feel.settle) {
+            library.day = date
+            open = false
+        }
+    }
+
+    var body: some View {
+        let chosen = Today.key(library.day), columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Text(monthName(month)).font(.headline).foregroundStyle(Color.ink).contentTransition(.opacity)
+                    .accessibilityIdentifier("month").accessibilityAddTraits(.isHeader)
+                Spacer()
+                if !calendar.isDateInToday(library.day) || !current {
+                    Button("Today") { choose(Date()) }.font(.subheadline.weight(.semibold)).tint(.pine)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("Previous month")
+                Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("Next month").disabled(current).opacity(current ? 0.3 : 1)
+            }
+            .font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+            .padding(.leading, 16).padding(.trailing, 4)
+            VStack(spacing: 0) {
+                LazyVGrid(columns: columns, spacing: 0) {
+                    ForEach(Array(weekdays.enumerated()), id: \.offset) { _, name in
+                        Text(name).font(.caption2.weight(.medium)).foregroundStyle(.secondary).frame(height: 20)
+                    }
+                }
+                .accessibilityHidden(true)
+                LazyVGrid(columns: columns, spacing: 2) {
+                    ForEach(Array(days.enumerated()), id: \.offset) { _, date in
+                        if let date {
+                            let key = Today.key(date), count = library.activity[key] ?? 0, ahead = date > Date()
+                            Button { choose(date) } label: { DayCell(date: date, count: count, selected: key == chosen) }
+                                .buttonStyle(Press()).named(date, count: count, selected: key == chosen)
+                                .disabled(ahead).opacity(ahead ? 0.28 : 1)
+                        } else {
+                            Color.clear.frame(height: 44)
+                        }
+                    }
+                }
+                .id(month)
+                .transition(still ? .opacity : .asymmetric(
+                    insertion: .offset(x: later ? 48 : -48).combined(with: .opacity), removal: .opacity))
+            }
+            .padding(.horizontal, 8).padding(.bottom, 12)
         }
         .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
+            let x = drag.translation.width
+            if abs(x) > 56, abs(x) > abs(drag.translation.height) * 1.5 { move(x < 0 ? 1 : -1) }
+        })
+        .task(id: month) { await library.countDays(from: month) }
     }
 }
 

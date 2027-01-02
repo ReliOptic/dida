@@ -16,6 +16,10 @@ import UserNotifications
     var markdown = ""
     var loading = false
     var activity: [String: Int] = [:]
+    var syncing = false
+    var synced: Date?
+    var failed = false
+    var notifies = false
 
     // Where the open day's brief lives in Drive, once Drive has confirmed it.
     struct Place { let folder: String?; let shared: Bool }
@@ -24,6 +28,7 @@ import UserNotifications
     static let span = 60
     private var recent: [String: DailyBrief] = [:]
     private var reading: Task<Void, Never>?
+    private var counted: Date?
 
     var linked: Bool {
         #if DEBUG
@@ -39,6 +44,28 @@ import UserNotifications
         photos = Today.images()
         excluded.formIntersection(photos.map(\.localIdentifier))
         if authorized { Today.publishCount(photos.count) }
+    }
+
+    // Photos here, the open day and the newest counts, without clearing anything
+    // on screen. It runs by itself while Dida is open, and from the sync button.
+    func sync(asked: Bool = false) async {
+        guard !busy, !syncing else { return }
+        refresh()
+        notifies = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
+        guard linked else { return }
+        syncing = true
+        defer { syncing = false }
+        if asked { status = "" }
+        #if DEBUG
+        if Sample.connected {
+            if asked { try? await Task.sleep(for: .seconds(1)) }
+            synced = Date()
+            return
+        }
+        #endif
+        guard let user else { return }
+        await load(Today.key(day), from: GoogleDrive(user: user), quiet: !asked)
+        if !failed { await countDays(from: asked ? nil : Calendar.current.date(byAdding: .day, value: -2, to: Date())) }
     }
 
     func restore() async {
@@ -72,6 +99,7 @@ import UserNotifications
     func allowNotifications() async {
         await perform { [self] in
             let ok = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+            notifies = ok
             status = ok ? "Automate “Check today’s photos” in Shortcuts" : "Allow notifications in Settings"
         }
     }
@@ -95,6 +123,9 @@ import UserNotifications
         place = nil
         recent = [:]
         activity = [:]
+        counted = nil
+        synced = nil
+        failed = false
     }
 
     // What is already on the phone appears at once. Drive then replaces it if it
@@ -120,10 +151,13 @@ import UserNotifications
         if reading == task { loading = false }
     }
 
-    private func load(_ key: String, from drive: GoogleDrive) async {
+    private func load(_ key: String, from drive: GoogleDrive, quiet: Bool = false) async {
         do {
             let file = try await drive.brief(day: key)
-            guard !Task.isCancelled, Today.key(day) == key else { return }
+            guard !Task.isCancelled else { return }
+            failed = false
+            synced = Date()
+            guard Today.key(day) == key else { return }
             guard let file else {
                 brief = nil
                 recent[key] = nil
@@ -140,7 +174,9 @@ import UserNotifications
             note(key)
             if key == Today.key(Date()) { BriefCache.publish(found) }
         } catch {
-            if !Task.isCancelled, Today.key(day) == key { status = error.localizedDescription }
+            guard !Task.isCancelled else { return }
+            failed = true
+            if !quiet, Today.key(day) == key { status = error.localizedDescription }
         }
     }
 
@@ -148,13 +184,17 @@ import UserNotifications
         if let brief, activity[key] ?? 0 < brief.items.count { activity[key] = brief.items.count }
     }
 
-    func countDays() async {
+    // Counts from `start` on replace what was known. Earlier days stay.
+    func countDays(from start: Date? = nil) async {
         #if DEBUG
         if Sample.on { activity = Sample.activity }
         #endif
-        guard let user, let start = Calendar.current.date(byAdding: .day, value: -Self.span, to: Date()),
-              let found = try? await GoogleDrive(user: user).activity(since: start) else { return }
-        activity = found
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: start ?? counted ?? calendar.date(byAdding: .day, value: -Self.span, to: Date())!)
+        guard let user, let found = try? await GoogleDrive(user: user).activity(since: start) else { return }
+        let first = Today.key(start)
+        activity = activity.filter { $0.key < first }.merging(found.filter { $0.key >= first }) { $1 }
+        if start < counted ?? .distantFuture { counted = start }
         note(Today.key(day))
     }
 

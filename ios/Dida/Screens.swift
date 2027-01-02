@@ -28,7 +28,13 @@ struct LibraryScreen: View {
         }
         .onChange(of: router.pending, initial: true) { _, _ in follow() }
         .onChange(of: library.busy) { _, _ in follow() }
-        .onChange(of: phase) { _, current in if current == .active && !library.busy { library.refresh() } }
+        // In step for as long as Dida is open, and again when it comes back.
+        .task(id: phase) {
+            while phase == .active, !Task.isCancelled {
+                await library.sync()
+                try? await Task.sleep(for: .seconds(45))
+            }
+        }
         .onChange(of: tab) { _, selected in
             guard !library.busy else { return }
             library.status = ""
@@ -92,24 +98,141 @@ struct Stage<Title: View, Ledge: View, Content: View>: View {
     }
 }
 
-struct AccountMenu: View {
+// What is in step, and what can be changed, in the same corner of every screen.
+struct Corner: View {
     let library: Library
+    @State private var open = false
 
     var body: some View {
-        Menu {
-            if let email = library.user?.profile?.email {
-                Section(email) { Button("Sign out of Google", systemImage: "rectangle.portrait.and.arrow.right") { library.disconnect() } }
-            } else {
-                Button("Connect Google Drive", systemImage: "externaldrive.badge.icloud") { Task { await library.connect(readingBrief: false) } }
+        HStack(spacing: 8) {
+            SyncButton(library: library).glass(in: Circle())
+            Button { open = true } label: {
+                Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                    .frame(width: 44, height: 44).contentShape(Circle())
             }
-            Button("Allow notifications", systemImage: "bell") { Task { await library.allowNotifications() } }
-            Link(destination: URL(string: UIApplication.openSettingsURLString)!) { Label("Photo and notification settings", systemImage: "gear") }
-        } label: {
-            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Color.ink)
-                .frame(width: 44, height: 44).contentShape(Circle()).glass(in: Circle())
+            .buttonStyle(Press()).glass(in: Circle())
+            .accessibilityLabel("Settings")
+            .popover(isPresented: $open, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+                Preferences(library: library, open: $open).presentationCompactAdaptation(.popover)
+            }
         }
-        .accessibilityLabel("Menu")
         .padding(.trailing, 20).padding(.top, 4)
+    }
+}
+
+// The ring is whole when everything is in step, and turns while it gets there.
+struct SyncButton: View {
+    let library: Library
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    private var busy: Bool { library.syncing || library.loading || library.progress != nil }
+    private var label: String {
+        !library.linked ? "Connect Google Drive" : busy ? "Syncing" : library.failed ? "Sync stopped. Try again" : "In sync. Sync now"
+    }
+    private var symbol: String {
+        !library.linked ? "icloud" : library.failed && !busy ? "exclamationmark" : busy ? "arrow.triangle.2.circlepath" : "checkmark"
+    }
+
+    var body: some View {
+        Button {
+            Task { if library.linked { await library.sync(asked: true) } else { await library.connect(readingBrief: true) } }
+        } label: {
+            ZStack {
+                Image(systemName: symbol).font(.footnote.weight(.bold)).contentTransition(.symbolEffect(.replace))
+                TimelineView(.animation(paused: !busy || still)) { time in
+                    let part = library.progress.map { max(0.08, Double($0.done) / Double(max(1, $0.total))) }
+                    let turn = busy && part == nil && !still ? time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) : 0
+                    Circle().trim(from: 0, to: !library.linked ? 0 : busy ? part ?? 0.28 : 1)
+                        .stroke(style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(turn * 360 - 90))
+                }
+                .frame(width: 28, height: 28)
+            }
+            .foregroundStyle(library.failed && !busy ? Color.orange : library.linked ? Color.pine : Color.ink)
+            .frame(width: 44, height: 44).contentShape(Circle())
+        }
+        .buttonStyle(Press())
+        .sensoryFeedback(.success, trigger: library.syncing) { was, now in was && !now && !library.failed }
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("sync")
+    }
+}
+
+// Settings open out of their button. What is on is filled, what is off is not.
+struct Preferences: View {
+    let library: Library
+    @Binding var open: Bool
+    @Environment(\.openURL) private var openURL
+
+    private var detail: String {
+        if !library.linked { return "Not connected" }
+        if library.syncing { return "Syncing" }
+        if library.failed { return "Sync stopped" }
+        return library.synced.map { "In sync, " + $0.formatted(date: .omitted, time: .shortened) } ?? "Connected"
+    }
+    // Google and iOS open their own windows, which need this one gone.
+    private func leave(_ run: @escaping () async -> Void) {
+        open = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            await run()
+        }
+    }
+    private func system() { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                Image(systemName: "externaldrive.badge.icloud").font(.title2).foregroundStyle(Color.pine).frame(width: 32)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(library.user?.profile?.email ?? "Google Drive").font(.subheadline.weight(.semibold)).truncationMode(.middle)
+                    Text(detail).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .lineLimit(1).accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                if library.linked { SyncButton(library: library) } else {
+                    Button("Connect") { leave { await library.connect(readingBrief: true) } }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 16).frame(minHeight: 36).background(Color.action, in: Capsule()).buttonStyle(Press())
+                }
+            }
+            .padding(.leading, 12).padding(.trailing, 8).frame(height: 64).tile()
+            HStack(spacing: 8) {
+                knob("photo.on.rectangle.angled", "Photos", on: library.authorized) {
+                    if library.authorized { system() } else { leave { await library.allowPhotos() } }
+                }
+                knob("bell", "Notify me", on: library.notifies) {
+                    if library.notifies { system() } else { leave { await library.allowNotifications() } }
+                }
+                if library.linked {
+                    knob("rectangle.portrait.and.arrow.right", "Sign out", on: false) { leave { library.disconnect() } }
+                }
+            }
+        }
+        .foregroundStyle(Color.ink)
+        .padding(12).frame(width: 312)
+    }
+
+    private func knob(_ symbol: String, _ name: String, on: Bool, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.body.weight(.semibold)).symbolVariant(on ? .fill : .none)
+                    .foregroundStyle(on ? .white : Color.ink)
+                    .frame(width: 44, height: 44).background(on ? Color.action : Color.edge.opacity(0.08), in: Circle())
+                Text(name).font(.caption.weight(.medium)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity).frame(height: 88).tile()
+        }
+        .buttonStyle(Press())
+        .accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityAddTraits(.isButton)
+        .accessibilityValue(name == "Sign out" ? "" : on ? "On" : "Off")
+    }
+}
+
+private extension View {
+    func tile() -> some View {
+        background(Color.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -219,7 +342,7 @@ struct PhotosScreen: View {
 
     var body: some View {
         Group { if library.authorized { review } else { welcome } }
-            .overlay(alignment: .topTrailing) { AccountMenu(library: library) }
+            .overlay(alignment: .topTrailing) { Corner(library: library) }
     }
 
     private var welcome: some View {

@@ -82,6 +82,27 @@ final class ReviewTests: XCTestCase {
         app.buttons["Dida"].firstMatch.tap()
         app.buttons["Back to today"].tap()
         XCTAssertTrue(sample(in: app).waitForExistence(timeout: 20))
+
+        // The strip names the month going by, and unfolds into it where it is.
+        app.descendants(matching: .any)["days"].firstMatch.swipeRight()
+        sleep(1)
+        capture("Review Month name")
+        app.buttons["day"].tap()
+        let month = app.staticTexts["month"]
+        XCTAssertTrue(month.waitForExistence(timeout: 20))
+        sleep(1)
+        capture("Review Calendar")
+        let name = month.label
+        app.buttons["Previous month"].tap()
+        sleep(1)
+        XCTAssertNotEqual(month.label, name)
+        capture("Review Calendar earlier")
+        app.buttons["Today"].firstMatch.tap()
+        XCTAssertTrue(month.waitForNonExistence(timeout: 20))
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Notify me"].waitForExistence(timeout: 20))
+        sleep(1)
+        capture("Review Settings")
     }
 
     private func sample(in app: XCUIApplication) -> XCUIElement {
