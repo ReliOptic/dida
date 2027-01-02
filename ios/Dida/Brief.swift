@@ -627,7 +627,7 @@ struct Reader: View {
                     ForEach(brief.items) { item in
                         VStack(alignment: .leading, spacing: 12) {
                             BriefCard(item: item, wide: true, library: library).frame(height: 200)
-                            if !item.excerpt.isEmpty, Medium(item) != .note {
+                            if item.excerpt.count > 60, Medium(item) != .note {
                                 Text(item.excerpt).font(.body).foregroundStyle(Color.ink).padding(.horizontal, 4)
                             }
                         }
