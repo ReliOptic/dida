@@ -53,7 +53,7 @@ export function Inside({item,live=false,wide=false}){
 export function Card({item,wide,onOpen,hidden}){
   const look=cardFor(item),full=(look==='photo'||look==='video')&&item.peek?.image
   const label=item.name.replace(/\.md$/,item.url?'':'.md')
-  return <button data-item={item.id} aria-label={label} onClick={e=>onOpen(item,e.currentTarget)} className={'card w-full '+(wide?'h-[188px]':'h-[180px]')} style={{visibility:hidden?'hidden':undefined}}>
+  return <button data-item={item.id} data-look={look} aria-label={label} onClick={e=>onOpen(item,e.currentTarget)} className={'card w-full '+(wide?'h-[188px]':'h-[180px]')} style={{visibility:hidden?'hidden':undefined}}>
     {look==='note'?<div className="flex h-full flex-col gap-2 p-4"><span className="flex items-center gap-2 text-[12px] leading-4 font-medium text-pine"><Icon of={symbolOf(item)} size={16}/>{item.source}</span><b className="line-clamp-2 text-[17px] leading-[22px] font-semibold">{label}</b>{item.excerpt&&<span className="line-clamp-4 text-soft">{item.excerpt}</span>}</div>:
     full?<div className="absolute inset-0 bg-well"><Inside item={item} wide={wide}/><Badge className="bottom-3 left-3 max-w-[calc(100%-24px)] truncate">{label}</Badge></div>:
     <div className="flex h-full flex-col"><div className="relative min-h-0 flex-1 bg-well"><Inside item={item} wide={wide}/>{look==='link'&&<Badge className="top-2 left-2 max-w-[calc(100%-16px)] truncate">{host(item)}</Badge>}</div><div className="px-3 py-2"><b className="block truncate leading-5 font-semibold">{label}</b><span className="block text-[12px] leading-4 text-soft">{item.remoteId?'Google Drive':'Waiting'}</span></div></div>}

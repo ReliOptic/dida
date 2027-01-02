@@ -81,9 +81,74 @@ jobs['search, reduced motion']=async()=>{
 jobs['widths']=async()=>{
   for(const [width,height] of [[390,844],[700,900],[1024,768]]){
     const {page,errors,close}=await visit({viewport:{width,height}})
-    for(const v of ['mac','phone','map','spec']){await page.evaluate(v=>{location.hash=v},v);await page.waitForTimeout(500);const over=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(over<=0,width+' '+v+' runs over by '+over)}
+    for(const v of ['mac','phone','rate','map','spec']){await page.evaluate(v=>{location.hash=v},v);await page.waitForTimeout(500);const over=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(over<=0,width+' '+v+' runs over by '+over)}
     assert.deepEqual(errors,[]);await close()
   }
+}
+const rows=page=>page.evaluate(()=>[...document.querySelectorAll('.rated')].map(el=>({id:el.dataset.id,line:!!document.querySelector('[data-line="'+el.dataset.id+'"]'),other:!!el.querySelector('h3 .underline')})))
+// Two strokes of different components never cross outside the screen itself.
+const crossed=page=>page.evaluate(()=>{
+  const lines=[...document.querySelectorAll('[data-line]')].map(g=>[g.dataset.line,g.querySelector('polyline').getAttribute('points').split(' ').map(p=>p.split(',').map(Number))])
+  const side=(a,b,c)=>Math.sign((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))
+  const cut=(a,b,c,d)=>side(a,b,c)*side(a,b,d)<0&&side(c,d,a)*side(c,d,b)<0
+  const out=[]
+  lines.forEach(([n,p],i)=>lines.slice(i+1).forEach(([m,q])=>{for(const k of [0,1])for(const j of [0,1])if(cut(p[k],p[k+1],q[j],q[j+1]))out.push(n+' × '+m)}))
+  const boxes=[...document.querySelectorAll('.rated')].map(e=>[e.dataset.id,e.getBoundingClientRect()]),mid=document.querySelector('.ratecentre').getBoundingClientRect()
+  boxes.forEach(([n,a],i)=>{if(a.right>mid.left&&a.left<mid.right)out.push(n+' covers the screen');boxes.slice(i+1).forEach(([m,b])=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom-1&&b.top<a.bottom-1)out.push(n+' over '+m)})})
+  return out
+})
+for(const group of ['Mac 앱','iPhone 앱','iPhone 제안'])jobs['rate '+group]=async()=>{
+  const {page,errors,close}=await visit({},'#rate'),pick=page.locator('select[aria-label=화면]')
+  await page.locator('.ratebar').getByText(group,{exact:true}).click();await page.waitForTimeout(800)
+  const names=await pick.locator('option').allTextContents(),bad=[]
+  for(let i=0;i<names.length;i++){
+    await pick.selectOption(String(i));await page.waitForTimeout(1900)
+    if(await pick.inputValue()!==String(i))bad.push(names[i]+' does not open')
+    for(const r of await rows(page))if(!r.line&&!r.other&&r.id!=='mac-notice')bad.push(names[i]+': '+r.id+' has no line')
+    bad.push(...(await crossed(page)).map(x=>names[i]+': '+x))
+    if(group==='iPhone 앱'&&await page.getByText('움직이는 판',{exact:true}).count()){
+      await page.getByText('움직이는 판',{exact:true}).click();await page.waitForTimeout(1600)
+      for(const r of await rows(page))if(!r.line)bad.push(names[i]+' live: '+r.id+' has no line')
+      bad.push(...(await crossed(page)).map(x=>names[i]+' live: '+x))
+      await page.getByText('실제 화면',{exact:true}).click()
+    }
+  }
+  if(group==='iPhone 제안')assert.equal(await page.locator('[data-lock=LOCKED]').count(),0,'a proposal cannot be locked')
+  assert.deepEqual(bad,[]);assert.deepEqual(errors,[]);await close()
+}
+jobs['rating is kept']=async()=>{
+  const {page,errors,close}=await visit({},'#rate');await page.waitForTimeout(1800)
+  const left=()=>page.locator('[data-left]').getAttribute('data-left').then(Number),all=await left()
+  assert.equal(await page.locator('.marks [aria-pressed=true]').count(),0,'nothing is filled in')
+  const row=page.locator('[data-id=mac-prompt]')
+  await row.getByRole('button',{name:'4점'}).click();assert.equal(await left(),all,'a score alone is half')
+  await row.locator('[data-lock=LOCKED]').click();assert.equal(await left(),all-1)
+  await page.reload();await page.waitForSelector('[data-id=mac-prompt]')
+  assert.equal(await left(),all-1,'kept after reopening');assert.equal(await row.locator('[aria-pressed=true]').count(),2)
+  await row.locator('[data-lock=LOCKED]').click();assert.equal(await left(),all,'a second press takes it back')
+  await page.locator('[data-id=mac-squirrel] h3 button').first().click();await page.keyboard.press('5');await page.keyboard.press('q')
+  assert.equal(await left(),all-1,'by keyboard')
+  await page.locator('.ratebar').getByText('써 보기',{exact:true}).click()
+  assert.equal(await page.locator('.lines,.rated').count(),0,'no lines while trying')
+  const app=page.frameLocator('iframe')
+  await app.locator('#squirrel').click();await app.getByText('Today',{exact:true}).waitFor()
+  assert.deepEqual(errors,[]);await close()
+}
+jobs['talk']=async()=>{
+  const {page,errors,close}=await visit();await page.waitForTimeout(1500)
+  const field=page.getByLabel('Ask Dida'),talk=page.locator('#talk')
+  await field.fill('What needs an answer this week?');await field.press('Enter')
+  await talk.locator('.said').first().waitFor();await page.waitForFunction(()=>document.querySelector('#talk .said')?.textContent.length>8)
+  assert.ok(await talk.getByText('예시 대답입니다').isVisible(),'examples say so')
+  await page.waitForFunction(()=>!document.querySelector('#talk [aria-busy]'),null,{timeout:15000})
+  await field.fill('Make a list file');await field.press('Enter');await talk.locator('.choices button').first().waitFor({timeout:15000})
+  await talk.locator('.choices button').first().click();await talk.locator('.result .file').waitFor({timeout:20000})
+  await talk.locator('.result .file').click();await talk.getByText('Check the trip budget').waitFor()
+  await field.fill('짧게');await field.press('Enter');await page.waitForTimeout(150)
+  await page.mouse.click(40,860);assert.equal(await talk.count(),0,'folds away')
+  await page.locator('.news').waitFor({timeout:9000});await field.focus();await talk.waitFor();assert.equal(await page.locator('.news').count(),0)
+  await talk.getByLabel('End conversation').click();assert.equal(await talk.count(),0)
+  assert.deepEqual(errors,[]);await close()
 }
 jobs['without WebGL']=async()=>{
   const {page,errors,close}=await visit({},'',['--disable-3d-apis']);await page.waitForTimeout(1200)

@@ -13,7 +13,7 @@ import {Header,Sheet} from './phone'
 import {Widget} from './outside'
 
 const Screen=({title,children})=><><Header title={title}/><div className="scroll" style={{paddingTop:112,paddingBottom:48}}>{children}</div></>
-const Group=({head,hint,children})=><section><h3 className="grouphead">{head}</h3><div className="group">{children}</div>{hint&&<p className="hint">{hint}</p>}</section>
+const Group=({head,hint,children})=><section data-group={head}><h3 className="grouphead">{head}</h3><div className="group">{children}</div>{hint&&<p className="hint">{hint}</p>}</section>
 const Value=({name,children})=><div className="row num justify-between"><span>{name}</span><span className="text-right text-soft">{children}</span></div>
 const Toggle=({name,line,on,set:put,disabled})=><div className="row sw"><Switch label={name} description={line} labelSide="left" color="#2f9e62" checked={on} onChange={put} disabled={disabled}/></div>
 const Link=({to,more,icon,children,value})=><button className="row" onClick={()=>push(to,more)}>{icon&&<Icon of={icon} className="text-pine"/>}<span className="flex-1">{children}</span>{value&&<span className="num text-soft">{value}</span>}<Icon of={ChevronRight} size={16} className="text-soft"/></button>

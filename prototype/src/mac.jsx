@@ -1,10 +1,11 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
-import {ArrowRight,Cloud,CloudUpload,FileUp,Folder,Image as Picture,Link2,Search,SlidersHorizontal} from 'lucide-react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {ArrowRight,ArrowUp,Cloud,CloudUpload,FileUp,Folder,Image as Picture,Link2,MessageCircle,SlidersHorizontal,Square,X} from 'lucide-react'
 import {player} from 'product/player.js'
 import {connectDrop} from 'product/drop.js'
 import {signs,reactionTo,kind} from 'product/sign.js'
 import {durationOf} from 'product/animate.js'
 import {count} from 'product/files.js'
+import {conversation} from 'product/conversation.js'
 import {groupOf,linkInfo} from 'product/archive.js'
 import {GlassButton,GlassTabs} from '@/components/liquid-glass'
 import {GlassInput} from '@/components/liquid-glass/glass-input'
@@ -12,6 +13,7 @@ import {RangeSlider} from '@/components/liquid-glass/controls/RangeSlider'
 import {extension,filesOf,linkFile,samples,sets} from './files'
 import {active,add,briefOn,cardFor,medium,set,shift,state,today,useStore,waiting,when} from './store'
 import {phone} from './nav'
+import {Talk,isClaude} from './agent'
 import {spring,still} from './feel'
 import {Card,Icon} from './cards'
 
@@ -119,10 +121,10 @@ function Tray(){
   </div>
 }
 
-function Board({look,setLook}){
+function Board({look,setLook,hidden}){
   const s=useStore(),list=active(s.items),brief=briefOn(s.items,today()),left=waiting(s.items),[tune,setTune]=useState(false)
   const days=Array.from({length:7},(_,i)=>shift(today(),i-6)),counts=days.map(d=>list.filter(x=>x.day===d).length),top=Math.max(...counts,1)
-  return <aside id="board" lang="en" style={{opacity:look.board/100}}><div className="panel flex flex-col p-5">
+  return <aside id="board" lang="en" hidden={hidden} style={{opacity:look.board/100}}><div className="panel flex flex-col p-5">
     <div className="flex items-center justify-between"><h2 className="text-[20px] leading-7 font-semibold">Today</h2><GlassButton aria-label="Size and opacity" aria-expanded={tune} material="tinted" className="size-10 bg-well px-0 text-ink" onClick={()=>setTune(!tune)}><Icon of={SlidersHorizontal}/></GlassButton></div>
     <span className="num text-soft">{when(today())}</span>
     {tune&&<div className="fade flex flex-col gap-4 py-4"><RangeSlider label="Dida size" min={60} max={120} value={look.size} onChange={size=>setLook({...look,size})} color="#2f9e62"/><RangeSlider label="Dida opacity" min={40} max={100} value={look.pet} onChange={pet=>setLook({...look,pet})} color="#2f9e62"/><RangeSlider label="Board opacity" min={40} max={100} value={look.board} onChange={board=>setLook({...look,board})} color="#2f9e62"/></div>}
@@ -149,7 +151,73 @@ function Last({onPhone}){
   </div></aside>
 }
 
+// The conversation beside Dida. The turns are drawn by the app's own module, and
+// kept only while the conversation is open.
+function useTalk(off){
+  const [open,setOpen]=useState(false),[turns,setTurns]=useState(0),[asking,setAsking]=useState(0),[news,setNews]=useState(false),[choosing,setChoosing]=useState(false),[claude,setClaude]=useState(null)
+  const list=useRef(),field=useRef(),it=useRef({talk:new Talk(),made:new Map()}).current,live=useRef({})
+  live.current={open,off}
+  useEffect(()=>{isClaude().then(setClaude)},[])
+  useLayoutEffect(()=>{
+    list.current=document.createElement('div')
+    list.current.className='turns'
+    Object.assign(list.current,{role:'log',ariaLabel:'Conversation',tabIndex:0})
+    const mac={onAnswer:f=>{it.hear=f},command:async(name,{id})=>{
+      const item=state.items.find(x=>x.id===id),peek=item?.peek||{}
+      return it.made.get(id)||(peek.image?{image:peek.image}:{text:peek.lines?.join('\n')||[item?.excerpt,item?.url].filter(Boolean).join('\n\n')||item?.name})
+    }}
+    it.view=conversation(list.current,{mac,open:(name,{id,url})=>{if(url)window.open(url,'_blank','noopener');else set({last:{ids:[id],name:'',groups:signs([state.items.find(x=>x.id===id)||{name:''}]),reaction:'scout',skipped:0}})},choose:text=>it.ask(text)})
+  },[])
+  it.ask=async text=>{
+    const turn=it.view.add(text)
+    it.current=turn
+    setOpen(true);setTurns(n=>n+1);setNews(false);setChoosing(false);setAsking(n=>n+1)
+    clearInterval(it.look)
+    const look=()=>{if(!busy)dida?.act('scout')}
+    look();it.look=setInterval(look,durationOf.scout*1000)
+    const answer=await it.talk.ask(text,active(state.items).toSorted((a,b)=>b.day.localeCompare(a.day)),raw=>it.hear({id:turn.id,raw}))
+    setAsking(n=>n-1)
+    if(it.current!==turn)return turn.stop()
+    clearInterval(it.look);if(!busy)dida?.stop()
+    if(!answer)return turn.stop()
+    if(answer.error)turn.fail(answer.error,()=>it.ask(text))
+    else{
+      for(const x of answer.made){
+        const {saved}=await add([new File([x.text],x.name,{type:'text/plain'})])
+        it.made.set(x.id,{text:x.text})
+        if(saved[0]){it.made.set(saved[0].id,{text:x.text});answer.entries.find(e=>e.id===x.id).id=saved[0].id}
+      }
+      turn.finish(answer)
+      setChoosing(answer.choices.length>0)
+      if(!busy)dida?.act('happy')
+    }
+    if(live.current.open&&!live.current.off&&document.hasFocus())return
+    if(!live.current.open||live.current.off)setNews(true)
+    say((answer.error||answer.text).split('\n')[0])
+  }
+  const end=()=>{it.talk.forget();it.current=null;it.view.clear();clearInterval(it.look);dida?.stop();setOpen(false);setTurns(0);setNews(false);setChoosing(false)}
+  const show=()=>{if(turns){setOpen(true);setNews(false);requestAnimationFrame(()=>it.view.follow())}}
+  // Turning to something else folds it back to the one line.
+  useEffect(()=>{
+    if(!open)return
+    const away=e=>{if(!e.target.closest('#talk,.askline'))setOpen(false)},key=e=>{if(e.key==='Escape')setOpen(false)}
+    addEventListener('pointerdown',away);addEventListener('keydown',key)
+    return ()=>{removeEventListener('pointerdown',away);removeEventListener('keydown',key)}
+  },[open])
+  return {open,turns,asking,news,choosing,claude,list,field,ask:it.ask,stop:()=>it.talk.cancel(),end,show,follow:()=>it.view.follow()}
+}
+function Turns({talk}){
+  const slot=useRef()
+  useLayoutEffect(()=>{slot.current.replaceWith(talk.list.current);talk.follow();return ()=>{talk.list.current.remove()}},[])
+  return <aside id="talk"><div className="panel">
+    <div className="flex items-center justify-between pb-3" lang="en"><h2 className="text-[20px] leading-7 font-semibold">Dida</h2><GlassButton aria-label="End conversation" material="tinted" className="size-10 bg-well px-0 text-ink" onClick={talk.end}><Icon of={X}/></GlassButton></div>
+    <div ref={slot}/>
+    <p className="mt-4 mb-0 text-[12px] leading-4 text-soft">{talk.claude?'Claude가 답합니다':'예시 대답입니다'}</p>
+  </div></aside>
+}
+
 export function Mac({off,onPhone}){
+  const talk=useTalk(off)
   const s=useStore(),canvas=useRef(),image=useRef(),pet=useRef(),shown=useRef(!off),[message,setMessage]=useState(''),[query,setQuery]=useState(''),[look,setLook]=useState({size:100,pet:100,board:100})
   shown.current=!off
   useEffect(()=>{
@@ -163,7 +231,7 @@ export function Mac({off,onPhone}){
   const hits=useMemo(()=>{const q=query.trim().toLowerCase();return q?active(s.items).filter(x=>(x.name+' '+x.source+' '+groupOf(x)+' '+x.day).toLowerCase().includes(q)).sort((a,b)=>b.day.localeCompare(a.day)):[]},[query,s.items])
   const turn=useRef()
   return <main className="view mac" data-off={off?'':undefined} inert={off}>
-    <Board look={look} setLook={setLook}/>
+    <Board look={look} setLook={setLook} hidden={talk.open}/>{talk.open&&<Turns talk={talk}/>}
     <section className="stagepet">
       <div ref={pet} className="pet" role="button" tabIndex={0} aria-label="Dida. 파일을 놓는 곳" style={{opacity:look.pet/100,scale:look.size/100,transformOrigin:'50% 100%'}}
         onPointerDown={e=>{turn.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
@@ -174,8 +242,11 @@ export function Mac({off,onPhone}){
       </div>
       <div className="relative z-10 flex w-full max-w-[420px] flex-col gap-2" lang="en">
         <p role="status" className="num m-0 flex h-9 items-center justify-center"><span className={message?'panel fade rounded-full! px-4 py-2 font-medium':''}>{message}</span></p>
-        <GlassInput size="lg" start={<Icon of={Search}/>} placeholder="Find something you saved" aria-label="Find something you saved" value={query} onValueChange={setQuery} className="w-full"/>
-        {query.trim()&&<div className="panel fade absolute inset-x-0 bottom-14 flex max-h-56 flex-col overflow-auto p-2">{hits.length?hits.slice(0,6).map(x=><button key={x.id} className="flex h-10 items-center justify-between gap-4 rounded-xl px-3 text-left hover:bg-well" onClick={()=>{set({last:{ids:[x.id],name:x.name,groups:[{label:x.url?'Link':kind(x),count:1}],reaction:x.url?'scout':reactionTo(signs([x])),skipped:0}});setQuery('')}}><span className="truncate font-medium">{x.name.replace(/\.md$/,x.url?'':'.md')}</span><span className="num shrink-0 text-soft">{when(x.day,{month:'short',day:'numeric'})}</span></button>):<p className="m-0 px-3 py-2 text-soft">No matches</p>}</div>}
+        <form className="askline relative flex items-center gap-2" onFocus={talk.show} onSubmit={e=>{e.preventDefault();const text=query.trim();if(text){setQuery('');talk.ask(text)}else if(talk.asking)talk.stop()}}>
+          <div className="relative min-w-0 flex-1"><GlassInput size="lg" clearable={false} start={<Icon of={MessageCircle}/>} placeholder={talk.turns?talk.choosing?'Or say it your way':'Reply':'Ask Dida'} aria-label="Ask Dida" maxLength={500} autoComplete="off" value={query} onValueChange={setQuery} className="w-full"/>{talk.news&&<i className="news" role="status" aria-label="New answer"/>}</div>
+          <GlassButton type="submit" material="tinted" aria-label={talk.asking&&!query.trim()?'Stop':'Send'} disabled={!talk.asking&&!query.trim()} className="size-12 shrink-0 bg-action px-0 text-white"><Icon of={talk.asking&&!query.trim()?Square:ArrowUp}/></GlassButton>
+        </form>
+        {query.trim()&&hits.length>0&&!talk.turns&&<div className="panel fade absolute inset-x-0 bottom-14 flex max-h-56 flex-col overflow-auto p-2">{hits.slice(0,4).map(x=><button key={x.id} className="flex h-10 items-center justify-between gap-4 rounded-xl px-3 text-left hover:bg-well" onClick={()=>{set({last:{ids:[x.id],name:x.name,groups:[{label:x.url?'Link':kind(x),count:1}],reaction:x.url?'scout':reactionTo(signs([x])),skipped:0}});setQuery('')}}><span className="truncate font-medium">{x.name.replace(/\.md$/,x.url?'':'.md')}</span><span className="num shrink-0 text-soft">{when(x.day,{month:'short',day:'numeric'})}</span></button>)}</div>}
       </div>
     </section>
     <Last onPhone={onPhone}/>

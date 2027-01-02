@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node scripts/app.mjs && vite",
+    "build": "node scripts/app.mjs && vite build",
     "art": "node scripts/art.mjs",
     "check": "node scripts/check.mjs",
     "shots": "node scripts/shots.mjs",

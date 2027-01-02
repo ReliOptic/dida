@@ -124,7 +124,7 @@ function Detail({entry,frame}){
   return <section className="absolute inset-0 z-10" aria-label={item.name}>
     <div ref={veil} className="absolute inset-0 bg-ground"/>
     <div ref={body} className="absolute inset-0 origin-top-left bg-ground">
-      <div ref={hero} className="relative cursor-grab touch-none overflow-hidden bg-well select-none" style={{height:HERO}}><Inside item={item} live wide/></div>
+      <div ref={hero} data-part="hero" className="relative cursor-grab touch-none overflow-hidden bg-well select-none" style={{height:HERO}}><Inside item={item} live wide/></div>
       <div className="px-4 pt-5">
         <h2 className="text-[22px] leading-7 font-semibold">{item.name.replace(/\.md$/,item.url?'':'.md')}</h2>
         {item.excerpt&&<p className="mt-2 text-soft">{item.excerpt}</p>}
@@ -134,7 +134,7 @@ function Detail({entry,frame}){
     </div>
     <div ref={tools}>
       <div className="absolute top-[56px] left-4"><Round label="Close" icon={X} onClick={back}/></div>
-      <div className="absolute inset-x-4 bottom-8 flex gap-3">
+      <div data-part="acts" className="absolute inset-x-4 bottom-8 flex gap-3">
         <GlassButton size="lg" material="tinted" disabled={lost||away} className="flex-1 bg-action text-white">{item.url?'Open in '+(item.source==='Link'?'Safari':item.source):'Open in Drive'}</GlassButton>
         <GlassButton size="lg">Share</GlassButton>
       </div>

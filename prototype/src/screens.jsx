@@ -23,9 +23,10 @@ const Menu=()=>{
 }
 function Stage({title,figure,unit,bump,children,ledge}){
   return <div className="scroll">
-    <div className="absolute top-[56px] right-4 z-10"><Menu/></div>
-    <div className="flex h-[224px] items-end justify-between pt-[54px] pl-1"><div className="pb-5">{title}<p className="num m-0 flex items-baseline gap-1.5"><b className="text-[56px] leading-[60px] font-medium tracking-[-.03em]">{figure}</b><span className="text-[20px]">{unit}</span></p></div><div className="mr-8"><Squirrel bump={bump}/></div></div>
-    <div className="group relative" style={{borderRadius:28}}>{ledge}</div>
+    <i data-part="bg" className="pointer-events-none absolute inset-x-0 top-0 h-[60px]"/>
+    <div data-part="menu" className="absolute top-[56px] right-4 z-10"><Menu/></div>
+    <div className="flex h-[224px] items-end justify-between pt-[54px] pl-1"><div className="pb-5">{title}<p data-part="count" className="num m-0 flex items-baseline gap-1.5"><b className="text-[56px] leading-[60px] font-medium tracking-[-.03em]">{figure}</b><span className="text-[20px]">{unit}</span></p></div><div data-part="pet" className="mr-8"><Squirrel bump={bump}/></div></div>
+    <div data-part="ledge" className="group relative" style={{borderRadius:28}}>{ledge}</div>
     <div className="pt-3">{children}</div>
   </div>
 }
@@ -40,7 +41,7 @@ export function Banner({day=today()}){
     left?[CloudUpload,'Uploading '+left,'Dida/'+day.replaceAll('-','/')]:
     [CloudCheck,'Dida/'+day.replaceAll('-','/'),'Updated just now · Ready for your agents']
   const Tag=act?'button':'div'
-  return <Tag onClick={act} className="group num absolute inset-x-4 bottom-[100px] z-10 flex h-14 w-auto items-center gap-3 px-4 text-left" style={{borderRadius:28,width:'calc(100% - 32px)',boxShadow:'0 0 0 1px var(--edge),var(--shadow)'}}><Icon of={icon} className="text-pine"/><span className="min-w-0 flex-1" style={{border:0}}><b className="block truncate font-semibold">{title}</b><span className={'block truncate text-[12px] leading-4 '+(s.condition==='error'&&s.linked?'text-pine font-medium':'text-soft')}>{line}</span></span>{act&&<span style={{border:0}}><Icon of={ChevronRight} className="text-soft"/></span>}</Tag>
+  return <Tag data-part="banner" onClick={act} className="group num absolute inset-x-4 bottom-[100px] z-10 flex h-14 w-auto items-center gap-3 px-4 text-left" style={{borderRadius:28,width:'calc(100% - 32px)',boxShadow:'0 0 0 1px var(--edge),var(--shadow)'}}><Icon of={icon} className="text-pine"/><span className="min-w-0 flex-1" style={{border:0}}><b className="block truncate font-semibold">{title}</b><span className={'block truncate text-[12px] leading-4 '+(s.condition==='error'&&s.linked?'text-pine font-medium':'text-soft')}>{line}</span></span>{act&&<span style={{border:0}}><Icon of={ChevronRight} className="text-soft"/></span>}</Tag>
 }
 
 const roll=['dolores-park','twin-peaks','ocean-beach','bridge-fog']
@@ -56,14 +57,15 @@ export function Photos(){
   }
   const n=none?0:chosen.length
   return <>
-    <Stage bump={saved} title={<h2 className="text-[20px] leading-7 font-semibold">Today</h2>} figure={none?0:roll.length} unit="photos" ledge={<div className="flex h-14 items-center justify-between px-4"><span className="num font-medium">{when(today(),{weekday:'long',month:'short',day:'numeric'})}</span>{!none&&<button className="h-11 border-0! px-2 font-semibold text-pine" onClick={()=>set({chosen:chosen.length===roll.length?[]:roll.map((_,i)=>i)})}>{chosen.length===roll.length?'Deselect all':'Select all'}</button>}</div>}>
+    <Stage bump={saved} title={<h2 className="text-[20px] leading-7 font-semibold">Today</h2>} figure={none?0:roll.length} unit="photos" ledge={<div className="flex h-14 items-center justify-between px-4"><span className="num font-medium">{when(today(),{weekday:'long',month:'short',day:'numeric'})}</span>{!none&&<button data-part="all" className="h-11 border-0! px-2 font-semibold text-pine" onClick={()=>set({chosen:chosen.length===roll.length?[]:roll.map((_,i)=>i)})}>{chosen.length===roll.length?'Deselect all':'Select all'}</button>}</div>}>
       {none?<Empty line="Photos you take today appear here"/>:<div className="grid grid-cols-2 gap-3">{roll.map((name,i)=>wait?<div key={i} className="ghost aspect-[3/4]"/>:<button key={name} aria-pressed={chosen.includes(i)} aria-label={'Photo '+(i+1)} onClick={()=>pick(i)} className="card aspect-[3/4]"><img src={'./media/'+name+'.jpg'} alt="" draggable="false" className="size-full object-cover"/><span className={'absolute right-3 bottom-3 grid size-7 place-items-center rounded-full '+(chosen.includes(i)?'bg-action text-white':'bg-black/20 ring-2 ring-white')}>{chosen.includes(i)&&<Icon of={Check} size={16}/>}</span></button>)}</div>}
     </Stage>
-    {s.linked&&n>0&&!wait?<div className="absolute inset-x-4 bottom-[100px] z-10 flex justify-center"><GlassActionButton size="lg" material="tinted" className="w-full bg-action text-white" onAction={save} resetKey={chosen.join()} pendingLabel="Saving" successLabel="Saved" errorLabel="Couldn’t save" resetAfter={1800}>{n===1?'Save 1 photo':'Save '+n+' photos'}</GlassActionButton></div>:<Banner/>}
+    {s.condition==='status'&&<div data-part="status" className="absolute bottom-[168px] left-1/2 z-10 -translate-x-1/2 rounded-full bg-surface/90 px-4 py-3 text-[13px] leading-[18px] font-medium whitespace-nowrap shadow-sm">2 saved · 1 already in Drive</div>}
+    {s.linked&&n>0&&!wait?<div data-part="save" className="absolute inset-x-4 bottom-[100px] z-10 flex justify-center"><GlassActionButton size="lg" material="tinted" className="w-full bg-action text-white" onAction={save} resetKey={chosen.join()} pendingLabel="Saving" successLabel="Saved" errorLabel="Couldn’t save" resetAfter={1800}>{n===1?'Save 1 photo':'Save '+n+' photos'}</GlassActionButton></div>:<Banner/>}
   </>
 }
 
-const Empty=({line,act,label})=><div className="flex flex-col items-center gap-4 pt-16 text-center"><p className="m-0 max-w-[240px] text-[17px] leading-6 text-soft">{line}</p>{act&&<GlassButton onClick={act}>{label}</GlassButton>}</div>
+const Empty=({line,act,label})=><div data-part="empty" className="flex flex-col items-center gap-4 pt-16 text-center"><p className="m-0 max-w-[240px] text-[17px] leading-6 text-soft">{line}</p>{act&&<GlassButton onClick={act}>{label}</GlassButton>}</div>
 
 // Days run left to right and end today. A dot grows with what the day holds.
 function DayStrip({counts}){
@@ -74,7 +76,7 @@ function DayStrip({counts}){
     if(cell)el.scrollTo({left:cell.offsetLeft-el.clientWidth/2+24,behavior:place.current?'instant':'smooth'})
     place.current=false
   },[s.day])
-  return <div ref={strip} className={'strip '+(s.condition==='loading'?'ghost':'')} style={{borderRadius:28}}>{days.map(d=>{
+  return <div ref={strip} data-part="strip" className={'strip '+(s.condition==='loading'?'ghost':'')} style={{borderRadius:28}}>{days.map(d=>{
     const n=counts[d]||0,on=d===s.day,size=n===0?4:n<3?5:n<6?7:9
     return <button key={d} aria-pressed={on} aria-label={when(d)+', '+(n===1?'1 item':n+' items')} onClick={()=>set({day:d})} className={'flex h-[60px] w-11 shrink-0 flex-col items-center justify-center rounded-[20px] border-0! transition-colors duration-150 '+(on?'bg-action text-white':d===today()?'text-pine':'')} style={{scrollSnapAlign:'center'}}>
       <span className="text-[11px] leading-[13px] font-medium opacity-80">{when(d,{weekday:'narrow'})}</span><span className={'num text-[17px] leading-[22px] '+(on||d===today()?'font-semibold':'')}>{+d.slice(8)}</span><span className="grid h-2.5 place-items-center"><i className={'block rounded-full '+(on?'bg-white':n?'bg-pine':'bg-ink/20')} style={{width:size,height:size}}/></span>
@@ -85,13 +87,14 @@ export function Brief({open,shown}){
   const s=useStore(),wait=s.condition==='loading'
   const list=active(s.items),counts={}
   for(const x of list)counts[x.day]=(counts[x.day]||0)+1
-  const empty=s.condition==='empty',items=empty?[]:briefOn(s.items,s.day).entries.toSorted((a,b)=>rank.indexOf(medium(a))-rank.indexOf(medium(b)))
+  const empty=s.condition==='empty'||s.condition==='earlier',items=empty?[]:briefOn(s.items,s.day).entries.toSorted((a,b)=>rank.indexOf(medium(a))-rank.indexOf(medium(b)))
   const rows=[],rest=[...items]
   if(rest.length%2)rows.push([rest.shift()])
   while(rest.length)rows.push(rest.splice(0,2))
   return <>
-    <Stage bump={list.length-(Brief.base??=list.length)} title={<button onClick={()=>phone({sheet:'calendar'})} className="flex h-11 items-center gap-1 text-[20px] font-semibold">{dayName(s.day)}<Icon of={ChevronDown} size={16}/></button>} figure={items.length} unit={items.length===1?'item':'items'} ledge={<DayStrip counts={empty?{}:counts}/>}>
+    <Stage bump={list.length-(Brief.base??=list.length)} title={<button data-part="day" onClick={()=>phone({sheet:'calendar'})} className="flex h-11 items-center gap-1 text-[20px] font-semibold">{dayName(s.day)}<Icon of={ChevronDown} size={16}/></button>} figure={items.length} unit={items.length===1?'item':'items'} ledge={<DayStrip counts={empty?{}:counts}/>}>
       <div key={s.day} className="fade flex flex-col gap-3">{wait?<><div className="ghost h-[188px]"/><div className="flex gap-3"><div className="ghost h-[180px] flex-1"/><div className="ghost h-[180px] flex-1"/></div></>:
+        s.condition==='earlier'?<div data-part="earlier" className="group p-5"><b className="block text-[17px] leading-6 font-semibold">Files</b><p className="mt-2 mb-4">Lease renewal.pdf<br/>Trip budget.xlsx</p><b className="block text-[17px] leading-6 font-semibold">Notes and links</b><p className="mt-2 mb-0">Ferry Building hours</p></div>:
         items.length?rows.map(r=><div key={r[0].id} className="grid auto-cols-fr grid-flow-col gap-3">{r.map(x=><Card key={x.id} item={x} wide={r.length===1} onOpen={open} hidden={shown===x.id}/>)}</div>):
         <Empty line="Nothing saved yet" label={s.day===today()?'Pick today’s photos':'Go to today'} act={()=>s.day===today()?phone({tab:'photos'}):set({day:today()})}/>}</div>
     </Stage>
@@ -116,7 +119,7 @@ export function Library({open,shown}){
     <div className="absolute inset-x-0 top-0 z-10 px-4 pt-[56px]">
       <div className="flex h-12 items-center gap-2"><h2 className="flex-1 pl-1 text-[28px] leading-8 font-semibold">{p.search?'Search':'Library'}</h2>{p.search?<button onClick={()=>phone({search:false})} className="h-11 px-2 font-semibold text-pine">Cancel</button>:<><Round label="Search" icon={Search} onClick={()=>phone({search:true})}/><Menu/></>}</div>
       {/* With reduced motion the kit makes room for its droplets but never lets them out, so they stay in. */}
-      {p.search&&<GlassSearch arrive label="Search everything" placeholder="Name, source or day" layers={layers} layersAfter={still()?2e9:600} limit={8} empty="No matches" className="mt-4 w-full" onAction={hit=>{const item=s.items.find(x=>x.id===hit.value);phone({search:false});open(item)}}/>}
+      {p.search&&<div data-part="search"><GlassSearch arrive label="Search everything" placeholder="Name, source or day" layers={layers} layersAfter={still()?2e9:600} limit={8} empty="No matches" className="mt-4 w-full" onAction={hit=>{const item=s.items.find(x=>x.id===hit.value);phone({search:false});open(item)}}/></div>}
     </div>
     <div className="scroll" style={{paddingTop:120,maskImage:'linear-gradient(transparent 88px,#000 120px)'}}>
       <div className="flex items-center justify-between pb-2" style={{visibility:p.search?'hidden':undefined}}><GlassTabs aria-label="Type" options={kinds.map(([value,label])=>({value,label}))} value={filter.kind} onValueChange={kind=>set({filter:{...filter,kind}})}/><Round label={narrowed?'Filter, on':'Filter'} icon={SlidersHorizontal} onClick={()=>phone({sheet:'filter'})} {...(narrowed?{material:'tinted',className:'size-11 px-0 bg-action text-white'}:{})}/></div>

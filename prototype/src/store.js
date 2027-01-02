@@ -116,6 +116,9 @@ export function seed(){
       else{const [n,url]=names.Links[k%3];items.push(past(day,i>3?n+' '+Math.ceil(i/3):n,{url:url+(url.includes('?')?'&':'?')+'n='+k}))}
     }
   }
+  const mix=shift(t,-5)
+  items.push(past(mix,'Twin Peaks at dusk.jpg',pic('twin-peaks')),past(mix,'Lease renewal.pdf'),past(mix,'Ferry Building hours',{url:'https://www.ferrybuildingmarketplace.com/?m=1'}),
+    past(mix,'Reading list',{url:'obsidian://open?vault=Notes&file=Reading%20list%205',excerpt:'Three essays on personal archives, and the one about folders by day.'}),past(mix,'Ocean Beach.mov',{peek:{look:'film',image:'./media/ocean-beach.jpg',seconds:14}}))
   set({items})
 }
 export const active=items=>items.filter(x=>!x.folder&&savedDay(x))
