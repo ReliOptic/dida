@@ -12,20 +12,20 @@ test('Appearance preserves existing user preferences and only admits finite slid
 test('Every size step fits the work area, including side Docks and negative display coordinates',()=>{
   const areas=[{x:0,y:24,width:1440,height:790},{x:-1216,y:130,width:1216,height:680},
     {x:92,y:-768,width:936,height:734},{x:0,y:0,width:800,height:520}]
-  for(const a of areas)for(const fx of [0,.5,1])for(const fy of [0,.5,1]){
+  for(const prompt of [false,true])for(const a of areas)for(const fx of [0,.5,1])for(const fy of [0,.5,1]){
     const anchor={width:petBase,height:petBase+headroom,
       x:a.x+Math.round((a.width-petBase)*fx),y:a.y+Math.round((a.height-petBase-headroom)*fy)}
     const side=layout(a,anchor,{},true).left
     for(let i=13;i<=30;i++)for(let j=16;j<=25;j++){
       const p={petScale:i/20,panelScale:j/20}
-      const open=layout(a,anchor,p,true,side)
-      const closed=layout(a,anchor,p,false)
-      for(const {bounds:b,x,y,size} of [closed,open]){
+      const open=layout(a,anchor,p,true,side,prompt)
+      const closed=layout(a,anchor,p,false,undefined,prompt)
+      for(const {bounds:b,x,y,size,strip} of [closed,open]){
         assert(Object.values(b).every(Number.isInteger))
         assert(b.x>=a.x&&b.x+b.width<=a.x+a.width)
         assert(b.y>=a.y&&b.y+b.height<=a.y+a.height)
         assert(x>=0&&x+size<=b.width)
-        assert(y>=headroom&&y+size<=b.height)
+        assert(y>=headroom&&y+size+strip<=b.height)
       }
       assert.equal(closed.size,open.size)
       assert.equal(open.bounds.y+open.y,closed.bounds.y+closed.y)

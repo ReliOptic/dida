@@ -2,7 +2,7 @@ import {
   createElement, WandSparkles, ExternalLink, Plus, HardDrive, Clock, Play,
   RefreshCw, Newspaper, Link2, Settings, Leaf, Sprout, X, Power, ChevronLeft,
   ChevronRight, Folder, FolderPlus, FileText, Download, SlidersHorizontal,
-  RotateCcw, MousePointer2, ArrowUpRight
+  RotateCcw, MousePointer2, ArrowUpRight, MessageCircle, ArrowUp, ChevronDown
 } from 'lucide'
 import acorn from './icons/acorn.svg'
 import finder from './icons/brand-finder.svg'
@@ -13,7 +13,7 @@ const symbols={
   sync:RefreshCw,brief:Newspaper,link:Link2,settings:Settings,leaf:Leaf,stash:Sprout,
   close:X,quit:Power,back:ChevronLeft,next:ChevronRight,folder:Folder,new:FolderPlus,
   file:FileText,down:Download,appearance:SlidersHorizontal,reset:RotateCcw,
-  pointer:MousePointer2,original:ArrowUpRight
+  prompt:MessageCircle,send:ArrowUp,collapse:ChevronDown,pointer:MousePointer2,original:ArrowUpRight
 }
 // Bundled, trusted artwork only. Keep original paths, including brand colors.
 const artwork={acorn,finder,drive}

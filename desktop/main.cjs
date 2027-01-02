@@ -7,17 +7,21 @@ const {Service,friendly}=require('./service.cjs')
 const {linkInfo,sharedNote}=require('../app/archive.js')
 
 const {appearance,fit,layout,petBase,headroom}=require('../app/layout.js')
-let visual=appearance(),position
+let visual=appearance(),position,promptOpen=false
 let win, library, service, anchor, panelOpen=false, dragging
 let queue=Promise.resolve()
 if(!app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance',()=>win?.show())
 
-function resize(open=panelOpen){
-  if(!panelOpen)anchor=win.getBounds()
+function resize(open=panelOpen,prompt=promptOpen){
+  if(!panelOpen&&!promptOpen){
+    anchor=win.getBounds()
+    anchor.height-=position?.strip??0
+  }
+  promptOpen=prompt
   const work=screen.getDisplayMatching(anchor).workArea
   const side=panelOpen&&open?position.left:undefined
-  position=layout(work,anchor,visual,open,side)
+  position=layout(work,anchor,visual,open,side,promptOpen)
   panelOpen=open
   win.setBounds(position.bounds,false)
   win.webContents.send('panel-position',position)
@@ -172,6 +176,7 @@ function initWindow(){
         if(!data)surface(null)
         resize(!!data)
         break
+      case 'prompt':resize(panelOpen,data===true);break
       case 'appearance':
         visual=appearance(data)
         resize()
@@ -186,7 +191,13 @@ function initWindow(){
         win.setBounds(fit({...rect,x:rect.x+p.x-pointer.x,y:rect.y+p.y-pointer.y},screen.getDisplayNearestPoint(p).workArea))
         break
       }
-      case 'end':dragging=null;break
+      case 'end':
+        if(dragging&&promptOpen&&!panelOpen){
+          const rect=win.getBounds()
+          if(rect.x!==dragging.rect.x||rect.y!==dragging.rect.y)anchor={...rect,height:rect.height-position.strip}
+        }
+        dragging=null
+        break
     }
   })
   // Keep the drop destination registered while Finder crosses the window.

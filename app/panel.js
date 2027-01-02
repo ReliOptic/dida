@@ -32,7 +32,7 @@ export function couplePanel(mac,stage,pet,box,dida){
       // With a large pet and small menu the chest can be above the menu.
       // Lift the menu just enough to keep the tail off the rounded corners.
       const base=innerHeight-petRect.bottom+petRect.height*.038
-      const bottom=clamp(clamp(base,innerHeight-chest-h+guard,innerHeight-chest-guard),10,innerHeight-h-12)
+      const bottom=clamp(clamp(base,innerHeight-chest-h+guard,innerHeight-chest-guard),10,innerHeight-position.strip-h-12)
       popover.style.bottom=Math.round(bottom)/scale+'px'
     }
     const r=box.getBoundingClientRect()
@@ -63,7 +63,7 @@ export function couplePanel(mac,stage,pet,box,dida){
     set('y',pos.y+'px')
     if(pos.open){
       set('panel-scale',pos.scale)
-      set('max-panel-height',Math.min(panelHeight,(pos.bounds.height-headroom)/pos.scale)+'px')
+      set('max-panel-height',Math.min(panelHeight,(pos.bounds.height-pos.strip-headroom)/pos.scale)+'px')
       stage.classList.toggle('right-panel',!pos.left)
     }
     last=''

@@ -1,7 +1,7 @@
 name: AppKit panel
 on:
   push:
-    branches-ignore: [main]
+    branches: ['**']
     paths: ['app/**', 'desktop/**', 'scripts/**', 'package*.json', 'test/**', '.github/workflows/material.yml']
   workflow_dispatch:
 permissions:

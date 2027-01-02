@@ -104,3 +104,61 @@ export function markdown(brief){
   }
   return lines.join('\n')
 }
+
+// daily-brief.json is independent of the existing Markdown export.
+// counts is indexed by item.kind. Zero-valued categories may be included.
+const briefText={type:'string',pattern:'\\S'}
+const briefItem={
+  type:'object',
+  required:['id','title','kind','excerpt','platformLabel','launchUrl'],
+  properties:{
+    id:briefText,title:briefText,kind:briefText,excerpt:{type:'string'},platformLabel:briefText,
+    launchUrl:{type:'string',format:'uri',maxLength:4096,pattern:'^(https://|obsidian://open\\?)'}
+  }
+}
+export const dailyBriefSchema={
+  $schema:'https://json-schema.org/draft/2020-12/schema',
+  $id:'daily-brief.json',
+  type:'object',
+  required:['day','updatedAt','summary','counts','items'],
+  properties:{
+    day:{type:'string',format:'date'},updatedAt:{type:'string',format:'date-time'},
+    summary:{type:'string'},
+    counts:{type:'object',propertyNames:briefText,additionalProperties:{type:'integer',minimum:0}},
+    items:{type:'array',items:briefItem}
+  }
+}
+
+const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+const required=(v,schema)=>record(v)&&schema.required.every(k=>Object.hasOwn(v,k))
+const timestamp=/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
+function launchable(raw){
+  if(!/^(https:\/\/[^/?#]|obsidian:\/\/open\?)/.test(raw)||/[\s\\\x00-\x1f\x7f]/.test(raw))return false
+  try{
+    const {source}=linkInfo(raw)
+    return source!=='Obsidian'||!!new URL(raw).searchParams.get('file')
+  }catch{return false}
+}
+
+export function validateDailyBrief(value){
+  if(!required(value,dailyBriefSchema))return false
+  const {day,updatedAt,summary,counts,items}=value
+  if(!validDay(day)||typeof updatedAt!=='string'||!timestamp.test(updatedAt)||
+     !validDay(updatedAt.slice(0,10))||!Number.isFinite(Date.parse(updatedAt))||
+     typeof summary!=='string'||!record(counts)||!Array.isArray(items))return false
+  const ids=new Set(),totals=new Map()
+  for(const item of items){
+    if(!required(item,briefItem)||briefItem.required.some(k=>typeof item[k]!=='string'||
+      (k!=='excerpt'&&!item[k].trim())))return false
+    if(ids.has(item.id)||!launchable(item.launchUrl)||!Object.hasOwn(counts,item.kind))return false
+    ids.add(item.id)
+    totals.set(item.kind,(totals.get(item.kind)||0)+1)
+  }
+  return Object.entries(counts).every(([kind,count])=>kind.trim()&&count===(totals.get(kind)??0))
+}
+
+export function parseDailyBrief(json){
+  const value=typeof json==='string'?JSON.parse(json):json
+  if(!validateDailyBrief(value))throw new TypeError('Invalid daily-brief.json')
+  return value
+}

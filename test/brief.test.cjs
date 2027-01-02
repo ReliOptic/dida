@@ -122,3 +122,45 @@ test('An offline Mac file verified days later updates an existing Drive report i
   assert.match(pushes[1],/늦은 문서/)
   assert.match(pushes[1],/Sun.jpg/)
 })
+
+const {dailyBriefSchema,parseDailyBrief,validateDailyBrief}=require('../app/archive.js')
+const sample={
+  day:'2024-02-29',updatedAt:'2024-03-01T01:02:03.000+09:00',summary:'링크 1개',
+  counts:{link:1,photo:0},items:[{
+    id:'link-1',title:'자료',kind:'link',excerpt:'',platformLabel:'Web',
+    launchUrl:'https://example.org/path?x=1&y=2'
+  }]
+}
+test('daily-brief.json round trip, empty days and supported original links',()=>{
+  assert.equal(dailyBriefSchema.$id,'daily-brief.json')
+  assert.deepEqual(parseDailyBrief(JSON.stringify(sample)),sample)
+  assert(validateDailyBrief({...sample,updatedAt:'2024-03-01T00:00:00Z',summary:'',counts:{},items:[]}))
+  const note={...sample.items[0],id:'2',launchUrl:'obsidian://open?file=Research%20log'}
+  assert(validateDailyBrief({...sample,counts:{link:2},items:[...sample.items,note]}))
+})
+test('daily brief rejects malformed JSON, missing or mistyped fields and invalid calendar dates',()=>{
+  assert.throws(()=>parseDailyBrief('{'),SyntaxError)
+  for(const value of [null,[],true,{},...['day','summary','counts','items','updatedAt'].map(k=>({...sample,[k]:null})),
+    {...sample,day:'2025-02-29'},{...sample,updatedAt:'2024-02-30T12:30:00Z'},
+    {...sample,updatedAt:'2024-03-01T00:00:00'},{...sample,updatedAt:'2024-03-01T24:00:00Z'}]){
+    assert.equal(validateDailyBrief(value),false)
+    assert.throws(()=>parseDailyBrief(JSON.stringify(value)),TypeError)
+  }
+  for(const k of dailyBriefSchema.properties.items.items.required){
+    const item={...sample.items[0]}
+    delete item[k]
+    assert.equal(validateDailyBrief({...sample,items:[item]}),false)
+    item[k]=12
+    assert.equal(validateDailyBrief({...sample,items:[item]}),false)
+  }
+})
+test('daily brief rejects duplicate ids, inconsistent counts and unsafe launch URLs',()=>{
+  assert(!validateDailyBrief({...sample,counts:{link:2},items:[...sample.items,...sample.items]}))
+  for(const counts of [[],{}, {link:-1},{link:1.5},{link:'1'},{link:1,other:1},{link:1,'':0}]){
+    assert(!validateDailyBrief({...sample,counts}))
+  }
+  for(const launchUrl of ['','https:///bad','https://user:pass@example.org','file:///tmp/a','javascript:alert(1)',
+    'http://example.org','dida://photos','obsidian://open?file=','obsidian://new?file=a']){
+    assert(!validateDailyBrief({...sample,items:[{...sample.items[0],launchUrl}]}),launchUrl)
+  }
+})

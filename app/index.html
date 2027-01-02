@@ -18,6 +18,13 @@
       <img id="grip" draggable="false" alt="" src="assets/grip.png" hidden>
       <span id="notice" role="status" hidden></span>
     </button>
+    <form id="prompt" aria-label="디다에게 묻기" hidden>
+      <button type="button" id="promptToggle" aria-controls="promptText" aria-expanded="false"
+              aria-label="입력창 펼치기" title="입력창 펼치기 (⌘/)" data-icon="prompt"></button>
+      <input id="promptText" type="text" aria-label="디다에게 묻기" autocomplete="off"
+             maxlength="500" placeholder="디다에게 묻기" hidden>
+      <button type="submit" id="promptSend" aria-label="보내기" data-icon="send" disabled hidden></button>
+    </form>
     <div id="popover">
     <section id="box" role="dialog" aria-labelledby="heading" hidden>
       <header>

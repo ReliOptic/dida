@@ -18,6 +18,7 @@ if(mac){
   document.body.classList.add('native')
   for(const id of ['reveal','quit','quickSources','openSources','openSchedule'])$(id).hidden=false
 }
+if(mac)bindPrompt()
 const dida=player($('character'),$('still'))
 const panel=couplePanel(mac,stage,pet,box,dida)
 $('quickDrive').prepend(icon(mac?'drive':'folder'))
@@ -597,7 +598,44 @@ $('make').onsubmit=e=>{
   if(name)run('mkdir',{name})
   else $('name').focus()
 }
+function bindPrompt(){
+  const form=$('prompt'),toggle=$('promptToggle'),field=$('promptText'),send=$('promptSend')
+  form.hidden=false
+  function expand(open){
+    const label=open?'입력창 접기':'입력창 펼치기'
+    toggle.replaceChildren(icon(open?'collapse':'prompt'))
+    toggle.setAttribute('aria-expanded',String(open))
+    toggle.setAttribute('aria-label',label)
+    toggle.title=label+' (⌘/)'
+    field.hidden=send.hidden=!open
+    form.classList.toggle('expanded',open)
+    mac.widget('prompt',open)
+    const target=open?field:toggle
+    target.focus({preventScroll:true})
+  }
+  toggle.onclick=()=>expand(field.hidden)
+  field.oninput=()=>{send.disabled=!field.value.trim()}
+  form.onsubmit=e=>{
+    e.preventDefault()
+    if(field.hidden||!field.value.trim())return
+    // Stub only. Keep the draft in memory and never forward or log it.
+    message('아직 준비 중이에요')
+    field.focus()
+  }
+  window.addEventListener('keydown',e=>{
+    if(e.isComposing)return
+    if((e.metaKey||e.ctrlKey)&&e.key==='/'){
+      e.preventDefault()
+      expand(field.hidden)
+    }else if(e.key==='Escape'&&form.contains(e.target)&&!field.hidden){
+      e.preventDefault()
+      expand(false)
+    }
+  })
+}
+
 window.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.isComposing)return
   if((e.metaKey||e.ctrlKey)&&e.key===','){e.preventDefault();settings()}
   if(e.key==='Escape'&&!box.hidden){
     if(page==='home'||page==='preferences'&&shortcut)toggle(false)

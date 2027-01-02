@@ -67,6 +67,8 @@ async function launch(restart=false){
         const box=document.querySelector('#box'),actor=document.querySelector('#squirrel')
         const b=box.getBoundingClientRect(),p=actor.getBoundingClientRect()
         const tip=document.querySelector('.tail').getBoundingClientRect()
+        const prompt=document.querySelector('#prompt'),bar=prompt.getBoundingClientRect()
+        const separate=bar.left>=b.right||bar.right<=b.left||bar.top>=b.bottom||bar.bottom<=b.top
         const menu=getComputedStyle(box.parentElement)
         const r=parseFloat(getComputedStyle(box).borderRadius)*Number(menu.zoom)
         return {
@@ -75,6 +77,8 @@ async function launch(restart=false){
           petOpacity:Number(getComputedStyle(actor).opacity),
           size:[innerWidth,innerHeight],right:b.left>p.left,
           tipDelta:tip.top+tip.height/2-(p.top+p.height*.43),
+          promptFits:separate&&bar.top>=p.bottom&&bar.left>=p.left&&bar.right<=p.right&&
+            bar.bottom<=innerHeight&&prompt.scrollWidth<=prompt.clientWidth,
           fits:p.left>=0&&p.top>=0&&p.right<=innerWidth&&p.bottom<=innerHeight&&
             b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=innerHeight,
           overflow:box.scrollWidth-box.clientWidth
@@ -94,7 +98,7 @@ async function launch(restart=false){
       assert.deepEqual(native.received,ui.bounds)
       assert.equal(ui.bounds[5],prefs.panelOpacity)
       assert.equal(ui.petOpacity,prefs.petOpacity)
-      assert(ui.fits&&native.fits,JSON.stringify({ui,native}))
+      assert(ui.promptFits&&ui.fits&&native.fits,JSON.stringify({ui,native}))
       assert(Math.abs(ui.tipDelta)<1.1)
       return ui
     }
@@ -135,10 +139,32 @@ async function launch(restart=false){
       await exited
       return
     }
+    const idleHeight=await page.evaluate(()=>innerHeight)
+    await click('promptToggle')
+    await page.waitForFunction(h=>innerHeight>h,idleHeight)
+    const field=page.locator('#promptText')
+    assert(await field.evaluate(el=>el===document.activeElement))
+    await field.fill('  ')
+    assert(await page.isDisabled('#promptSend'))
+    await field.fill('오늘 모인 자료')
+    await field.press('Enter')
+    await page.waitForSelector('#notice:visible')
+    assert.match(await page.textContent('#notice'),/준비 중/)
+    assert(await page.isHidden('#box'))
+    await field.press('Escape')
+    await page.waitForFunction(h=>innerHeight===h,idleHeight)
     await click('squirrel')
     const home=await check('home')
     assert.equal(home.right,false)
     await captures('home')
+    await click('promptToggle')
+    assert.equal(await field.inputValue(),'오늘 모인 자료')
+    const expanded=await check('prompt + menu')
+    assert.deepEqual(expanded.bounds,home.bounds)
+    await captures('prompt')
+    await field.press('Escape')
+    assert(await page.isVisible('#box'))
+    await check('collapsed prompt')
     await media('light','reduce')
     if(mac)await page.waitForFunction(()=>document.body.dataset.material==='off')
     assert.equal(await page.locator('#box').evaluate(el=>getComputedStyle(el).backdropFilter),'none')
@@ -166,10 +192,13 @@ async function launch(restart=false){
     await check('pet opacity only',{...defaults,petOpacity:.95})
     const biggest={petScale:1.50,petOpacity:.5,panelScale:1.25,panelOpacity:1}
     const smallest={petScale:.65,petOpacity:1,panelScale:.8,panelOpacity:.25}
+    await click('promptToggle')
     for(const preset of [biggest,smallest,custom]){
       await sliders(preset)
       await check('Dock edge',preset)
     }
+    await click('promptToggle')
+    await check('independent',custom)
     await captures('independent')
     await click('close')
     await waitIdle(custom)
@@ -183,6 +212,7 @@ async function launch(restart=false){
     assert(other.right)
     await click('settings')
     await click('openAppearance')
+    await click('promptToggle')
     await sliders({...biggest,panelScale:.8})
     await check('top edge',{...biggest,panelScale:.8})
     await sliders(custom)
