@@ -14,7 +14,8 @@ const {dayOf,sharedNote,validateDailyBrief}=require('../app/archive.js')
 // Stand-ins speak each tool's documented output format. They log their
 // arguments and input so the tests can check what would be asked and allowed.
 async function setup(t,tools={}){
-  const home=await fs.mkdtemp(path.join(os.tmpdir(),'dida-agent-'))
+  // macOS reports its temporary folder by another name inside a child process.
+  const home=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'dida-agent-')))
   t.after(()=>fs.rm(home,{recursive:true,force:true}))
   const bin=path.join(home,'bin')
   await fs.mkdir(bin)
