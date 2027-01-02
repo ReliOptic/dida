@@ -126,7 +126,7 @@ const phoneNow=[
     part('ios-tile','사진 타일','.card','ios/Dida/Photos.swift Tile',I,'사진이 주인공이다',{box:[16,249,179,239]}),
     part('ios-check','고름 표시','.card>span','ios/Dida/Photos.swift Tile',I,'또렷하다. 사진을 조금 가린다',{box:[345,448,32,32],nudge:-8}),
     part('ios-banner','Drive 연결 줄','[data-part=banner]','ios/Dida/Screens.swift DriveBanner',I,'지금 필요한 말만 한다',{box:[16,731,370,51]}),
-    part('ios-tabs','탭바','[aria-label=Tabs]','ios/Dida/Style.swift quietTabBar',O,'탭 수를 아직 정하지 않았다',{box:[107,790,188,62]})]},
+    part('ios-tabs','탭바','[aria-label=Tabs]','ios/Dida/Style.swift quietTabBar',O,'탭 수를 아직 정하지 않았다',{box:[63,790,274,62]})]},
   {id:'save',title:'사진, 연결한 뒤',parts:[
     part('ios-save','사진 저장 버튼','[data-part=save]','ios/Dida/Screens.swift ActionBar',I,'개수가 그대로 글자에 나온다')]},
   {id:'brief',title:'브리프',real:'brief',parts:[

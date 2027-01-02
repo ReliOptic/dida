@@ -12,6 +12,7 @@ Same simulator, same sample data. Before is `66a7fda`, after is `380222f`.
 | A slim Drive banner | One line to connect, then the folder path, last update and whether agents can read it. |
 | Depth and light | System glass on controls, opaque cards, semantic colors for light and dark. |
 | A livelier Dida | Hops when tapped, leans as you scroll, rests with Reduce Motion. The artwork is unchanged. |
+| Find it without the day | A Library tab: recent documents as their own first page, then every day's items. Photos, Files and Links become cards, and search narrows what is shown. |
 | Tab bar | The system's floating Liquid Glass bar. The selected day moves with matched geometry. |
 
 The connected state is simulated, and the dark pairs ask the app for dark mode directly. System dark mode, the widget included, is checked after a simulator restart. Real Drive previews and day counts, and haptics, need a signed-in iPhone.

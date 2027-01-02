@@ -183,7 +183,11 @@ struct ShelfRow: View {
             Link(destination: url) {
                 HStack(spacing: 12) {
                     Color.well.overlay {
-                        if let image = preview?.image ?? preview?.icon {
+                        if Medium(item) == .document, let page = preview?.image {
+                            Image(uiImage: page).resizable().scaledToFit()
+                                .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+                                .shadow(color: .black.opacity(0.16), radius: 2, y: 1).padding(5)
+                        } else if let image = preview?.image ?? preview?.icon {
                             Image(uiImage: image).resizable().scaledToFill()
                         } else {
                             Image(systemName: symbol).foregroundStyle(Color.pine)
