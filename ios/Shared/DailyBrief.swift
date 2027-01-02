@@ -69,15 +69,13 @@ struct DailyBrief: Codable {
         guard let day = date.date(from: value.day), date.string(from: day) == value.day,
               timestamp.date(from: value.updatedAt) != nil else { return nil }
         var seen = Set<String>()
-        var totals = [String: Int]()
         for item in value.items {
             guard [item.id, item.title, item.kind, item.platformLabel].allSatisfy({
                 !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             }), seen.insert(item.id).inserted, DidaRoute.destination(item.launchUrl) != nil else { return nil }
-            totals[item.kind, default: 0] += 1
         }
-        guard value.counts.allSatisfy({ !$0.key.isEmpty && totals[$0.key, default: 0] == $0.value }),
-              totals.allSatisfy({ value.counts[$0.key] == $0.value }) else { return nil }
+        // counts describes what was collected (photos, files, links), not item.kind.
+        guard value.counts.allSatisfy({ !$0.key.isEmpty && $0.value >= 0 }) else { return nil }
         return value
     }
 }
@@ -97,3 +95,37 @@ enum BriefCache {
         try JSONEncoder().encode(brief).write(to: file, options: .atomic)
     }
 }
+
+// How many photos today's review would offer. Shared with the widget only.
+struct PhotoCount: Codable, Equatable {
+    let day: String
+    let count: Int
+
+    private static var file: URL? {
+        BriefCache.file?.deletingLastPathComponent().appendingPathComponent("today-photos.json")
+    }
+    static func load() -> PhotoCount? {
+        guard let file, let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }
+    func save() throws {
+        guard let file = Self.file else { throw CocoaError(.fileNoSuchFile) }
+        try JSONEncoder().encode(self).write(to: file, options: .atomic)
+    }
+}
+
+#if DEBUG
+extension DailyBrief {
+    static var sample: DailyBrief {
+        DailyBrief(day: key(Date()), updatedAt: ISO8601DateFormatter().string(from: Date()),
+                   summary: "사진 1장, 파일 1개, 링크 1개", counts: ["photos": 1, "files": 1, "links": 1], items: [
+            .init(id: "sample-1", title: "도토리 저장법 비교", kind: "local", excerpt: "건조와 냉장 보관의 차이",
+                  platformLabel: "example.org", launchUrl: "https://example.org/"),
+            .init(id: "sample-2", title: "회의 자료.pdf", kind: "drive", excerpt: "",
+                  platformLabel: "Google Drive", launchUrl: "https://drive.google.com/open?id=sample"),
+            .init(id: "sample-3", title: "숲 사진.heic", kind: "drive", excerpt: "",
+                  platformLabel: "Google Drive", launchUrl: "https://drive.google.com/open?id=photo")
+        ])
+    }
+}
+#endif

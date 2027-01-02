@@ -17,7 +17,7 @@ struct GoogleDrive {
     @MainActor static func login() async throws -> GIDGoogleUser {
         guard let id = Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String,
               !id.hasPrefix("configure-") else {
-            throw Message("iOS용 Google 클라이언트 ID를 Local.xcconfig에 설정하고 빌드하세요.")
+            throw Message("이 빌드에는 Google 연결 정보가 없어요")
         }
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive }),
@@ -123,12 +123,16 @@ struct GoogleDrive {
         return true
     }
 
-    func brief(day: String) async throws -> String {
-        let result = try await find("properties has { key='didaRole' and value='brief' } and properties has { key='didaDay' and value='\(day)' }")
-        guard let id = result.first?["id"] as? String else {
-            throw Message("아직 브리프가 없어요. Mac에서 이 날짜의 브리프를 저장해 주세요.")
+    // daily-brief.json first. Older Mac versions only stored Markdown.
+    func brief(day: String) async throws -> Data? {
+        for role in ["briefData", "brief"] {
+            let found = try await find("properties has { key='didaRole' and value='\(role)' } and properties has { key='didaDay' and value='\(day)' }")
+            if let id = found.first?["id"] as? String {
+                return try await request(files + "/" + id, query: ["alt": "media"]).0
+            }
         }
-        let (data, _) = try await request(files + "/" + id, query: ["alt": "media"])
-        return String(decoding: data, as: UTF8.self)
+        return nil
     }
+
+    static func handle(_ url: URL) { _ = GIDSignIn.sharedInstance.handle(url) }
 }

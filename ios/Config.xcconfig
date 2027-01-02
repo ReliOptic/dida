@@ -1,4 +1,5 @@
-DIDA_CLIENT = configure-in-local-xcconfig
+// Public identifier of the iOS OAuth client. iOS clients have no secret.
+DIDA_CLIENT = 1087748055993-231vm320ij8ocf4361h24n84sl88dufg
 PRODUCT_NAME = Dida
 PRODUCT_BUNDLE_IDENTIFIER = com.relioptic.dida.ios
 #include? "Local.xcconfig"

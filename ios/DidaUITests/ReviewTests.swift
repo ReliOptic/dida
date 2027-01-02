@@ -1,6 +1,8 @@
 import XCTest
 
 final class ReviewTests: XCTestCase {
+    private let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
     @MainActor
     func testToday() {
         continueAfterFailure = false
@@ -11,9 +13,8 @@ final class ReviewTests: XCTestCase {
         if allow.waitForExistence(timeout: 20) {
             capture("Permission")
             allow.tap()
-            let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
             let titles = ["Allow Full Access", "Allow Access to All Photos", "전체 접근 허용", "모든 사진에 대한 접근 허용", "모든 사진에 접근 허용"]
-            let grant = system.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
+            let grant = home.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
             if grant.waitForExistence(timeout: 15) { grant.tap() }
         }
         guard clear.waitForExistence(timeout: 45) else {
@@ -22,18 +23,90 @@ final class ReviewTests: XCTestCase {
             return
         }
         XCTAssertTrue(app.buttons["Google Drive 연결"].exists)
-        capture("Today")
+        sleep(1)
+        both("Today")
         clear.tap()
         XCTAssertTrue(app.buttons["전체 선택"].waitForExistence(timeout: 5))
+        capture("Excluded")
         app.buttons["전체 선택"].tap()
         XCTAssertTrue(clear.waitForExistence(timeout: 5))
         app.buttons["데일리 브리프"].firstMatch.tap()
         XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 8))
-        capture("Brief")
+        capture("Brief empty")
+        // app.open relaunches Dida, like a widget tap after iOS has closed it.
         app.open(DidaRoute.photosURL)
-        XCTAssertTrue(clear.waitForExistence(timeout: 8))
+        XCTAssertTrue(clear.waitForExistence(timeout: 15))
         app.open(DidaRoute.briefURL)
-        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+    }
+
+    // Tap 1: widget to today's brief. Tap 2: the original on its platform.
+    @MainActor
+    func testWidgetTwoTaps() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-DidaSample"]
+        app.launch()
+        XCTAssertTrue(app.buttons["데일리 브리프"].firstMatch.waitForExistence(timeout: 20))
+        XCUIDevice.shared.press(.home)
+        addWidget()
+        app.terminate()
+
+        let widget = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '도토리 저장법 비교'")).firstMatch
+        XCTAssertTrue(widget.waitForExistence(timeout: 20), home.debugDescription)
+        both("Widget")
+        home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '브리프'")).firstMatch.tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '도토리 저장법 비교'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
+        both("Tap 1 brief")
+        row.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20))
+        sleep(4)
+        capture("Tap 2 platform")
+    }
+
+    @MainActor
+    private func addWidget() {
+        func button(_ titles: [String]) -> XCUIElement {
+            home.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
+        }
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 2)
+        let edit = button(["Edit", "편집"])
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), home.debugDescription)
+        edit.tap()
+        let add = button(["Add Widget", "위젯 추가"])
+        XCTAssertTrue(add.waitForExistence(timeout: 10), home.debugDescription)
+        add.tap()
+        let search = home.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20), home.debugDescription)
+        search.tap()
+        search.typeText("Dida")
+        sleep(2)
+        capture("Widget search")
+        let result = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Dida' AND NOT (elementType IN %@)",
+            [XCUIElement.ElementType.searchField.rawValue, XCUIElement.ElementType.icon.rawValue])).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 15), home.debugDescription)
+        result.tap()
+        let confirm = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget' OR label CONTAINS '위젯 추가'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 15), home.debugDescription)
+        sleep(1)
+        capture("Widget gallery")
+        confirm.tap()
+        let done = button(["Done", "완료"])
+        if done.waitForExistence(timeout: 8) { done.tap() } else { XCUIDevice.shared.press(.home) }
+        sleep(1)
+    }
+
+    @MainActor
+    private func both(_ name: String) {
+        capture(name + " light")
+        XCUIDevice.shared.appearance = .dark
+        sleep(2)
+        capture(name + " dark")
+        XCUIDevice.shared.appearance = .light
+        sleep(2)
     }
 
     @MainActor
@@ -60,9 +133,9 @@ extension ReviewTests {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         XCTAssertNil(BriefCache.load(from: url))
-        let brief = DailyBrief(day: "2026-12-31", updatedAt: "2026-12-31T13:00:00.000Z",
-                               summary: "링크 1개", counts: ["link": 1],
-                               items: [.init(id: "1", title: "링크", kind: "link", excerpt: "",
+        let brief = DailyBrief(day: "2026-12-31", updatedAt: "2026-12-31T22:00:00+09:00",
+                               summary: "링크 1개", counts: ["photos": 0, "files": 0, "links": 1],
+                               items: [.init(id: "1", title: "링크", kind: "local", excerpt: "",
                                              platformLabel: "Web", launchUrl: target)])
         try BriefCache.save(brief, to: url)
         XCTAssertEqual(BriefCache.load(from: url)?.items.first?.launchUrl, target)

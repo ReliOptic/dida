@@ -4,16 +4,18 @@ import WidgetKit
 struct BriefEntry: TimelineEntry {
     let date: Date
     let brief: DailyBrief?
+    let photos: Int?
 }
 
 struct BriefProvider: TimelineProvider {
-    func placeholder(in context: Context) -> BriefEntry { BriefEntry(date: Date(), brief: nil) }
+    func placeholder(in context: Context) -> BriefEntry { BriefEntry(date: Date(), brief: nil, photos: nil) }
 
     private func current() -> BriefEntry {
         let now = Date()
         let day = DailyBrief.key(now)
-        let cached = BriefCache.load()
-        return BriefEntry(date: now, brief: cached?.day == day ? cached : nil)
+        let cached = BriefCache.load(), photos = PhotoCount.load()
+        return BriefEntry(date: now, brief: cached?.day == day ? cached : nil,
+                          photos: photos?.day == day ? photos?.count : nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (BriefEntry) -> Void) {
@@ -27,43 +29,59 @@ struct BriefProvider: TimelineProvider {
     }
 }
 
-@main struct DidaWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: BriefCache.widgetKind, provider: BriefProvider()) { entry in
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Link(destination: DidaRoute.briefURL) {
-                        Label("데일리 브리프", systemImage: "newspaper").font(.headline)
-                    }
-                    Spacer()
-                    Link(destination: DidaRoute.photosURL) {
-                        Label("오늘 사진", systemImage: "photo").font(.caption.bold())
-                    }
+struct BriefWidgetView: View {
+    let entry: BriefEntry
+    @Environment(\.colorScheme) private var scheme
+    private var dark: Bool { scheme == .dark }
+    private var ink: Color { dark ? Color(red: 0.95, green: 0.93, blue: 0.89) : Color(red: 0.09, green: 0.2, blue: 0.17) }
+    private var sage: Color { dark ? Color(red: 0.23, green: 0.30, blue: 0.26) : Color(red: 0.725, green: 0.784, blue: 0.706) }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 16) {
+                    Link(destination: DidaRoute.briefURL) { figure(entry.brief?.items.count, "브리프") }
+                    Link(destination: DidaRoute.photosURL) { figure(entry.photos, "사진") }
                 }
+                Spacer(minLength: 8)
                 if let brief = entry.brief {
-                    Text(brief.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1).privacySensitive()
-                    ForEach(brief.items.prefix(2)) { item in
+                    ForEach(brief.items.prefix(3)) { item in
                         if let url = DidaRoute.link(to: item.launchUrl) {
                             Link(destination: url) {
-                                HStack {
-                                    Text(item.title).font(.subheadline)
-                                    Spacer()
-                                    Text(item.platformLabel).font(.caption).foregroundStyle(.secondary)
-                                }.lineLimit(1).privacySensitive()
+                                HStack(spacing: 4) {
+                                    Text(item.title).font(.footnote.weight(.medium))
+                                    Image(systemName: "arrow.up.right").font(.caption2).opacity(0.6)
+                                    Spacer(minLength: 0)
+                                }
+                                .lineLimit(1).frame(height: 24).privacySensitive()
                             }
                         }
                     }
-                } else {
-                    Spacer()
-                    Text("오늘의 브리프를 기다리고 있어요").font(.subheadline).foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
             }
-            .containerBackground(.background, for: .widget)
-            .widgetURL(DidaRoute.briefURL)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            Image("DidaSmall").resizable().scaledToFit().frame(maxHeight: .infinity)
+                .padding(.bottom, -16).accessibilityHidden(true)
         }
-        .configurationDisplayName("Dida")
-        .description("오늘 모인 자료를 확인하고 원본을 엽니다.")
-        .supportedFamilies([.systemMedium])
+        .foregroundStyle(ink)
+        .containerBackground(sage, for: .widget)
+        .widgetURL(DidaRoute.briefURL)
+    }
+
+    private func figure(_ count: Int?, _ label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(label).font(.footnote.weight(.medium)).opacity(0.72)
+            Text(count.map(String.init) ?? "–").font(.title2.weight(.semibold)).monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+@main struct DidaWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: BriefCache.widgetKind, provider: BriefProvider()) { BriefWidgetView(entry: $0) }
+            .configurationDisplayName("Dida")
+            .description("오늘 모인 자료를 확인하고 원본을 엽니다.")
+            .supportedFamilies([.systemMedium])
     }
 }

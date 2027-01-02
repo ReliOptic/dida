@@ -2,6 +2,7 @@ import AppIntents
 import Photos
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 enum Today {
     static func key(_ date: Date) -> String { DailyBrief.key(date) }
@@ -18,6 +19,12 @@ enum Today {
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         let assets = PHAsset.fetchAssets(with: .image, options: options)
         return assets.objects(at: IndexSet(integersIn: 0..<assets.count))
+    }
+
+    static func publishCount(_ count: Int? = nil) {
+        let value = PhotoCount(day: key(Date()), count: count ?? images().count)
+        guard PhotoCount.load() != value, (try? value.save()) != nil else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: BriefCache.widgetKind)
     }
 }
 
@@ -58,24 +65,23 @@ struct Tile: View {
     @State private var request: PHImageRequestID?
 
     var body: some View {
-        Color.secondary.opacity(0.08).aspectRatio(1, contentMode: .fit)
+        Color.tile.aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image = thumbnail {
-                    Image(uiImage: image).resizable().scaledToFill().opacity(included ? 1 : 0.42)
-                } else {
-                    Image(systemName: "photo")
+                    Image(uiImage: image).resizable().scaledToFill().opacity(included ? 1 : 0.32)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(alignment: .bottomTrailing) {
-                Image(systemName: included ? "checkmark.circle.fill" : "circle")
-                    .symbolRenderingMode(.palette).foregroundStyle(.white, Color.pine)
-                    .font(.title2).shadow(radius: 2).padding(7)
+                Image(systemName: "checkmark").font(.footnote.weight(.semibold))
+                    .opacity(included ? 1 : 0)
+                    .frame(width: 32, height: 32).glass(in: Circle()).padding(8)
             }
+            .contentShape(Rectangle())
             .onAppear {
                 let options = PHImageRequestOptions()
                 options.isNetworkAccessAllowed = true
-                request = PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 360, height: 360),
+                request = PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 600, height: 600),
                     contentMode: .aspectFill, options: options) { image, _ in
                         if let image { thumbnail = image }
                     }
