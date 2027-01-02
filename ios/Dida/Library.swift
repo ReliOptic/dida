@@ -54,7 +54,10 @@ import UserNotifications
         status = ""
         defer { busy = false; progress = nil }
         do { try await operation() } catch {
-            if (error as? GIDSignInError)?.code != .canceled { status = error.localizedDescription }
+            if (error as? GIDSignInError)?.code != .canceled {
+                status = error.localizedDescription
+                Haptics.shared.play(.refuse)
+            }
         }
     }
 
@@ -176,6 +179,7 @@ import UserNotifications
             }
             let known = selection.count - saved
             status = "\(saved) saved" + (known > 0 ? " · \(known) already in Drive" : "")
+            Haptics.shared.play(.merge)
         }
     }
 }

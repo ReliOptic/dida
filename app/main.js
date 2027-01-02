@@ -6,7 +6,7 @@ import {dayOf,briefFor,validDay,linkInfo} from './archive.js'
 import {captureDay} from './prepare.js'
 import {player} from './player.js'
 import {preview,exportPreview} from './preview.js'
-import {signs,paintSign} from './sign.js'
+import {signs,paintSign,reactionTo} from './sign.js'
 import {durationOf} from './animate.js'
 import {tap} from './feedback.js'
 import {icon} from './icons.js'
@@ -902,7 +902,6 @@ async function displaySigns(groups,id){
   }
 }
 const petHint=pet.getAttribute('aria-description')
-const fileReactions={Photo:'wash',PDF:'cache',Doc:'cache',Video:'scout',Link:'scout'}
 async function accept(files){
   if(!files.length||busy)return
   const id=++lastDrop
@@ -914,8 +913,7 @@ async function accept(files){
   const [saved]=await Promise.all([
     run('add',{files,...filingArgs()}),displaySigns(groups,id)
   ])
-  const reaction=groups.length>1?'cache':fileReactions[groups[0].label]||'snack'
-  if(id===lastDrop)releaseSigns(saved?'stash':'look',reaction)
+  if(id===lastDrop)releaseSigns(saved?'stash':'look',reactionTo(groups))
 }
 function releaseSigns(action,reaction){
   lastDrop++

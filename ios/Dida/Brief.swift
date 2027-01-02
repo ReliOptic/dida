@@ -87,7 +87,7 @@ struct DayStrip: View {
                     ForEach(days, id: \.self) { date in
                         let key = Today.key(date)
                         Button {
-                            withAnimation(still ? nil : .spring(response: 0.34, dampingFraction: 0.78)) { day = date }
+                            withAnimation(still ? nil : Feel.settle) { day = date }
                         } label: { cell(date, count: activity[key] ?? 0, selected: key == selected) }
                         .buttonStyle(Press())
                         .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month(.wide).day()))

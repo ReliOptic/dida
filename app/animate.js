@@ -199,7 +199,7 @@ export function stage(canvas,capture=false,software=false,density=capture?1:.28)
     }
     const dt=(now-last)/1000
     if(reduced.matches&&!dirty&&(!action||action==='receive'))return
-    if(dt<1/(software?14:action||drag?42:26)||document.hidden)return
+    if(dt<1/(software?14:action||drag?42:26)||document.hidden||!canvas.checkVisibility({visibilityProperty:true}))return
     dirty=false
     last=now
     const delta=Math.min(.16,dt)

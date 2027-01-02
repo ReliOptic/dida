@@ -23,6 +23,10 @@ export function signs(files){
   return [...groups.values()]
 }
 
+// What Dida does once the file is stashed. A mixed batch is buried.
+const reactions={Photo:'wash',PDF:'cache',Doc:'cache',Video:'scout',Link:'scout'}
+export const reactionTo=groups=>groups.length>1?'cache':reactions[groups[0].label]||'snack'
+
 // Rasterise a label into the front surface of the little 3D placard.
 // Images are decoded locally. No file bytes are transmitted for the preview.
 export function paintSign(canvas,label,count=1,photo){

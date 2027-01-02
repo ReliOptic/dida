@@ -78,9 +78,12 @@ extension View {
 }
 
 struct Press: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var still
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.scaleEffect(configuration.isPressed ? 0.975 : 1)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+        configuration.label.scaleEffect(configuration.isPressed && !still ? 0.975 : 1)
+            .opacity(configuration.isPressed && still ? 0.8 : 1)
+            .animation(still ? nil : Feel.press, value: configuration.isPressed)
     }
 }
 
