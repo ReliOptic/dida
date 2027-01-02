@@ -208,6 +208,9 @@ daily-brief.json의 형식은 바꾸지 않는다. Tiffin이 그대로 읽는다
 | Calendar | 있음 | Brief의 날짜 제목 | 날짜 띠가 그 자리에서 한 달로 펼쳐진다. 양옆으로 지난달과 다음 달이 있다. | – | LazyVGrid, contentTransition |
 | Days ahead | 제안 | 날짜 띠를 왼쪽으로 밀기 | 띠는 오늘을 지나 이어진다. 멀수록 옅고, 누르면 그날 일정이 나온다. | – | ScrollView, scrollPosition |
 | Event | 제안 | 일정 줄 | 가기 전에 할 것과 이미 저장해 둔 파일. | GlassButton | NavigationStack |
+| Read | 있음 | Brief의 Read | 하루를 위에서 아래로 한 번에 읽는다. 끝에서도 Tiffin 드로어와 내 AI로 이어진다. | GlassButton | sheet, ScrollView |
+| Tiffin drawer | 있음 | Brief의 Tiffin | 그날의 Tiffin 링크가 드로어 안에서 바로 재생된다. 손잡이를 끌어내리면 브리프로 돌아온다. | – | sheet, WKWebView |
+| Your AI | 있음 | Brief의 Your AI | 무엇이 나가는지 먼저 보이고, 고른 앱으로 넘어간다. | GlassButton | ShareLink |
 | Library | 제안 | 셋째 탭 | 종류별 피드. 날짜를 몰라도 찾는다. | GlassTabs, GlassSearch | List, sections by day |
 | Search | 제안 | Library의 돋보기 | 비워 두면 갈래가 물방울로 돋고, 쓰면 결과로 자란다. | GlassSearch | searchable, searchScopes |
 | Filter | 제안 | Library의 필터 | 출처와 기간. 결과 수가 버튼에 바로 나온다. | Checkbox, GlassButton | sheet, Toggle |
@@ -238,6 +241,9 @@ daily-brief.json의 형식은 바꾸지 않는다. Tiffin이 그대로 읽는다
 |---|---|---|---|---|
 | Photos | Photos you take today appear here | 격자 자리 여섯 칸, 숫자는 그대로 | Couldn’t save 2 photos · Retry | 저장은 되고 Waiting으로 남는다 |
 | Brief | Nothing saved yet · Pick today’s photos | 지난번 브리프를 먼저 보여 주고 띠만 깜빡인다 | Couldn’t reach Drive · Try again | 보관한 브리프와 저장 시각 |
+| Read | 모은 것이 없으면 Read, Tiffin, Your AI가 나오지 않는다 | 해당 없음. 받은 브리프를 읽는다 | 보관한 브리프를 읽는다 | Offline 줄을 누르면 보관한 브리프가 열린다 |
+| Tiffin drawer | 그날 모은 Tiffin 링크가 없으면 버튼이 드로어 대신 Tiffin을 연다 | 어두운 바닥이 먼저 나오고 작품이 차오른다 | This didn’t load · Try again | Offline 줄이 대신 나온다 |
+| Your AI | 해당 없음 | 해당 없음 | 해당 없음 | Offline 줄이 대신 나온다 |
 | Event | 파일도 할 것도 없으면 시각과 장소만 | 지난번 일정을 먼저 보여 준다 | 지난번 일정과 읽은 시각 | 보관한 45일. 체크는 연결되면 반영 |
 | Google Calendar | Show what’s ahead가 꺼진 목록 | 스위치가 그 자리에서 기다린다 | Google signed you out · Reconnect | 바꿀 수 있고, 연결되면 적용 |
 | Shortcuts | Not yet | 해당 없음 | 마지막 실행이 실패하면 시각 대신 Didn’t run | 저장은 Waiting으로 남고 나머지는 그대로 |
