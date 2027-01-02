@@ -72,7 +72,7 @@
 .month{position:sticky;left:0;width:fit-content;margin:0;padding:0 10px;font-size:13px;line-height:24px;font-weight:600}
 .turnmonth{animation:turnmonth .24s cubic-bezier(.22,1,.36,1)}
 @keyframes turnmonth{from{opacity:0;transform:translateX(var(--way))}}
-.syncring{position:absolute;inset:8px;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;transform:rotate(-90deg)}
+.syncring{position:absolute;inset:0;margin:auto;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;transform:rotate(-90deg)}
 [data-part=sync]{color:var(--pine)}
 [data-sync=off]{color:var(--ink)}[data-sync=error]{color:var(--warn)}
 [data-sync=off] .syncring,[data-sync=away] .syncring{opacity:.24}
