@@ -77,13 +77,13 @@ struct Stage<Title: View, Ledge: View, Content: View>: View {
                     .foregroundStyle(Color.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 8).padding(.bottom, 12)
-                    Squirrel(height: 188, arrivals: figure)
+                    Squirrel(height: 168, arrivals: figure)
                         .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.trailing, 8).padding(.bottom, -4)
+                        .padding(.trailing, 48).padding(.bottom, -4)
                 }
-                .frame(height: 228, alignment: .bottom).zIndex(1)
+                .frame(height: 184, alignment: .bottom).zIndex(1)
                 ledge.glass(in: RoundedRectangle(cornerRadius: 28, style: .continuous), interactive: false)
-                content.padding(.top, 16)
+                content.padding(.top, 12)
             }
             .padding(.horizontal, 16).padding(.bottom, 24)
         }

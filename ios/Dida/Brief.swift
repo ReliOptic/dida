@@ -154,7 +154,7 @@ struct Bento: View {
                 HStack(spacing: 12) {
                     ForEach(row) { BriefCard(item: $0, wide: row.count == 1, library: library) }
                 }
-                .frame(height: type.isAccessibilitySize ? 320 : row.count == 1 ? 212 : 196)
+                .frame(height: type.isAccessibilitySize ? 320 : row.count == 1 ? 188 : 180)
             }
         }
     }
@@ -226,7 +226,7 @@ struct BriefCard: View {
             ZStack {
                 Color.well
                 if let image = preview?.image {
-                    let width: CGFloat = wide ? 208 : 128
+                    let width: CGFloat = wide ? 200 : 120
                     Color.clear.overlay(alignment: .top) {
                         Image(uiImage: image).resizable()
                             .frame(width: width, height: width * image.size.height / max(1, image.size.width))
@@ -325,7 +325,7 @@ struct EmptyDay: View {
             VStack(spacing: 4) {
                 Text(today ? "Nothing saved yet" : "Nothing saved this day").font(.headline).foregroundStyle(Color.ink)
                 if today {
-                    Text("Pick a photo, or drop a file on Dida on your Mac").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Pick a photo here, or drop a file\non Dida on your Mac").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .multilineTextAlignment(.center)

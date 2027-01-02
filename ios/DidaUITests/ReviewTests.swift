@@ -47,34 +47,24 @@ final class ReviewTests: XCTestCase {
         continueAfterFailure = true
         let app = XCUIApplication()
         for look in ["light", "dark"] {
-            appearance(look)
-            app.launchArguments = ["-DidaSample"]
+            // The system switch is checked after a restart in the workflow.
+            app.launchArguments = ["-DidaSample"] + (look == "dark" ? ["-DidaDark"] : [])
             app.launch()
             XCTAssertTrue(app.buttons["Deselect all"].waitForExistence(timeout: 60))
-            var forced = ""
-            if look == "dark", !settles({ self.brightness() < 0.4 }) {
-                // The simulator ignored the system switch. Ask the app instead.
-                forced = " forced"
-                app.launchArguments.append("-DidaDark")
-                app.launch()
-                XCTAssertTrue(app.buttons["Deselect all"].waitForExistence(timeout: 60))
-                XCTAssertTrue(settles { self.brightness() < 0.4 })
-            }
             sleep(3)
-            capture("Review Photos \(look)\(forced)")
+            capture("Review Photos \(look)")
             app.buttons["Brief"].firstMatch.tap()
             XCTAssertTrue(sample(in: app).waitForExistence(timeout: 40))
             sleep(8)
-            capture("Review Brief \(look)\(forced)")
+            capture("Review Brief \(look)")
             app.launchArguments.append("-DidaConnected")
             app.launch()
             XCTAssertTrue(app.buttons["Brief"].firstMatch.waitForExistence(timeout: 60))
             app.buttons["Brief"].firstMatch.tap()
             XCTAssertTrue(sample(in: app).waitForExistence(timeout: 40))
             sleep(8)
-            capture("Review Connected \(look)\(forced)")
+            capture("Review Connected \(look)")
         }
-        appearance("light")
 
         // Yesterday has its own brief. A day without one offers a way forward.
         func day(_ back: Int) -> XCUIElement {
@@ -124,7 +114,7 @@ final class ReviewTests: XCTestCase {
         capture("Tap 1 brief")
         row.tap()
         let opened = safari.wait(for: .runningForeground, timeout: 60)
-        sleep(4)
+        sleep(15)
         capture("Tap 2 platform")
         XCTAssertTrue(opened, app.debugDescription)
     }
@@ -164,34 +154,6 @@ final class ReviewTests: XCTestCase {
         let done = button(["Done", "완료"])
         if done.waitForExistence(timeout: 15) { done.tap() } else { XCUIDevice.shared.press(.home) }
         sleep(1)
-    }
-
-    // The workflow applies this with simctl, which also restyles the Home Screen.
-    private func appearance(_ value: String) {
-        do { try Data(value.utf8).write(to: URL(fileURLWithPath: "/tmp/dida-appearance")) } catch { print("appearance: \(error)") }
-        XCUIDevice.shared.appearance = value == "dark" ? .dark : .light
-    }
-
-    // CI simulators can take many seconds to restyle, so look at the screen.
-    private func settles(_ done: () -> Bool) -> Bool {
-        let end = Date().addingTimeInterval(60)
-        while Date() < end { if done() { sleep(1); return true }; sleep(1) }
-        return false
-    }
-
-    // Mean brightness of the upper half of the screen, 0 to 1.
-    private func brightness() -> Double {
-        guard let image = XCUIScreen.main.screenshot().image.cgImage,
-              let top = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: image.height / 2)) else { return 0 }
-        var pixels = [UInt8](repeating: 0, count: 256)
-        let drawn = pixels.withUnsafeMutableBytes { bytes -> Bool in
-            guard let context = CGContext(data: bytes.baseAddress, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 16,
-                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-            context.interpolationQuality = .medium
-            context.draw(top, in: CGRect(x: 0, y: 0, width: 16, height: 16))
-            return true
-        }
-        return drawn ? Double(pixels.reduce(0) { $0 + Int($1) }) / (256 * 255) : 0
     }
 
     @MainActor
