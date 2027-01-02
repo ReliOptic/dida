@@ -13,10 +13,10 @@
       mainGroup = 100000000000000000000002;
       productRefGroup = 100000000000000000000003;
       packageReferences = (100000000000000000000020);
-      targets = (100000000000000000000005,200000000000000000000001);
+      targets = (300000000000000000000001,100000000000000000000005,200000000000000000000001);
     };
-    100000000000000000000002 = {isa = PBXGroup; children = (100000000000000000000004,200000000000000000000002,100000000000000000000007,100000000000000000000008,100000000000000000000003); sourceTree = "<group>"; };
-    100000000000000000000003 = {isa = PBXGroup; children = (100000000000000000000006,200000000000000000000003); name = Products; sourceTree = "<group>"; };
+    100000000000000000000002 = {isa = PBXGroup; children = (300000000000000000000002,300000000000000000000012,100000000000000000000004,200000000000000000000002,100000000000000000000007,100000000000000000000008,100000000000000000000003); sourceTree = "<group>"; };
+    100000000000000000000003 = {isa = PBXGroup; children = (300000000000000000000003,100000000000000000000006,200000000000000000000003); name = Products; sourceTree = "<group>"; };
     100000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = Dida; sourceTree = "<group>"; };
     100000000000000000000005 = {
       isa = PBXNativeTarget;
@@ -25,10 +25,10 @@
       productReference = 100000000000000000000006;
       productType = "com.apple.product-type.application";
       buildConfigurationList = 100000000000000000000011;
-      buildPhases = (100000000000000000000030,100000000000000000000031,100000000000000000000032);
+      buildPhases = (100000000000000000000030,100000000000000000000031,100000000000000000000032,300000000000000000000013);
       buildRules = ();
-      dependencies = ();
-      fileSystemSynchronizedGroups = (100000000000000000000004);
+      dependencies = (300000000000000000000008);
+      fileSystemSynchronizedGroups = (300000000000000000000012,100000000000000000000004);
       packageProductDependencies = (100000000000000000000021);
     };
     100000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Dida.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -38,8 +38,8 @@
     100000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000014,100000000000000000000015); defaultConfigurationName = Release; };
     100000000000000000000012 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; SWIFT_VERSION = 5.0; ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; IPHONEOS_DEPLOYMENT_TARGET = 17.0; CLANG_ENABLE_MODULES = YES; }; };
     100000000000000000000013 = {isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = iphoneos; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 17.0; CLANG_ENABLE_MODULES = YES; }; };
-    100000000000000000000014 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 100000000000000000000007; buildSettings = {INFOPLIST_FILE = Info.plist; MARKETING_VERSION = 0.6.0; CURRENT_PROJECT_VERSION = 1; TARGETED_DEVICE_FAMILY = 1; }; };
-    100000000000000000000015 = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = 100000000000000000000007; buildSettings = {INFOPLIST_FILE = Info.plist; MARKETING_VERSION = 0.6.0; CURRENT_PROJECT_VERSION = 1; TARGETED_DEVICE_FAMILY = 1; }; };
+    100000000000000000000014 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 100000000000000000000007; buildSettings = {INFOPLIST_FILE = Info.plist; CODE_SIGN_ENTITLEMENTS = Dida.entitlements; MARKETING_VERSION = 0.6.0; CURRENT_PROJECT_VERSION = 1; TARGETED_DEVICE_FAMILY = 1; }; };
+    100000000000000000000015 = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = 100000000000000000000007; buildSettings = {INFOPLIST_FILE = Info.plist; CODE_SIGN_ENTITLEMENTS = Dida.entitlements; MARKETING_VERSION = 0.6.0; CURRENT_PROJECT_VERSION = 1; TARGETED_DEVICE_FAMILY = 1; }; };
     100000000000000000000020 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git"; requirement = {kind = exactVersion; version = 9.1.0; }; };
     100000000000000000000021 = {isa = XCSwiftPackageProductDependency; package = 100000000000000000000020; productName = GoogleSignIn; };
     100000000000000000000022 = {isa = PBXBuildFile; productRef = 100000000000000000000021; };
@@ -56,7 +56,7 @@
       buildPhases = (200000000000000000000005,200000000000000000000006,200000000000000000000007);
       buildRules = ();
       dependencies = (200000000000000000000008);
-      fileSystemSynchronizedGroups = (200000000000000000000002);
+      fileSystemSynchronizedGroups = (300000000000000000000012,200000000000000000000002);
     };
     200000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = DidaUITests; sourceTree = "<group>"; };
     200000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = DidaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -68,6 +68,31 @@
     200000000000000000000009 = {isa = PBXContainerItemProxy; containerPortal = 100000000000000000000001; proxyType = 1; remoteGlobalIDString = 100000000000000000000005; remoteInfo = Dida; };
     200000000000000000000010 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.relioptic.dida.uitests; PRODUCT_NAME = DidaUITests; TEST_TARGET_NAME = Dida; TARGETED_DEVICE_FAMILY = 1; }; };
     200000000000000000000011 = {isa = XCBuildConfiguration; name = Release; buildSettings = {GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.relioptic.dida.uitests; PRODUCT_NAME = DidaUITests; TEST_TARGET_NAME = Dida; TARGETED_DEVICE_FAMILY = 1; }; };
+    300000000000000000000001 = {
+      isa = PBXNativeTarget;
+      name = DidaWidget;
+      productName = DidaWidget;
+      productReference = 300000000000000000000003;
+      productType = "com.apple.product-type.app-extension";
+      buildConfigurationList = 300000000000000000000004;
+      buildPhases = (300000000000000000000005,300000000000000000000006,300000000000000000000007);
+      buildRules = ();
+      dependencies = ();
+      fileSystemSynchronizedGroups = (300000000000000000000012,300000000000000000000002);
+    };
+    300000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = DidaWidget; sourceTree = "<group>"; };
+    300000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; path = DidaWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+    300000000000000000000004 = {isa = XCConfigurationList; buildConfigurations = (300000000000000000000010,300000000000000000000011); defaultConfigurationName = Release; };
+    300000000000000000000005 = {isa = PBXSourcesBuildPhase; files = (); };
+    300000000000000000000006 = {isa = PBXFrameworksBuildPhase; files = (); };
+    300000000000000000000007 = {isa = PBXResourcesBuildPhase; files = (); };
+    300000000000000000000008 = {isa = PBXTargetDependency; target = 300000000000000000000001; targetProxy = 300000000000000000000009; };
+    300000000000000000000009 = {isa = PBXContainerItemProxy; containerPortal = 100000000000000000000001; proxyType = 1; remoteGlobalIDString = 300000000000000000000001; remoteInfo = DidaWidget; };
+    300000000000000000000010 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {INFOPLIST_FILE = WidgetInfo.plist; CODE_SIGN_ENTITLEMENTS = Dida.entitlements; PRODUCT_BUNDLE_IDENTIFIER = com.relioptic.dida.ios.widget; PRODUCT_NAME = DidaWidget; MARKETING_VERSION = 0.6.0; CURRENT_PROJECT_VERSION = 1; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; TARGETED_DEVICE_FAMILY = 1; }; };
+    300000000000000000000011 = {isa = XCBuildConfiguration; name = Release; buildSettings = {INFOPLIST_FILE = WidgetInfo.plist; CODE_SIGN_ENTITLEMENTS = Dida.entitlements; PRODUCT_BUNDLE_IDENTIFIER = com.relioptic.dida.ios.widget; PRODUCT_NAME = DidaWidget; MARKETING_VERSION = 0.6.0; CURRENT_PROJECT_VERSION = 1; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; TARGETED_DEVICE_FAMILY = 1; }; };
+    300000000000000000000012 = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+    300000000000000000000013 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (300000000000000000000014); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+    300000000000000000000014 = {isa = PBXBuildFile; fileRef = 300000000000000000000003; settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
   };
   rootObject = 100000000000000000000001;
 }

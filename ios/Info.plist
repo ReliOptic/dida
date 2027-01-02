@@ -9,7 +9,9 @@
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>GIDClientID</key><string>$(DIDA_CLIENT).apps.googleusercontent.com</string>
   <key>CFBundleURLTypes</key>
-  <array><dict><key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.$(DIDA_CLIENT)</string></array></dict></array>
+  <array>
+    <dict><key>CFBundleURLSchemes</key><array><string>dida</string></array></dict>
+    <dict><key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.$(DIDA_CLIENT)</string></array></dict></array>
   <key>NSPhotoLibraryUsageDescription</key><string>오늘 촬영한 사진을 보여주고 직접 선택한 사진만 Google Drive에 복사합니다.</string>
   <key>UILaunchScreen</key><dict/>
   <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>

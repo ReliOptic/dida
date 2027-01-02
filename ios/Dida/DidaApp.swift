@@ -2,6 +2,7 @@ import GoogleSignIn
 import Photos
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 extension Color {
     static let pine = Color(red: 0.11, green: 0.25, blue: 0.22)
@@ -30,13 +31,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             LibraryScreen()
                 .tint(.pine)
                 .preferredColorScheme(.light)
-                .onOpenURL { _ = GIDSignIn.sharedInstance.handle($0) }
         }
     }
 }
 
 struct LibraryScreen: View {
     @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
+    @State private var pendingRoute: DidaRoute?
     @State private var photos: [PHAsset] = []
     @State private var excluded: Set<String> = []
     @State private var authorized = false
@@ -63,6 +65,8 @@ struct LibraryScreen: View {
                     if user != nil {
                         Button("Google 로그아웃") {
                             GIDSignIn.sharedInstance.signOut()
+                            if let file = BriefCache.file { try? FileManager.default.removeItem(at: file) }
+                            WidgetCenter.shared.reloadTimelines(ofKind: BriefCache.widgetKind)
                             user = nil
                             text = ""
                             status = ""
@@ -100,6 +104,20 @@ struct LibraryScreen: View {
                 busy = true
                 user = try? await GIDSignIn.sharedInstance.restorePreviousSignIn()
                 busy = false
+                if showingBrief && pendingRoute == nil { readBrief() }
+            }
+        }
+        .onOpenURL { url in
+            guard url.scheme?.lowercased() == "dida" else {
+                _ = GIDSignIn.sharedInstance.handle(url)
+                return
+            }
+            if let route = DidaRoute(url) { navigate(route) }
+        }
+        .onChange(of: busy) { _, working in
+            if !working, let route = pendingRoute {
+                pendingRoute = nil
+                navigate(route)
             }
         }
         .onChange(of: phase) { _, current in if current == .active && !busy { refresh() } }
@@ -109,6 +127,20 @@ struct LibraryScreen: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .init("ReviewToday"))) { _ in
             if !busy { showingBrief = false; refresh() }
+        }
+    }
+
+    private func navigate(_ route: DidaRoute) {
+        if busy { pendingRoute = route; return }
+        switch route {
+        case .photos:
+            showingBrief = false
+            refresh()
+        case .today:
+            briefDay = Date()
+            showingBrief = true
+        case .open(let target):
+            openURL(target)
         }
     }
 
@@ -204,14 +236,27 @@ struct LibraryScreen: View {
     private func connect() {
         start {
             user = try await GoogleDrive.login()
-            if showingBrief, let user { text = try await GoogleDrive(user: user).brief(day: Today.key(briefDay)) }
+            if showingBrief, let user { try await loadBrief(user) }
+        }
+    }
+
+    private func loadBrief(_ user: GIDGoogleUser) async throws {
+        let day = Today.key(briefDay)
+        let raw = try await GoogleDrive(user: user).brief(day: day)
+        guard let brief = DailyBrief.parse(Data(raw.utf8)), brief.day == day else {
+            text = raw
+            return
+        }
+        text = ([brief.summary] + brief.items.map { $0.title }).joined(separator: "\n")
+        if day == Today.key(Date()), (try? BriefCache.save(brief)) != nil {
+            WidgetCenter.shared.reloadTimelines(ofKind: BriefCache.widgetKind)
         }
     }
 
     private func readBrief() {
-        guard let user else { return }
+        guard !busy, let user else { return }
         text = ""
-        start { text = try await GoogleDrive(user: user).brief(day: Today.key(briefDay)) }
+        start { try await loadBrief(user) }
     }
 
     private func sendPhotos() {

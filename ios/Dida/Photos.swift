@@ -4,10 +4,7 @@ import SwiftUI
 import UserNotifications
 
 enum Today {
-    static func key(_ date: Date) -> String {
-        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
-    }
+    static func key(_ date: Date) -> String { DailyBrief.key(date) }
 
     static var allowed: Bool {
         [.limited, .authorized].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite))
