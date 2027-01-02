@@ -14,10 +14,20 @@ import UserNotifications
     var day = Date()
     var brief: DailyBrief?
     var markdown = ""
+    var loading = false
+    var activity: [String: Int] = [:]
+
+    // Where the open day's brief lives in Drive, once Drive has confirmed it.
+    struct Place { let folder: String?; let shared: Bool }
+    var place: Place?
+
+    static let span = 60
+    private var recent: [String: DailyBrief] = [:]
+    private var reading: Task<Void, Never>?
 
     var linked: Bool {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-DidaConnected") { return true }
+        if Sample.connected { return true }
         #endif
         return user != nil
     }
@@ -64,45 +74,85 @@ import UserNotifications
     }
 
     func connect(readingBrief: Bool) async {
-        await perform { [self] in
-            user = try await GoogleDrive.login()
-            if readingBrief { try await load() }
-        }
+        await perform { [self] in user = try await GoogleDrive.login() }
+        guard user != nil else { return }
+        if readingBrief { await showBrief() }
+        await countDays()
     }
 
     func disconnect() {
         GIDSignIn.sharedInstance.signOut()
         BriefCache.clear()
+        Previews.shared.clear()
+        reading?.cancel()
         user = nil
         brief = nil
         markdown = ""
         status = ""
+        place = nil
+        recent = [:]
+        activity = [:]
     }
 
-    // The cached brief appears at once. Drive then replaces it if it changed.
+    // What is already on the phone appears at once. Drive then replaces it if it
+    // changed. Choosing another day drops the read for the last one.
     func showBrief() async {
+        reading?.cancel()
         let key = Today.key(day)
         let cached = BriefCache.load()
-        brief = cached?.day == key ? cached : nil
+        brief = recent[key] ?? (cached?.day == key ? cached : nil)
         markdown = ""
-        guard user != nil else { return }
-        await perform { [self] in try await load() }
+        place = nil
+        #if DEBUG
+        if Sample.on, brief == nil { brief = Sample.brief(key) }
+        if Sample.connected, brief != nil { place = Place(folder: nil, shared: true) }
+        #endif
+        note(key)
+        guard let user else { return }
+        status = ""
+        loading = true
+        let task = Task { await load(key, from: GoogleDrive(user: user)) }
+        reading = task
+        await task.value
+        if reading == task { loading = false }
     }
 
-    private func load() async throws {
-        guard let user else { return }
-        let key = Today.key(day)
-        guard let data = try await GoogleDrive(user: user).brief(day: key) else {
-            brief = nil
-            return
+    private func load(_ key: String, from drive: GoogleDrive) async {
+        do {
+            let file = try await drive.brief(day: key)
+            guard !Task.isCancelled, Today.key(day) == key else { return }
+            guard let file else {
+                brief = nil
+                recent[key] = nil
+                return
+            }
+            place = Place(folder: file.folder, shared: file.shared)
+            guard let found = DailyBrief.parse(file.data), found.day == key else {
+                brief = nil
+                markdown = String(decoding: file.data, as: UTF8.self)
+                return
+            }
+            brief = found
+            recent[key] = found
+            note(key)
+            if key == Today.key(Date()) { BriefCache.publish(found) }
+        } catch {
+            if !Task.isCancelled, Today.key(day) == key { status = error.localizedDescription }
         }
-        guard let found = DailyBrief.parse(data), found.day == key else {
-            brief = nil
-            markdown = String(decoding: data, as: UTF8.self)
-            return
-        }
-        brief = found
-        if key == Today.key(Date()) { BriefCache.publish(found) }
+    }
+
+    private func note(_ key: String) {
+        if let brief, activity[key] ?? 0 < brief.items.count { activity[key] = brief.items.count }
+    }
+
+    func countDays() async {
+        #if DEBUG
+        if Sample.on { activity = Sample.activity }
+        #endif
+        guard let user, let start = Calendar.current.date(byAdding: .day, value: -Self.span, to: Date()),
+              let found = try? await GoogleDrive(user: user).activity(since: start) else { return }
+        activity = found
+        note(Today.key(day))
     }
 
     func send() async {

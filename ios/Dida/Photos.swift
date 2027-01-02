@@ -61,17 +61,18 @@ struct DidaShortcuts: AppShortcutsProvider {
 struct Tile: View {
     let asset: PHAsset
     let included: Bool
+    var shape: CGFloat = 1
     @State private var thumbnail: UIImage?
     @State private var request: PHImageRequestID?
 
     var body: some View {
-        Color.tile.aspectRatio(1, contentMode: .fit)
+        Color.well.aspectRatio(shape, contentMode: .fit)
             .overlay {
                 if let image = thumbnail {
                     Image(uiImage: image).resizable().scaledToFill().opacity(included ? 1 : 0.32)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .card()
             .overlay(alignment: .bottomTrailing) {
                 Image(systemName: "checkmark").font(.footnote.weight(.semibold))
                     .opacity(included ? 1 : 0)

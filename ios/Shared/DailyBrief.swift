@@ -58,16 +58,20 @@ struct DailyBrief: Codable {
         return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
     }
 
+    static func date(_ raw: String) -> Date? {
+        let timestamp = ISO8601DateFormatter()
+        if raw.contains(".") { timestamp.formatOptions.insert(.withFractionalSeconds) }
+        return timestamp.date(from: raw)
+    }
+
     static func parse(_ data: Data) -> DailyBrief? {
         guard let value = try? JSONDecoder().decode(Self.self, from: data) else { return nil }
         let date = DateFormatter()
         date.locale = Locale(identifier: "en_US_POSIX")
         date.calendar = Calendar(identifier: .gregorian)
         date.dateFormat = "yyyy-MM-dd"
-        let timestamp = ISO8601DateFormatter()
-        if value.updatedAt.contains(".") { timestamp.formatOptions.insert(.withFractionalSeconds) }
         guard let day = date.date(from: value.day), date.string(from: day) == value.day,
-              timestamp.date(from: value.updatedAt) != nil else { return nil }
+              self.date(value.updatedAt) != nil else { return nil }
         var seen = Set<String>()
         for item in value.items {
             guard [item.id, item.title, item.kind, item.platformLabel].allSatisfy({
@@ -120,7 +124,7 @@ extension DailyBrief {
         DailyBrief(day: key(Date()), updatedAt: ISO8601DateFormatter().string(from: Date()),
                    summary: "1 photo, 1 file, 1 link", counts: ["photos": 1, "files": 1, "links": 1], items: [
             .init(id: "sample-1", title: "How squirrels store acorns", kind: "local", excerpt: "Scatter hoarding, explained",
-                  platformLabel: "example.org", launchUrl: "https://example.org/"),
+                  platformLabel: "en.wikipedia.org", launchUrl: "https://en.wikipedia.org/wiki/Hoarding_(animal_behavior)"),
             .init(id: "sample-2", title: "Meetup agenda.pdf", kind: "drive", excerpt: "",
                   platformLabel: "Google Drive", launchUrl: "https://drive.google.com/open?id=sample"),
             .init(id: "sample-3", title: "Muir Woods.heic", kind: "drive", excerpt: "",

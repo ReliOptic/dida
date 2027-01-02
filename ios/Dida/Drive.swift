@@ -50,9 +50,9 @@ struct GoogleDrive {
         return (data, result)
     }
 
-    private func find(_ filter: String) async throws -> [Object] {
+    private func find(_ filter: String, fields: String = "id,sha256Checksum,size") async throws -> [Object] {
         var query = ["q": "trashed = false and " + filter, "spaces": "drive",
-                     "fields": "nextPageToken,files(id,sha256Checksum,size)", "pageSize": "1000"]
+                     "fields": "nextPageToken,files(\(fields))", "pageSize": "1000"]
         var rows: [Object] = []
         repeat {
             let (data, _) = try await request(files, query: query)
@@ -124,14 +124,57 @@ struct GoogleDrive {
     }
 
     // daily-brief.json first. Older Mac versions only stored Markdown.
-    func brief(day: String) async throws -> Data? {
+    func brief(day: String) async throws -> (data: Data, folder: String?, shared: Bool)? {
         for role in ["briefData", "brief"] {
-            let found = try await find("properties has { key='didaRole' and value='\(role)' } and properties has { key='didaDay' and value='\(day)' }")
+            let found = try await find("properties has { key='didaRole' and value='\(role)' } and properties has { key='didaDay' and value='\(day)' }", fields: "id,parents")
             if let id = found.first?["id"] as? String {
-                return try await request(files + "/" + id, query: ["alt": "media"]).0
+                let data = try await request(files + "/" + id, query: ["alt": "media"]).0
+                return (data, (found[0]["parents"] as? [String])?.first, role == "briefData")
             }
         }
         return nil
+    }
+
+    // How many items each day holds, for the dots under the dates.
+    func activity(since day: Date) async throws -> [String: Int] {
+        let start = ISO8601DateFormatter().string(from: day)
+        let found = try await find("properties has { key='didaRole' and value='item' } and createdTime > '\(start)'",
+                                   fields: "id,properties")
+        var days: [String: Set<String>] = [:]
+        for file in found {
+            guard let values = file["properties"] as? [String: String], let key = values["didaDay"] else { continue }
+            days[key, default: []].insert(values["didaKey"] ?? file["id"] as? String ?? "")
+        }
+        return days.mapValues(\.count)
+    }
+
+    // PDFs come down once for their first page and page count. Everything else
+    // uses the picture Drive already made, or the photo itself.
+    func preview(_ id: String) async throws -> Preview? {
+        let (data, _) = try await request(files + "/" + id, query: ["fields": "mimeType,size,thumbnailLink"])
+        guard let file = try JSONSerialization.jsonObject(with: data) as? Object, let type = file["mimeType"] as? String else { return nil }
+        let small = (Int(file["size"] as? String ?? "") ?? .max) <= 25_000_000
+        if type == "application/pdf", small {
+            let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+            defer { try? FileManager.default.removeItem(at: local) }
+            try await request(files + "/" + id, query: ["alt": "media"]).0.write(to: local)
+            return await Previews.document(local, pdf: true)
+        }
+        if let link = file["thumbnailLink"] as? String, let image = try? await thumbnail(link) { return Preview(image: image) }
+        guard type.hasPrefix("image/"), small,
+              let image = UIImage(data: try await request(files + "/" + id, query: ["alt": "media"]).0) else { return nil }
+        return Preview(image: await image.byPreparingThumbnail(ofSize: Previews.fitted(image.size)))
+    }
+
+    private func thumbnail(_ link: String) async throws -> UIImage? {
+        let large = link.replacingOccurrences(of: "=s[0-9]+$", with: "=s1200", options: .regularExpression)
+        // The sign-in token only ever goes to Google.
+        guard let url = URL(string: large), url.scheme == "https", url.host?.hasSuffix(".googleusercontent.com") == true else { return nil }
+        var req = URLRequest(url: url)
+        req.setValue("Bearer " + (try await user.refreshTokensIfNeeded()).accessToken.tokenString, forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return UIImage(data: data)
     }
 
     static func handle(_ url: URL) { _ = GIDSignIn.sharedInstance.handle(url) }

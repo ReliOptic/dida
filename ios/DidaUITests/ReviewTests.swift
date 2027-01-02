@@ -31,13 +31,13 @@ final class ReviewTests: XCTestCase {
         app.buttons["Select all"].tap()
         XCTAssertTrue(clear.waitForExistence(timeout: 40))
         app.buttons["Brief"].firstMatch.tap()
-        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 40))
+        XCTAssertTrue(app.descendants(matching: .any)["days"].firstMatch.waitForExistence(timeout: 40))
         capture("Brief empty")
         // app.open relaunches Dida, like a widget tap after iOS has closed it.
         app.open(DidaRoute.photosURL)
         XCTAssertTrue(clear.waitForExistence(timeout: 40))
         app.open(DidaRoute.briefURL)
-        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 40), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["days"].firstMatch.waitForExistence(timeout: 40), app.debugDescription)
     }
 
     // The same five states before and after a redesign: both tabs in light and
@@ -75,6 +75,23 @@ final class ReviewTests: XCTestCase {
             capture("Review Connected \(look)\(forced)")
         }
         appearance("light")
+
+        // Yesterday has its own brief. A day without one offers a way forward.
+        func day(_ back: Int) -> XCUIElement {
+            app.buttons["day-" + DailyBrief.key(Calendar.current.date(byAdding: .day, value: -back, to: Date())!)]
+        }
+        day(1).tap()
+        XCTAssertTrue(sample(in: app).waitForNonExistence(timeout: 20))
+        XCTAssertTrue(day(1).isSelected)
+        sleep(3)
+        capture("Review Yesterday")
+        day(2).tap()
+        XCTAssertTrue(app.buttons["Back to today"].waitForExistence(timeout: 20))
+        sleep(2)
+        capture("Review Empty day")
+        app.buttons["Dida"].firstMatch.tap()
+        app.buttons["Back to today"].tap()
+        XCTAssertTrue(sample(in: app).waitForExistence(timeout: 20))
     }
 
     private func sample(in app: XCUIApplication) -> XCUIElement {
@@ -101,7 +118,7 @@ final class ReviewTests: XCTestCase {
         XCTAssertTrue(widget.waitForExistence(timeout: 40), home.debugDescription)
         both("Widget")
         home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Brief'")).firstMatch.tap()
-        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 40), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["days"].firstMatch.waitForExistence(timeout: 40), app.debugDescription)
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'How squirrels store acorns'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 40), app.debugDescription)
         both("Tap 1 brief")
