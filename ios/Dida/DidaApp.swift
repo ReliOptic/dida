@@ -86,8 +86,8 @@ enum Background {
         guard GIDSignIn.sharedInstance.hasPreviousSignIn(),
               let user = try? await GIDSignIn.sharedInstance.restorePreviousSignIn() else { return }
         let day = Today.key(Date())
-        guard let data = try? await GoogleDrive(user: user).brief(day: day),
-              let brief = DailyBrief.parse(data), brief.day == day else { return }
+        guard let file = try? await GoogleDrive(user: user).brief(day: day),
+              let brief = DailyBrief.parse(file.data), brief.day == day else { return }
         BriefCache.publish(brief)
     }
 }
