@@ -8,7 +8,7 @@ const groups={
   Design:'psd ai fig sketch blend indt indd',
   Archives:'zip tar gz 7z rar bz2'
 }
-// Folder names written by versions before 0.7. Existing archives keep theirs.
+// Folder names written by versions up to 0.6 beta 6. Existing archives keep theirs.
 const earlier={Images:'이미지',Documents:'문서',Presentations:'프레젠테이션',Spreadsheets:'스프레드시트',
   Videos:'동영상',Audio:'오디오',Design:'디자인',Archives:'압축파일',Other:'기타'}
 function folderFor(items,parent,type){

@@ -1,113 +1,113 @@
-# Dida 0.6 베타 연결 안내
+# Setting up Dida
 
-Dida는 Mac에서 받은 파일과 링크, iPhone에서 고른 사진을 날짜별로 모읍니다. Mac이 만드는 `브리프.md`를 두 기기에서 함께 읽을 수 있습니다.
-
-[Mac용 베타와 iPhone 프로젝트](https://github.com/ReliOptic/dida/releases/tag/v0.6.0-beta.6) · [제품 방향](https://github.com/ReliOptic/dida/blob/main/docs/ROADMAP.md)
+Dida files what you drop on your Mac and the photos you pick on your iPhone by date. Both read the same daily brief.
 
 ## Mac
 
-macOS 12 이상에서 칩에 맞는 ZIP을 풀고 Dida를 응용 프로그램으로 옮깁니다. 베타는 임시 서명 빌드이며 Apple 공증을 받지 않았습니다. 파일 출처와 체크섬을 확인하세요.
+Unzip the build for your chip and move Dida to Applications. macOS 12 or later. Betas are ad hoc signed and not notarized, so check where the file came from and its checksum.
 
-파일이나 링크를 다람쥐에게 끌어다 놓습니다. 보관함이 열려 있을 때는 안내 문구나 파일 목록 위에 놓아도 됩니다. 클릭하면 보관함, 우클릭하거나 ⌘와 쉼표를 함께 누르면 설정이 열립니다.
+Drop files or links on the squirrel, or on the board while it is open. Click the squirrel for the board. Right-click it, or press ⌘, for settings.
 
-| 하려는 일 | 여는 곳 |
+| To | Go to |
 | --- | --- |
-| 파일 추가, 새 폴더, 링크 추가, Finder 열기 | 보관함에서 해당 작업을 바로 누릅니다. |
-| 현재 폴더의 사본을 종류별로 이동 | 보관함 → **자동 정리**. 누르면 즉시 정리합니다. 대상이 없으면 새 파일 정리 설정을 엽니다. |
-| Mac 폴더 선택, Google Drive 연결 | 설정 → **저장 및 정리**. 데스크톱용 Drive 폴더는 **폴더에 저장**으로 선택하면 로컬 복사까지만 확인합니다. |
-| 새 파일을 현재 폴더에 두기, 종류별 분류, 날짜별 보관 | 설정 → **저장 및 정리 → 새 파일 정리** |
-| 수집할 곳 추가와 관리 | 보관함 또는 설정 → **자동 수집** |
-| 날짜별 자료 열기, ↗로 원본 보기 | 보관함 → **데일리 브리프** |
-| 매일 저장할 시각과 알림 변경 | 설정 → **브리프 예약**. 기본값은 현지 시각 22시입니다. |
-| 다람쥐와 메뉴판의 크기, 투명도 | 설정 → **크기와 투명도** |
-| 움직임 빈도, 저장 효과음, 마우스 따라보기, 동작 미리보기 | 설정 → **캐릭터** |
+| Add files, a link or a folder | **+** on the board |
+| Open the archive in Finder | **···** → **Show in Finder** |
+| Sort the open folder by type | **Tidy**, shown when something can be sorted. It sorts at once. |
+| Open a day | The large number for today, or a bar for one of the last seven days |
+| Connect Google Drive or choose a folder | The bottom row of the board, or **Settings → Storage** |
+| Choose how new items are filed | **Settings → Storage → File new items** |
+| Collect from folders and services | **···** → **Auto-collect** |
+| Change when the brief is saved | **Settings → Daily brief**. 10 PM local time by default. |
+| Resize or fade the squirrel and the board | **Settings → Size and opacity** |
+| Change movement and sound | **Settings → Character** |
 
-다람쥐는 0.65~1.50배, 메뉴판은 0.80~1.25배까지 조절할 수 있습니다. 투명도는 각각 25~100%이며 100%는 원래 재질 그대로 보입니다. 변경 즉시 반영되고 다시 실행해도 유지됩니다. **기본값으로 되돌리기**는 이 네 값만 초기화합니다.
+Filing by date uses the day a photo was taken, and the day you added everything else. The same contents are kept once. Google Drive and Auto-collect always file by date.
 
-전원 아이콘은 앱을 종료합니다. 수집과 예약을 유지하려면 ×로 창만 닫으세요. macOS 26 이상에서는 보관함 크기에 맞춰 Liquid Glass를 사용하고, 이전 버전에서는 시스템 반투명 효과를 사용합니다. 다람쥐 주변은 투명하게 유지됩니다. 밝은 모드, 다크 모드, 투명도 줄이기와 동작 줄이기 설정을 따릅니다.
+Dida collects and writes briefs while it is running. Days missed during sleep are caught up the next time. A day with nothing new has no brief. **Close** hides the board and keeps Dida working. **Quit Dida** stops it.
 
-새 파일 정리 방식은 직접 건넨 자료에 적용됩니다. 날짜별 보관은 사진의 촬영일을 사용하고, 촬영일이 없는 사진과 다른 자료에는 수집일을 사용합니다. 같은 내용은 한 번만 보관합니다. Google Drive 직접 연결과 자동 수집에는 날짜별 보관이 적용됩니다.
+Archives made by earlier versions keep their Korean folder names. Sorting by type keeps using those folders. Dated filing creates `Photos`, `Files` and `Notes and links` beside them.
 
-Mac 앱이 실행되는 동안에만 자동 수집과 브리프 생성이 동작합니다. 잠자기나 종료로 놓친 날짜는 다음 실행 때 확인합니다. 새 자료가 없는 날은 파일을 만들지 않습니다. 브리프는 종류별 개수, 파일 이름, 출처, 링크를 담은 목록입니다.
+## Auto-collect
 
-## 디다가 직접 찾아오는 자료
+1. Open **···** → **Auto-collect** and choose **Mac folder**, then the kind of item to collect.
+2. Choose the folder. Dida takes items added or changed from then on. You can include subfolders and existing items.
+3. Dida looks once a minute and copies a file after its size and dates have stayed the same twice in a row, up to three files at a time. **Check now** looks at once.
+4. Open a source to pause or disconnect it. Your saved copies stay.
 
-1. 보관함에서 **자동 수집**을 엽니다. 이미 연결한 곳이 있으면 **수집할 곳 추가**를 누릅니다. **Mac 폴더**에서 사진과 문서, 사진과 이미지, 스크린샷, 문서·표·발표 자료, PDF 중 원하는 종류를 고릅니다.
-2. **살펴볼 폴더 선택**으로 데스크탑, 다운로드 또는 작업 폴더를 지정합니다. 기본값은 선택한 폴더 바로 아래에서 연결 이후 생기거나 바뀐 파일입니다. 원하면 하위 폴더와 기존 파일도 포함할 수 있습니다.
-3. 디다가 1분마다 확인합니다. 새 파일의 크기와 수정 정보가 두 번 연속 같으면 날짜 폴더에 복사합니다. 여러 폴더를 번갈아 보며 한 번에 합계 3개까지 가져옵니다. 즉시 확인하려면 **지금 수집**을 누르세요.
-4. 수집 목록에서 폴더나 서비스 이름을 눌러 자동 수집을 잠시 멈출 수 있습니다. 재개하면 멈춰 있던 동안의 변경분도 살펴봅니다. **연결 해제**를 누르면 연결과 대기 목록을 지우고 보관한 사본은 남깁니다. Mac 로그인 시 자동 실행은 설정 첫 화면에서 선택합니다.
+Originals are never moved or deleted. Hidden files, symbolic links, unsupported types and the archive itself are skipped. The arrow in the daily brief shows the original in Finder.
 
-Dida가 실행 중일 때 현재 보관함에 연결된 곳만 읽습니다. 보관함을 전환하면 이전 연결은 기다립니다. 원본 파일을 옮기거나 삭제하지 않습니다. 숨김 파일, 심볼릭 링크, 지원하지 않는 확장자와 보관함 자체는 제외합니다. 스크린샷은 macOS의 한국어·영어 기본 파일 이름으로 구분합니다. 자동 수집 파일은 날짜별로 보관하고 같은 내용을 다시 복사하지 않습니다. **데일리 브리프**의 ↗로 연결된 Mac 폴더의 원본을 Finder에서 찾을 수 있습니다.
+## Google Drive
 
-## Google Drive 직접 연결
+1. Press **Connect Drive** on the board and choose your account in the browser. Press again while waiting to cancel.
+2. Everything you drop after that uploads by itself. Your earlier local archive stays where it is.
+3. The bottom row shows **Synced**, or how many items are waiting.
 
-1. 보관함에서 **Google Drive**를 누릅니다. 기본 브라우저에서 계정을 고르면 연결이 끝납니다. 기다리는 동안 다시 누르면 취소합니다.
-2. 기존 로컬 보관함은 그대로 남습니다. 연결한 뒤 놓은 자료는 자동으로 전송합니다.
-3. 사진이나 PDF 한 개를 놓고 **Drive 확인**이 표시되는지 확인합니다. **Drive 폴더 열기**에서 해당 일자의 파일을 열 수 있습니다. 업로드를 중단했다면 **다시 동기화**를 누릅니다.
+Dida uses the `drive.file` scope, so it can only reach files it made. An upload counts once Drive confirms its size and SHA-256. Tokens are protected by Electron safeStorage and the macOS keychain. **Settings → Storage → Account → Disconnect this device** removes them and leaves your files alone. You can also revoke access in your [Google account](https://myaccount.google.com/connections).
 
-Dida는 `drive.file` 범위로 자신이 만든 파일에 접근합니다. Mac은 계정별 로컬 사본을 유지하며 Drive에서 크기와 SHA-256이 확인된 뒤 전송을 완료합니다. 확인되지 않은 파일은 브리프에서 제외합니다. Mac의 토큰은 Electron safeStorage와 macOS 키체인으로 보호합니다. **계정 관리 → 이 기기에서 연결 해제**는 로컬 인증 정보를 제거합니다. Drive 파일이나 로컬 사본은 지우지 않습니다. 구글의 접근 권한은 [계정 연결 관리](https://myaccount.google.com/connections)에서 취소할 수 있습니다.
+## Ask Dida
 
-### 빌드에 Google 연결 정보 넣기
+Press the bubble under the squirrel, or ⌘/. A link on its own is saved. Press the send button again to stop.
 
-클라이언트 ID는 공개 식별자라 소스에 있습니다. Google은 데스크톱 앱에도 `client_secret`을 요구하므로 빌드할 때만 주입합니다. `dist/`와 `*oauth*.json`은 Git에서 제외됩니다. 이 값을 저장소에 올리지 마세요.
+Choose who answers in **Settings → Agent**. Dida finds tools you already have, and can install one and open its sign-in.
 
-```bash
-DIDA_GOOGLE_OAUTH="$HOME/Downloads/Dida-Mac-oauth.json" npm run mac
-```
-
-릴리스 워크플로는 저장소 Actions secret `DIDA_GOOGLE_CLIENT_SECRET`을 사용합니다. 값이 없는 빌드에서는 Google 연결만 꺼집니다.
-
-## 에이전트와 한 줄 프롬프트
-
-다람쥐 아래 말풍선(⌘/)에 물어보면 연결한 에이전트가 답하고 결과만 보여 줍니다. 링크만 붙여 넣으면 보관합니다. 기다리는 동안 보내기 버튼으로 멈출 수 있습니다.
-
-**디다 설정 → 에이전트**에서 고릅니다. 설치된 도구와 로그인 상태를 찾아 표시하고, 없으면 한 번에 설치와 브라우저 로그인까지 진행합니다.
-
-| 프리셋 | 연결 |
+| Agent | Needs |
 | --- | --- |
-| Dida 기본 | 설치와 계정 없이 보관함을 찾습니다. 공유 작품을 연결하면 MCP로 함께 찾습니다. |
-| Claude · ChatGPT · Grok | 제작사의 공식 설치 프로그램과 본인 계정 |
-| Gemini | npm 공식 패키지를 해시로 확인해 Dida 안에서 실행 |
+| Dida | Nothing. Searches your archive, and shared works if you add them over MCP. |
+| Claude, ChatGPT, Grok | The maker's own installer and your account |
+| Gemini | The official npm package, checked by hash and run inside Dida, and your account |
 
-- **보관한 자료 읽기**와 **웹 검색**은 각각 켜고 끕니다. 에이전트에 쓰기와 명령 승인 권한은 주지 않습니다. 단, ChatGPT 도구는 읽기를 켜면 읽기 전용 샌드박스에서 보관함 밖의 파일도 읽을 수 있습니다.
-- **만든 파일 보관**을 켜면 에이전트가 돌려준 텍스트 파일을 Dida가 직접 저장하고 Drive로 보냅니다.
-- 켜진 권한 안의 자료와 질문은 고른 서비스로 전달됩니다. 질문과 답은 기록하지 않습니다. 요청은 한 번에 하나씩 실행하고 끝나면 프로세스를 닫습니다.
+- **Read my archive** and **Search the web** are separate switches. Agents cannot write files or approve commands. With reading on, the ChatGPT tool can also read files outside the archive, in a read-only sandbox.
+- With **Keep files it makes** on, Dida itself files the text an agent returns.
+- Your question, and whatever the switches allow, goes to the service you chose. Dida keeps no record of questions or answers.
 
-## iPhone 사진과 단축어
+## iPhone
 
-iOS 17 이상에서 실행하며 Xcode 26 이상으로 빌드합니다. iOS 26부터 시스템 Liquid Glass를 사용합니다. 제공 파일은 Xcode 프로젝트입니다.
+iOS 17 or later. From iOS 26 the app uses the system's Liquid Glass. It ships as an Xcode project and builds with Xcode 26 or later.
 
-1. iOS 클라이언트 ID는 `ios/Config.xcconfig`에 들어 있습니다. 번들 ID는 `com.relioptic.dida.ios`입니다.
-2. 번들 ID를 바꿔 쓸 때만 같은 Google Cloud 프로젝트에 iOS 클라이언트를 만들고 `ios/Config.xcconfig` 옆 `Local.xcconfig`에 입력합니다. iOS 클라이언트 ID에서 `.apps.googleusercontent.com`을 뺀 앞부분만 씁니다.
+1. Open `ios/Dida.xcodeproj`, choose your team under Signing & Capabilities, and run it on your phone. Only if you change the bundle ID, create an iOS client in the same Google Cloud project and put the part before `.apps.googleusercontent.com` in `ios/Local.xcconfig`:
 
    ```xcconfig
    DIDA_CLIENT = 1234567890-example
    ```
 
-3. `Dida.xcodeproj`를 열고 Signing & Capabilities에서 본인의 팀을 선택해 기기에 빌드합니다. 사진 접근 권한을 허용하고 우측 메뉴에서 Mac과 **같은 계정**으로 로그인합니다.
-4. **오늘 사진**에서 제외할 사진의 체크를 풀고 보관을 누릅니다. 접근이 허용된 오늘 사진만 보입니다. 원본 사진 파일을 복사하며 편집본과 Live Photo의 동영상은 포함하지 않습니다. 원본의 위치 정보가 포함될 수 있습니다.
-5. **단축어 알림 허용**을 누릅니다. Apple 단축어 앱의 **자동화 → 시간 → 매일**에서 원하는 시각과 **즉시 실행**을 선택하고 Dida의 **오늘 사진 확인**을 추가합니다. 사진이 있으면 알림을 보냅니다. 최종 저장은 사용자가 선택합니다.
-6. 홈 화면에 **Dida** 위젯을 추가합니다. 한 번 누르면 오늘 브리프, 항목을 누르면 원본이 열립니다.
+2. Allow photo access and connect the same Google account as on your Mac.
+3. In **Photos**, clear the ones you don't want and save the rest. Dida copies the original image, which can include its location. Edits and Live Photo video are not included.
+4. For a daily reminder, allow notifications in the menu, then add **Check today's photos** to a time-based automation in Shortcuts.
+5. Add the **Dida** widget. Tap it for today's brief, or tap an item to open the original.
 
-## Obsidian · Notion · Slack
+## Obsidian, Notion and Slack
 
-링크 한 건은 토큰 없이 다람쥐에 놓거나 **보관함 → 링크 추가**에 붙여 넣습니다. 주소와 메모를 Markdown으로 보관합니다. 본문을 주기적으로 복사하려면 Mac에서 **보관함 → 자동 수집**을 엽니다.
+Drop a single link on Dida without a token to keep its address and a note. To copy the contents regularly, use **Auto-collect**. These are checked every 15 minutes.
 
-| 대상 | 수집 범위와 권한 |
+| Source | What it copies and needs |
 | --- | --- |
-| Obsidian | 선택한 폴더와 하위 폴더의 Markdown 파일. 숨김 경로, 심볼릭 링크, Dida 보관함과 겹치는 경로는 제외합니다. |
-| Notion | [내부 연결](https://www.notion.so/my-integrations)에 콘텐츠 읽기 권한을 주고 해당 페이지에 연결을 추가합니다. 페이지 URL과 토큰을 입력합니다. [Markdown API](https://developers.notion.com/reference/retrieve-page-markdown)가 돌려주는 한 페이지를 저장합니다. 하위 페이지는 개별 연결합니다. |
-| Slack 메시지 | 메시지 링크와 읽기 토큰을 입력합니다. 채널 유형에 맞는 `channels:history`, `groups:history`, `im:history`, `mpim:history` 중 필요한 범위만 부여합니다. 채널 참여가 필요하며 스레드 답글은 사용자 토큰이 필요할 수 있습니다. |
-| Slack 채널 | **Slack · 채널 새 글**을 고르고 해당 채널의 메시지 링크를 입력합니다. 연결 시점 이후의 채널 본문과 첨부 링크만 보관합니다. 이전 대화, 일반 스레드 답글과 첨부 파일 본문은 가져오지 않습니다. |
+| Obsidian | Markdown in the folder you choose and below it |
+| Notion | One page shared with an [internal connection](https://www.notion.so/my-integrations) that can read content. Add subpages separately. |
+| Slack message | One message, with a token holding the matching scope: `channels:history`, `groups:history`, `im:history` or `mpim:history` |
+| Slack channel | Posts and attachment links from the moment you connect. Earlier posts, thread replies and attached files are not copied. |
 
-연결은 현재 보관함별로 동작합니다. 변경된 본문은 새 사본으로 저장합니다. 이 세 서비스의 기본 간격은 15분이며 **지금 수집**으로 갱신할 수 있습니다. **연결 해제**를 누르면 수집을 멈추고 해당 연결의 토큰을 지웁니다. 보관한 사본은 유지합니다. 원본 서비스의 접근 권한이 Drive 사본에 승계되지 않으므로 공개 가능한 범위를 확인하세요.
+Edited items are saved as new copies. Copies in Drive do not inherit the permissions of the service they came from.
 
-## 검증 범위
+## Build
 
-브라우저 HTML은 CSS로 반투명 효과를 표시하며 로컬 파일 및 링크 보관, 폴더 복사, 브리프 다운로드에 사용합니다. 인증·예약 처리는 Mac 앱에서 실행합니다.
+Node.js 24. The native glass module needs the Xcode command line tools and the macOS 26 SDK.
 
-자동 테스트 35개는 창 배치와 설정 범위, 파일 입출력, 브리프 재생성, 중복 제외, 재시도, OAuth 콜백과 서비스별 응답 처리를 검증합니다. 실제 로컬 콜백을 사용해 인증 후 브리프를 만들고, 앱 재시작 후 토큰을 갱신해 같은 브리프에 파일을 추가하는 흐름도 검사합니다. 에이전트 처리는 각 도구의 출력 형식을 흉내 낸 프로그램으로 권한, 취소, 시간 초과, 충돌 복구를 검사합니다. iPhone 시뮬레이터에서는 사진 권한 승인, 사진 선택과 해제, 홈 화면 위젯에서 브리프를 거쳐 원본까지 여는 흐름을 검사합니다. 외부 API 응답은 모의한 결과입니다. 실제 Google 계정 간 전송, Notion·Slack 인증, 실기기 사진 권한과 알림은 각 환경에서 확인해야 합니다.
+```bash
+npm ci
+```
 
-[macOS 15와 26의 AppKit 검사](https://github.com/ReliOptic/dida/actions/runs/53216910454)에서는 AppKit 뷰 종류, 위치와 크기, 불투명도, 말풍선 위치, 투명도 줄이기, 재실행과 초기화를 확인합니다. macOS 26에서는 패키징한 앱도 실행합니다. 1배와 2배 PNG는 Electron 렌더러 캡처입니다. 바탕화면이 유리를 통해 보이는 효과는 캡처에 포함되지 않습니다.
+```bash
+npm start
+```
 
-개발 환경은 Node.js 24 기준입니다. Mac의 네이티브 모듈을 빌드하려면 Xcode 명령줄 도구와 Node 헤더가 필요합니다. Liquid Glass 빌드에는 macOS 26 이상 SDK를 사용합니다. `npm ci`, `npm test`, `npm start` 순서로 실행할 수 있습니다. `npm run mac`은 두 아키텍처의 ZIP을 생성합니다. 빌드 후 `node scripts/portable.mjs`와 `node test/interface.mjs`를 실행하면 데스크톱 크기에서 화면 배치, 키보드 탐색, 기존 설정, 연결 상태별 표시를 검사합니다. 이 검사는 데스크톱 응답을 모의합니다. 브라우저와 Electron 통합 검사는 `npm run dev`가 실행되는 상태에서 `node test/daily.mjs`로 수행합니다. 닫힌 보관함에서 실제 1분 타이머를 두 번 기다리는 테스트는 `node test/autonomous.mjs`로 실행합니다.
+`npm run mac` makes a ZIP and a DMG for each chip. Google also requires a `client_secret` for desktop apps, so it is added only at build time. `dist/` and `*oauth*.json` are ignored by Git. Never commit this value. Builds without it work, with Google sign-in off.
+
+```bash
+DIDA_GOOGLE_OAUTH="$HOME/Downloads/Dida-Mac-oauth.json" npm run mac
+```
+
+The release workflow reads the Actions secret `DIDA_GOOGLE_CLIENT_SECRET`.
+
+## What is tested
+
+`npm test` covers filing, duplicates, retries, briefs, sign-in callbacks and agent permissions. Service responses and agent tools are simulated. CI runs the Mac app on macOS 15 and 26, and the iPhone app and widget in a simulator. Signing in to real Google, Notion and Slack accounts, and photos and notifications on a real iPhone, need checking by hand.

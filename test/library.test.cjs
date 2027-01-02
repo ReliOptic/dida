@@ -92,7 +92,7 @@ test('Signs group by file type, not just the first extension',()=>{
   assert.deepEqual(signs(files).map(x=>[x.label,x.count]),[['PDF',2],['Photo',2],['Audio',1]])
 })
 
-test('Archives from before 0.7 keep their Korean folders',async()=>{
+test('Archives from 0.6 beta 6 keep their Korean folders',async()=>{
   const {plan,destination}=await import('../app/files.js')
   const {briefFor,groupOf}=await import('../app/archive.js')
   const folder={name:'문서',parent:'',folder:true},file={name:'new.pdf',parent:'',folder:false}

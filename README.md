@@ -1,13 +1,21 @@
-# Dida · 디다
+# Dida
 
-**지정한 Mac 폴더에서 새 자료를 찾아 날짜별로 모으는 3D 다람쥐.** 디다 위에 파일과 링크를 직접 놓거나 자동 수집을 켜세요.
+**A 3D squirrel for your Mac that files what you hand it.** Drop a photo, a PDF or a link on Dida and it is saved by date, in your own Google Drive once you connect it.
 
-[Mac · Apple Silicon](https://github.com/ReliOptic/dida/releases/download/v0.6.0-beta.6/Dida-6-arm64.zip) · [Mac · Intel](https://github.com/ReliOptic/dida/releases/download/v0.6.0-beta.6/Dida-6-x64.zip) · [설치 없는 HTML](https://github.com/ReliOptic/dida/releases/download/v0.6.0-beta.6/Dida-6.html)
+<img src="docs/screens/board.png" alt="Dida beside its board: today's count, the last seven days and the archive, in light and dark">
 
-<img src="app/assets/dida.png" width="320" alt="도토리를 들고 있는 펠트 다람쥐 디다">
+- **Today at a glance.** What you saved today, the last seven days, and your archive.
+- **Collects for you.** Point Dida at a Mac folder, an Obsidian vault, a Notion page or a Slack channel.
+- **One brief a day.** Open it on your Mac or your iPhone, then go straight to the original.
+- **Ask Dida.** One line under the squirrel, answered from your archive or by Claude, ChatGPT, Gemini or Grok with your own account.
+- **Yours.** Files and briefs live on your Mac and in your own Drive. Dida can only reach the Drive files it made.
 
-**0.6 베타 6** · 디다에게 파일을 건네면 종류에 따라 다르게 반응합니다. 설정에서 다람쥐와 메뉴판의 크기와 투명도를 따로 조절할 수 있습니다.
+## Get it
 
-macOS 12 이상 · 임시 서명, Apple 공증 미적용 · Drive 직접 연결은 OAuth 설정 필요
+[Mac · Apple silicon](https://github.com/ReliOptic/dida/releases/download/v0.6.0-beta.6/Dida-6-arm64.zip) · [Mac · Intel](https://github.com/ReliOptic/dida/releases/download/v0.6.0-beta.6/Dida-6-x64.zip) · [In your browser](https://github.com/ReliOptic/dida/releases/download/v0.6.0-beta.6/Dida-6.html) · [iPhone, as an Xcode project](https://github.com/ReliOptic/dida/releases/download/v0.6.0-beta.6/Dida-6-iPhone.zip)
 
-[연결 안내](docs/SETUP.md) · [iPhone Xcode 프로젝트](https://github.com/ReliOptic/dida/releases/download/v0.6.0-beta.6/Dida-6-iPhone.zip) · [실행 화면](docs/ROADMAP.md#베타-실행-화면) · [제품 방향](docs/ROADMAP.md) · [정식 릴리스](https://github.com/ReliOptic/dida/releases/latest) · [3D 에셋](https://github.com/ReliOptic/dida/releases/download/v0.2.0/Dida-2-assets.zip)
+These links are 0.6 beta 6, which is in Korean. The English version and the board shown above come with the next beta. To try them now, [build from source](docs/SETUP.md#build).
+
+Needs macOS 12 or later. Betas are ad hoc signed and not notarized by Apple.
+
+[Setup](docs/SETUP.md) · [Roadmap](docs/ROADMAP.md) · [How Mac and iPhone share files](docs/DRIVE.md) · [3D assets](https://github.com/ReliOptic/dida/releases/download/v0.2.0/Dida-2-assets.zip)

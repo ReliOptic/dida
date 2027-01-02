@@ -11,7 +11,7 @@ export function validDay(day){
   return Number.isFinite(+d)&&d.toISOString().startsWith(day)
 }
 
-// Records saved before 0.7 carry the earlier names.
+// Records saved up to 0.6 beta 6 carry the earlier names.
 const earlier={'사진':'Photos','파일':'Files','노트와 링크':'Notes and links'}
 export const groupOf=x=>earlier[x.group]||x.group||fileGroup(x.name,x.source)
 export function fileGroup(name,source){
