@@ -1,3 +1,4 @@
+import {press} from './menu.mjs'
 import {layout,petBase,headroom,panelBase} from '../app/layout.js'
 import {chromium} from 'playwright'
 import {resolve} from 'node:path'
@@ -15,10 +16,10 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   page.setDefaultTimeout(5000)
   await page.addInitScript(position=>{
-    const status={id:'library',label:'이 Mac',items:[],sources:[],options:{at:'22:00',notify:true,daily:false}}
+    const status={id:'library',label:'This Mac',items:[],sources:[],options:{at:'22:00',notify:true,daily:false}}
     localStorage.setItem('dida-preferences',JSON.stringify({frequency:'often',auto:true,track:false}))
     let login=false
-    const agents={id:'dida',read:true,web:false,files:true,presets:[['dida','Dida 기본','signed-out'],['claude','Claude','ready'],
+    const agents={id:'dida',read:true,web:false,files:true,presets:[['dida','Dida','signed-out'],['claude','Claude','ready'],
       ['codex','ChatGPT','signed-out'],['gemini','Gemini','missing'],['grok','Grok','missing']].map(([id,name,state])=>({id,name,state,busy:false}))}
     const wait=key=>new Promise(resolve=>{window[key]=resolve})
     window.mac={
@@ -48,7 +49,7 @@ try{
     route.fulfill({path:resolve('release/Dida-6.html'),contentType:'text/html'}):route.abort())
   await page.goto('http://localhost/dida')
   const ready=()=>page.waitForSelector('#stage:not([data-busy])')
-  const click=async id=>{await page.click('#'+id);await ready()}
+  const click=async id=>{await press(page,id);await ready()}
   const refresh=patch=>page.evaluate(value=>window.refresh(value),patch)
   const escape=()=>page.keyboard.press('Escape')
   const check=async screen=>{
@@ -71,7 +72,7 @@ try{
     return parseFloat(style.strokeWidth)!==1.75||style.strokeLinecap!=='round'||style.strokeLinejoin!=='round'
   }).map(svg=>svg.getAttribute('class')))
   assert.deepEqual(invalid,[])
-  assert(await page.locator('#inbox').evaluate(el=>el.offsetHeight<=36))
+  assert.equal(await page.textContent('#todaySummary'),'Nothing yet')
   // Force an overlap in the hit test. The silhouette must win even if
   // Chromium dispatches dragover to the foreground inbox.
   const priority=await page.evaluate(()=>{
@@ -85,8 +86,19 @@ try{
     return flags
   })
   assert.deepEqual(priority,[true,false])
-  const shortcuts=['pick','folder','oneLink','reveal','sort','quickDrive','quickSources','settings','quit','close']
-  for(const action of shortcuts)assert(await page.isVisible('#'+action),action+' should be directly reachable')
+  for(const id of ['add','more','readBrief','week','quickDrive'])assert(await page.isVisible('#'+id),id+' should be on the board')
+  assert(await page.isHidden('#sort'))
+  for(const [opener,rows] of [['add',['pick','oneLink','folder']],['more',['reveal','quickSources','settings','close','quit']]]){
+    await page.click('#'+opener)
+    for(const id of rows)assert(await page.isVisible('#'+id),id+' should be one menu away')
+    await check('menu-'+opener)
+    await escape()
+    assert(await page.isHidden('#'+rows[0]))
+    assert(await page.isVisible('#home'))
+  }
+  await page.click('#week button:first-child')
+  assert(await page.isVisible('#brief'))
+  await escape()
   const baseline=await page.evaluate(()=>document.getElementById('squirrel').getBoundingClientRect().bottom-document.getElementById('box').getBoundingClientRect().bottom)
   assert(baseline>=0&&baseline<16)
   await page.waitForFunction(width=>window.frameSent?.[2]===width,panelBase)
@@ -101,13 +113,10 @@ try{
   await click('quickSources')
   assert(await page.isVisible('#sourceForm'))
   await escape()
-  await click('sort')
-  assert(await page.isVisible('#filing'))
-  await escape()
   await click('oneLink')
   assert(await page.isVisible('#url'))
   await escape()
-  assert(await page.locator('#oneLink').evaluate(el=>el===document.activeElement))
+  assert(await page.locator('#add').evaluate(el=>el===document.activeElement))
   await page.click('#heading')
   await page.emulateMedia({colorScheme:'dark'})
   await check('dark')
@@ -164,10 +173,10 @@ try{
   await escape()
   assert(await page.isVisible('#home'))
   await click('folder')
-  await page.fill('#name','입력 중')
-  const items=Array.from({length:18},(_,i)=>({name:'정리할 파일 '+i+'.pdf',parent:'',id:String(i),digest:'test',syncedDigest:'test'}))
+  await page.fill('#name','In progress')
+  const items=Array.from({length:18},(_,i)=>({name:'Field notes '+i+'.pdf',parent:'',id:String(i),digest:'test',syncedDigest:'test'}))
   await refresh({items})
-  assert.equal(await page.inputValue('#name'),'입력 중')
+  assert.equal(await page.inputValue('#name'),'In progress')
   await escape()
   await check('files')
   assert(await page.isVisible('#sort'))
@@ -181,12 +190,12 @@ try{
   await escape()
   await escape()
   await page.click('#promptToggle')
-  await page.fill('#promptText','회의 요약해줘')
+  await page.fill('#promptText','Summarize the meeting')
   await page.click('#promptSend')
-  assert.equal(await page.getAttribute('#promptSend','aria-label'),'멈추기')
+  assert.equal(await page.getAttribute('#promptSend','aria-label'),'Stop')
   assert(await page.isVisible('#home'))
-  await page.evaluate(()=>window.answer({text:'베타는 1월 20일에 공개하고, 아이콘 서명이 남아 있어요.\n담당은 디자인 팀이에요.',
-    links:[{url:'https://example.org/',title:'example.org'}],entries:[{id:'1',name:'회의 메모.txt'}],files:0}))
+  await page.evaluate(()=>window.answer({text:'The beta opens January 20. Icon signing is still open.\nThe design team owns it.',
+    links:[{url:'https://example.org/',title:'example.org'}],entries:[{id:'1',name:'Meeting notes.txt'}],files:0}))
   await page.waitForSelector('#answer:not([hidden])')
   assert.equal(await page.inputValue('#promptText'),'')
   assert.equal(await page.locator('#answerRows button').count(),2)
@@ -209,7 +218,7 @@ try{
   await click('reconnect')
   await page.waitForSelector('#reconnect:not(.waiting)')
   await escape()
-  await refresh({cloud:{...cloud,error:'전송이 중단되었어요.'}})
+  await refresh({cloud:{...cloud,error:'The upload stopped.'}})
   await escape()
   await escape()
   assert(await page.isHidden('#location'))

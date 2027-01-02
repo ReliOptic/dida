@@ -19,18 +19,18 @@ async function loopback(start,open,signal){
     }
     const code=url.searchParams.get('code')
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'})
-    res.end('<!doctype html><html lang="ko"><meta name="viewport" content="width=device-width"><title>Dida</title>'+
+    res.end('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Dida</title>'+
       '<body style="margin:0;height:100vh;display:grid;place-items:center;background:#b9c8b4;color:#17332b;font:500 24px -apple-system,sans-serif">'+
-      (code?'Dida에 연결했어요':'연결을 취소했어요'))
+      (code?'You’re connected':'Connection canceled'))
     if(code)finish(code)
-    else fail(Error('로그인을 취소했어요.'))
+    else fail(Error('Sign-in canceled.'))
   })
   await new Promise((resolve,reject)=>{
     server.once('error',reject)
     server.listen(0,'127.0.0.1',resolve)
   })
   const redirect_uri='http://127.0.0.1:'+server.address().port+'/callback'
-  const timeout=setTimeout(()=>fail(Error('로그인 시간이 지났어요. 다시 연결하세요.')),180000)
+  const timeout=setTimeout(()=>fail(Error('Sign-in timed out. Connect again.')),180000)
   const abort=()=>fail(new DOMException('Cancelled','AbortError'))
   signal?.addEventListener('abort',abort)
   if(signal?.aborted)abort()

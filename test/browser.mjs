@@ -1,3 +1,4 @@
+import {press} from './menu.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -10,7 +11,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   page.setDefaultTimeout(24000)
-  const click=sel=>page.locator(sel).click()
+  const click=sel=>press(page,sel)
   const snapshot=name=>page.screenshot({path:'test-results/'+name+'.png',omitBackground:true})
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('http://localhost:3000')
@@ -45,11 +46,11 @@ try{
   await page.waitForTimeout(740)
   await snapshot('files')
   await click('#sort')
-  await page.locator('.file').getByText('이미지').waitFor()
+  await page.locator('.file').getByText('Images').waitFor()
   await page.reload()
   await click('#squirrel')
   await page.getByText('초록 숲').click()
-  await page.locator('.file').getByText('문서').click()
+  await page.locator('.file').getByText('Documents').click()
   const wait=page.waitForEvent('download')
   await page.getByText('가을 (2).pdf').click()
   const download=await wait

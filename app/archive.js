@@ -1,4 +1,4 @@
-import {category,join} from './files.js'
+import {category,count,join} from './files.js'
 
 const pad=n=>String(n).padStart(2,'0')
 export function dayOf(date=new Date()){
@@ -11,14 +11,17 @@ export function validDay(day){
   return Number.isFinite(+d)&&d.toISOString().startsWith(day)
 }
 
+// Records saved before 0.7 carry the earlier names.
+const earlier={'사진':'Photos','파일':'Files','노트와 링크':'Notes and links'}
+export const groupOf=x=>earlier[x.group]||x.group||fileGroup(x.name,x.source)
 export function fileGroup(name,source){
-  if(['Obsidian','Notion','Slack','링크'].includes(source)||/\.md$/i.test(name))return '노트와 링크'
-  return category(name)==='이미지'?'사진':'파일'
+  if(['Obsidian','Notion','Slack','Link','링크'].includes(source)||/\.md$/i.test(name))return 'Notes and links'
+  return category(name)==='Images'?'Photos':'Files'
 }
 
 export function recordInfo(name,photoDay,source='Mac',now=new Date()){
   const group=fileGroup(name,source)
-  const day=group==='사진'&&validDay(photoDay)?photoDay:dayOf(now)
+  const day=group==='Photos'&&validDay(photoDay)?photoDay:dayOf(now)
   return {day,group,source,collectedAt:now.toISOString()}
 }
 
@@ -29,7 +32,7 @@ export function savedDay(item){
 }
 
 export function dayPath(day){
-  if(!validDay(day))throw Error('날짜를 확인해 주세요.')
+  if(!validDay(day))throw Error('Check the date.')
   return day.replaceAll('-','/')
 }
 
@@ -38,7 +41,7 @@ export async function ensurePath(items,path,mkdir){
   for(const name of path.split('/')){
     const item=items.find(row=>row.parent===parent&&row.name===name)
     if(!item)await mkdir(parent,name)
-    else if(!item.folder)throw Error('보관할 폴더와 같은 이름의 파일이 있어요.')
+    else if(!item.folder)throw Error('A file has the same name as a folder Dida needs.')
     parent=join(parent,name)
   }
   return parent
@@ -50,38 +53,39 @@ export function datedPath(info){
 
 export function linkInfo(raw){
   let link
-  try{link=new URL(raw.trim())}catch{throw Error('원본 링크를 입력하세요.')}
-  if(link.username||link.password||link.href.length>4096)throw Error('링크 주소를 확인하세요.')
+  try{link=new URL(raw.trim())}catch{throw Error('Enter a link.')}
+  if(link.username||link.password||link.href.length>4096)throw Error('Check the link.')
   if(link.protocol==='obsidian:'&&link.hostname==='open'&&link.searchParams.has('file')){
     return {url:link.href,source:'Obsidian',title:link.searchParams.get('file').split('/').at(-1)}
   }
-  if(link.protocol!=='https:')throw Error('https 또는 Obsidian 노트 링크만 보관할 수 있어요.')
+  if(link.protocol!=='https:')throw Error('Dida keeps https and Obsidian links.')
   const host=link.hostname
-  let source='링크'
+  let source='Link'
   if(/(^|\.)notion\.(so|site|com)$/.test(host))source='Notion'
   if(/(^|\.)slack\.com$/.test(host))source='Slack'
-  return {url:link.href,source,title:source==='링크'?host:source+' · '+host.split('.')[0]}
+  return {url:link.href,source,title:source==='Link'?host:source+' · '+host.split('.')[0]}
 }
 
 export function safeName(title){
-  return title.replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').trim().replace(/^\.+/,'').slice(0,68).trim()||'메모'
+  return title.replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').trim().replace(/^\.+/,'').slice(0,68).trim()||'Note'
 }
 
 export function sharedNote({url,title='',note=''}){
   const info=linkInfo(url)
   const heading=safeName(title.trim()||info.title)
-  const content=['# '+heading,'',note.trim().slice(0,50000),'','원본 · <'+info.url+'>',''].join('\n')
+  const content=['# '+heading,'',note.trim().slice(0,50000),'','Source · <'+info.url+'>',''].join('\n')
   return {name:heading+'.md',source:info.source,url:info.url,content,excerpt:note.trim().replace(/\s+/g,' ').slice(0,140)}
 }
 
+const nouns={Photos:'photo',Files:'file','Notes and links':'link'}
 export function briefFor(items,day,cloud=false){
   const rows=items.filter(x=>!x.folder&&!x.report&&savedDay(x)===day)
   const entries=rows.filter(x=>!cloud||x.remoteId).sort((a,b)=>
-    String(a.collectedAt||'').localeCompare(String(b.collectedAt||''))||a.name.localeCompare(b.name,'ko'))
-  const sections=['사진','파일','노트와 링크'].map(group=>({
-    group,items:entries.filter(x=>(x.group||fileGroup(x.name,x.source))===group)
+    String(a.collectedAt||'').localeCompare(String(b.collectedAt||''))||a.name.localeCompare(b.name,'en'))
+  const sections=['Photos','Files','Notes and links'].map(group=>({
+    group,items:entries.filter(x=>groupOf(x)===group)
   })).filter(s=>s.items.length)
-  const summary=sections.map(s=>s.group+' '+s.items.length+(s.group==='사진'?'장':'개')).join(', ')
+  const summary=sections.map(s=>count(s.items.length,nouns[s.group])).join(', ')
   return {day,entries,sections,summary,pending:rows.length-entries.length}
 }
 
@@ -90,14 +94,14 @@ function escapeText(text){
 }
 
 export function markdown(brief){
-  const lines=['# '+brief.day+' · 데일리 브리프','',brief.summary,'']
+  const lines=['# '+brief.day+' · Daily brief','',brief.summary,'']
   for(const section of brief.sections){
     lines.push('## '+section.group,'')
     for(const item of section.items){
       const title=escapeText(item.name)
       const target=item.remoteId?'https://drive.google.com/open?id='+encodeURIComponent(item.remoteId):
         encodeURI('../../../'+join(item.parent,item.name)).replaceAll('#','%23').replaceAll('?','%3F')
-      const origin=item.url?' · [원본](<'+item.url+'>)':''
+      const origin=item.url?' · [Source](<'+item.url+'>)':''
       lines.push('- ['+title+'](<'+target+'>) · '+escapeText(item.source||'Dida')+origin)
     }
     lines.push('')
@@ -175,8 +179,8 @@ function offset(date){
 
 // notes holds wording from a connected agent. It never supplies an address.
 export function dailyBrief({day,entries,sections},notes={},now=new Date()){
-  const count=group=>sections.find(s=>s.group===group)?.items.length||0
-  const counts={photos:count('사진'),files:count('파일'),links:count('노트와 링크')}
+  const size=group=>sections.find(s=>s.group===group)?.items.length||0
+  const counts={photos:size('Photos'),files:size('Files'),links:size('Notes and links')}
   const items=[]
   for(const entry of entries){
     const launchUrl=entry.url||(entry.remoteId?'https://drive.google.com/open?id='+encodeURIComponent(entry.remoteId):'')
@@ -190,7 +194,6 @@ export function dailyBrief({day,entries,sections},notes={},now=new Date()){
     items.push({id:entry.digest||entry.id,title:entry.url?entry.name.replace(/\.md$/i,''):entry.name,kind,
       excerpt:notes.excerpts?.[entry.digest||entry.id]||entry.excerpt||'',platformLabel,launchUrl})
   }
-  const summary=notes.summary||['사진 '+counts.photos+'장','파일 '+counts.files+'개','링크 '+counts.links+'개']
-    .filter(x=>!/ 0/.test(x)).join(', ')
+  const summary=notes.summary||totals.filter(k=>counts[k]).map(k=>count(counts[k],k.slice(0,-1))).join(', ')
   return {day,updatedAt:offset(now),summary,counts,items}
 }

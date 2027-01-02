@@ -1,3 +1,4 @@
+import {press} from './menu.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -21,7 +22,7 @@ try{
   const image='app/assets/dida.png'
   await writeFile(pdf,data)
   const wait=()=>page.waitForSelector('#stage:not([data-busy])')
-  const click=sel=>page.locator(sel).click()
+  const click=sel=>press(page,sel)
   const capture=async name=>{
     await page.waitForTimeout(420)
     await page.screenshot({path:'test-results/'+name+'.png',omitBackground:true})
@@ -65,7 +66,7 @@ try{
   await verify('document.PDF',pdf)
   await click('#sort')
   await wait()
-  await verify('문서/document.PDF',pdf)
+  await verify('Documents/document.PDF',pdf)
   await click('#close')
   await page.reload()
   await wait()
@@ -92,16 +93,16 @@ try{
   await wait()
   assert.equal(await pet.getAttribute('data-sign'),'PDF')
   await capture('sign-pdf')
-  await verify('문서/document (2).PDF',pdf)
+  await verify('Documents/document (2).PDF',pdf)
   assert(await drop(page,image,.4,.35))
   await wait()
-  assert.equal(await pet.getAttribute('data-sign'),'사진')
+  assert.equal(await pet.getAttribute('data-sign'),'Photo')
   await capture('sign-photo')
-  await verify('이미지/dida.png',image)
+  await verify('Images/dida.png',image)
   await page.setInputFiles('#input',[pdf,pdf,image])
   await wait()
   assert.equal(await pet.getAttribute('data-quantity'),'2')
-  await page.waitForSelector('[data-sign="사진"]')
+  await page.waitForSelector('[data-sign="Photo"]')
   assert.equal(await pet.getAttribute('data-quantity'),'1')
   await page.waitForSelector('[data-sign]',{state:'detached'})
   await page.keyboard.press('Control+,')

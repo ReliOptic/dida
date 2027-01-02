@@ -61,7 +61,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         WindowGroup {
             LibraryScreen()
                 .tint(.pine)
-                .environment(\.locale, Locale(identifier: "ko_KR"))
         }
         .onChange(of: phase) { _, current in if current == .background { Background.schedule() } }
         .backgroundTask(.appRefresh(Background.id)) { await Background.refresh() }

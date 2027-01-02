@@ -3,13 +3,13 @@ import {category} from './files.js'
 export function kind(file){
   const ext=file.name.split('.').at(-1).toLowerCase()
   const type=(file.type||'').toLowerCase()
-  if(type==='text/uri-list'||ext==='webloc'||ext==='url')return '링크'
+  if(type==='text/uri-list'||ext==='webloc'||ext==='url')return 'Link'
   if(type==='application/pdf'||ext==='pdf')return 'PDF'
-  if(type.startsWith('image/')||category(file.name)==='이미지')return '사진'
-  if(type.startsWith('video/'))return '동영상'
-  if(type.startsWith('audio/'))return '오디오'
-  return {문서:'문서',스프레드시트:'표',프레젠테이션:'발표',동영상:'동영상',오디오:'오디오',
-    디자인:'디자인',압축파일:'압축'}[category(file.name)]||(file.name.includes('.')?ext.slice(0,5).toUpperCase():'파일')
+  if(type.startsWith('image/')||category(file.name)==='Images')return 'Photo'
+  if(type.startsWith('video/'))return 'Video'
+  if(type.startsWith('audio/'))return 'Audio'
+  return {Documents:'Doc',Spreadsheets:'Sheet',Presentations:'Slides',Videos:'Video',Audio:'Audio',
+    Design:'Design',Archives:'Zip'}[category(file.name)]||(file.name.includes('.')?ext.slice(0,5).toUpperCase():'File')
 }
 
 export function signs(files){
@@ -27,7 +27,7 @@ export function signs(files){
 // Images are decoded locally. No file bytes are transmitted for the preview.
 export function paintSign(canvas,label,count=1,photo){
   const ctx=canvas.getContext('2d')
-  const pdf=label==='PDF',picture=label==='사진'
+  const pdf=label==='PDF',picture=label==='Photo'
   const tint=pdf?'#aa382b':picture?'#21493e':'#60422e'
   function rect(x,y,w,h,r,c){
     ctx.fillStyle=c
@@ -54,7 +54,7 @@ export function paintSign(canvas,label,count=1,photo){
       ctx.lineTo(356,182);ctx.lineTo(512,305);ctx.lineTo(512,350);ctx.lineTo(0,350);ctx.fill()
     }
     ctx.restore()
-    text('사진',256,422,139,283,tint)
+    text('Photo',256,422,139,283,tint)
   }else{
     rect(72,44,265,22,11,tint)
     rect(72,92,184,19,10,'#d8bba2')

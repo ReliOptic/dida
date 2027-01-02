@@ -1,3 +1,4 @@
+import {press} from './menu.mjs'
 import {_electron as electron} from 'playwright'
 import assert from 'node:assert/strict'
 import {resolve,join} from 'node:path'
@@ -27,7 +28,7 @@ try{
     await page.screenshot({path:join(out,'auto-'+name+'.png'),omitBackground:true})
   }
   const ready=()=>page.waitForSelector('#stage:not([data-busy])')
-  const click=async id=>{await page.click('#'+id);await ready()}
+  const click=async id=>{await press(page,id);await ready()}
   await page.waitForTimeout(700)
   await click('squirrel')
   await click('quickSources')
@@ -38,7 +39,7 @@ try{
   await page.click('.connection')
   await click('sourceActive')
   assert.equal(await page.isChecked('#sourceActive'),false)
-  assert.equal(await page.textContent('#sourceInfo'),'일시 정지 중')
+  assert.equal(await page.textContent('#sourceInfo'),'Paused')
   await click('sourceActive')
   assert.equal(await page.isChecked('#sourceActive'),true)
   await click('close')
@@ -47,10 +48,10 @@ try{
   await writeFile(join(dir,'인터뷰 요약.pdf'),'interview')
   // No IPC commands or manual collection while the panel is closed.
   // Allow for two unmodified observations by the actual one-minute timer.
-  await page.waitForFunction(()=>document.getElementById('notice').textContent.includes('1개 수집'),null,{timeout:145000})
+  await page.waitForFunction(()=>document.getElementById('notice').textContent.includes('1 collected'),null,{timeout:145000})
   assert(await page.isHidden('#box'))
   await snap('found')
-  const collected=join(profile,'Dida',dayPath(dayOf()),'파일/인터뷰 요약.pdf')
+  const collected=join(profile,'Dida',dayPath(dayOf()),'Files/인터뷰 요약.pdf')
   assert.equal(await readFile(collected,'utf8'),'interview')
   assert.equal(await readFile(join(dir,'인터뷰 요약.pdf'),'utf8'),'interview')
   const status=await page.evaluate(()=>window.mac.command('status',{}))

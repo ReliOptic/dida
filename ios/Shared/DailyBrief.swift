@@ -118,12 +118,12 @@ struct PhotoCount: Codable, Equatable {
 extension DailyBrief {
     static var sample: DailyBrief {
         DailyBrief(day: key(Date()), updatedAt: ISO8601DateFormatter().string(from: Date()),
-                   summary: "사진 1장, 파일 1개, 링크 1개", counts: ["photos": 1, "files": 1, "links": 1], items: [
-            .init(id: "sample-1", title: "도토리 저장법 비교", kind: "local", excerpt: "건조와 냉장 보관의 차이",
+                   summary: "1 photo, 1 file, 1 link", counts: ["photos": 1, "files": 1, "links": 1], items: [
+            .init(id: "sample-1", title: "How squirrels store acorns", kind: "local", excerpt: "Scatter hoarding, explained",
                   platformLabel: "example.org", launchUrl: "https://example.org/"),
-            .init(id: "sample-2", title: "회의 자료.pdf", kind: "drive", excerpt: "",
+            .init(id: "sample-2", title: "Meetup agenda.pdf", kind: "drive", excerpt: "",
                   platformLabel: "Google Drive", launchUrl: "https://drive.google.com/open?id=sample"),
-            .init(id: "sample-3", title: "숲 사진.heic", kind: "drive", excerpt: "",
+            .init(id: "sample-3", title: "Muir Woods.heic", kind: "drive", excerpt: "",
                   platformLabel: "Google Drive", launchUrl: "https://drive.google.com/open?id=photo")
         ])
     }

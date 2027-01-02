@@ -4,7 +4,7 @@ const {forage}=require('./forage.cjs')
 const {randomUUID}=require('node:crypto')
 const {linkInfo,sharedNote,safeName}=require('../app/archive.js')
 
-const tokenRequired='읽기 권한을 가진 연결 토큰을 입력하세요.'
+const tokenRequired='Enter a token with read access.'
 const notionVersion='2026-03-11'
 
 function remoteSource(kind,raw,now=Date.now()){
@@ -14,34 +14,34 @@ function remoteSource(kind,raw,now=Date.now()){
   if(kind==='Notion'&&source===kind){
     const last=link.pathname.split('/').filter(Boolean).at(-1)||''
     const key=last.replaceAll('-','').match(/[a-fA-F0-9]{32}$/)?.[0]
-    if(!key)throw Error('Notion 페이지 링크를 확인하세요.')
-    return {id,kind,key,url:link.origin+link.pathname,label:'페이지 · '+key.slice(-6)}
+    if(!key)throw Error('Check the Notion page link.')
+    return {id,kind,key,url:link.origin+link.pathname,label:'Page · '+key.slice(-6)}
   }
   if(['Slack','Channel'].includes(kind)&&source==='Slack'){
     const match=link.pathname.match(/^\/archives\/([CGD][A-Z0-9]+)(?:\/p(\d{10,16}))?\/?$/)
-    if(!match)throw Error('Slack에서 복사한 메시지 링크를 붙여 넣으세요.')
+    if(!match)throw Error('Paste a message link copied from Slack.')
     const [,channel,stamp]=match
     const base=link.origin+'/archives/'+channel
     const label=link.hostname.split('.')[0]+' · '+channel
     if(kind==='Channel'){
-      if(channel[0]==='D')throw Error('개인 메시지는 한 건씩 선택하세요.')
-      return {id,kind:'Slack',label:'새 글 · '+label,url:base,channel,after:(now/1000).toFixed(6)}
+      if(channel[0]==='D')throw Error('Direct messages can only be added one at a time.')
+      return {id,kind:'Slack',label:'New posts · '+label,url:base,channel,after:(now/1000).toFixed(6)}
     }
-    if(!stamp||stamp.length!==16)throw Error('특정 메시지의 링크가 필요해요.')
+    if(!stamp||stamp.length!==16)throw Error('Use a link to a specific message.')
     const ts=stamp.slice(0,-6)+'.'+stamp.slice(-6)
     const thread=link.searchParams.get('thread_ts')
-    if(thread&&!/^\d{10}\.\d{6}$/.test(thread))throw Error('Slack 스레드 링크를 확인하세요.')
-    return {id,kind,label:'메시지 · '+label,channel,ts,thread,url:base+'/p'+stamp}
+    if(thread&&!/^\d{10}\.\d{6}$/.test(thread))throw Error('Check the Slack thread link.')
+    return {id,kind,label:'Message · '+label,channel,ts,thread,url:base+'/p'+stamp}
   }
-  throw Error('연결할 서비스에서 복사한 링크인지 확인하세요.')
+  throw Error('Use a link copied from that service.')
 }
 
 async function api(request,url,token,headers={}){
   if(!token)throw Error(tokenRequired)
   const response=await request(url,{headers:{Authorization:'Bearer '+token,...headers},
     signal:AbortSignal.timeout(25000),redirect:'error'})
-  if(response.status===429)throw Error('요청이 많아요. 잠시 후 다시 시도하세요.')
-  if(!response.ok)throw Error('연결 토큰과 자료의 접근 권한을 확인하세요. ('+response.status+')')
+  if(response.status===429)throw Error('Too many requests. Try again in a moment.')
+  if(!response.ok)throw Error('Check the token and access to that item. ('+response.status+')')
   return response.json()
 }
 
@@ -49,10 +49,10 @@ async function notion(source,token,library,request){
   const result=await api(request,'https://api.notion.com/v1/pages/'+source.key+'/markdown',token,
     {'Notion-Version':notionVersion})
   if(typeof result.markdown!=='string'||result.truncated||result.unknown_block_ids?.length)
-    throw Error('페이지 전체를 읽을 수 없어요. 하위 블록 권한과 크기를 확인하세요.')
+    throw Error('Couldn’t read the whole page. Check its access and size.')
   const heading=safeName(result.markdown.match(/^# (.+)$/m)?.[1]||'Notion '+source.key.slice(-6))
   const added=await library.note({source:'Notion',url:source.url,name:heading+'.md',
-    content:result.markdown+'\n\n원본 · <'+source.url+'>\n'})
+    content:result.markdown+'\n\nSource · <'+source.url+'>\n'})
   source.label=heading
   return Number(added)
 }
@@ -65,10 +65,10 @@ async function slack(source,token,library,request){
   if(source.before)args.set('latest',source.before)
   const data=await api(request,'https://slack.com/api/conversations.'+(replies?'replies':'history')+'?'+args,token)
   if(!data.ok||!Array.isArray(data.messages))
-    throw Error('Slack의 읽기 권한과 대상 채널 참여 여부를 확인하세요.')
+    throw Error('Check read access in Slack and that the app is in the channel.')
   const posts=data.messages.filter(m=>/^\d{10}\.\d{6}$/.test(m.ts)&&
     (source.after?m.ts>source.after&&(!source.before||m.ts<source.before):m.ts===source.ts))
-  if(!posts.length&&!source.after)throw Error('이 메시지를 읽을 수 없어요. 링크와 권한을 확인하세요.')
+  if(!posts.length&&!source.after)throw Error('Couldn’t read that message. Check the link and access.')
   posts.sort((a,b)=>a.ts.localeCompare(b.ts))
   let count=0
   for(const post of posts){
@@ -101,7 +101,7 @@ async function obsidian(source,library){
   const root=await fs.realpath(source.dir)
   const archives=await Promise.all(Object.keys(library.data.collections).map(p=>fs.realpath(p).catch(()=>p)))
   if(root!==source.dir||archives.some(p=>nested(root,p)||nested(p,root)))
-    throw Error('Dida 보관함과 겹치지 않는 노트 폴더를 선택하세요.')
+    throw Error('Choose a notes folder outside the Dida archive.')
   let count=0
   let vault=root
   while(path.dirname(vault)!==vault){
@@ -111,7 +111,7 @@ async function obsidian(source,library){
   if(path.dirname(vault)===vault)vault=root
   const updated=Object.create(null)
   async function visit(folder){
-    if(await fs.realpath(folder)!==folder)throw Error('폴더 위치가 달라졌어요.')
+    if(await fs.realpath(folder)!==folder)throw Error('The folder has moved.')
     for(const file of await fs.readdir(folder,{withFileTypes:true})){
       if(file.name.startsWith('.')||file.isSymbolicLink())continue
       const full=path.join(folder,file.name)
@@ -148,7 +148,7 @@ class Sources {
       if(typeof token!=='string'||!token.trim()||/[\s\x00-\x1f]/.test(token.trim()))throw Error(tokenRequired)
     }
     if(rows.some(x=>x.kind===kind&&(source.dir?x.dir===source.dir:x.url===source.url))||
-      rows.some(x=>source.after&&x.after&&x.channel===source.channel))throw Error('이미 연결한 자료예요.')
+      rows.some(x=>source.after&&x.after&&x.channel===source.channel))throw Error('That’s already connected.')
     if(!source.dir)await this.vault.set(source.id,token.trim())
     rows.push(source)
     await this.library.commit()
@@ -156,7 +156,7 @@ class Sources {
   }
   async pause(id,paused){
     const row=this.library.prefs.sources.find(x=>x.id===id)
-    if(!row)throw Error('연결을 찾을 수 없어요.')
+    if(!row)throw Error('That connection can’t be found.')
     row.paused=paused===true
     if(!row.paused)row.attempt=0
     return this.library.commit()
@@ -164,7 +164,7 @@ class Sources {
   async remove(id){
     const {sources}=this.library.prefs
     const index=sources.findIndex(x=>x.id===id)
-    if(index<0)throw Error('연결을 찾을 수 없어요.')
+    if(index<0)throw Error('That connection can’t be found.')
     if(!sources[index].dir)await this.vault.set(id,null)
     sources.splice(index,1)
     return this.library.commit()
@@ -200,8 +200,8 @@ class Sources {
         source.error=source.problem||''
         if(source.error)failures++
       }catch(e){
-        source.error=e.code?'폴더 위치와 접근 권한을 확인하세요.':
-          e instanceof TypeError||e.name==='TimeoutError'?'네트워크 연결을 확인하세요.':e.message
+        source.error=e.code?'Check the folder and its permissions.':
+          e instanceof TypeError||e.name==='TimeoutError'?'Check your internet connection.':e.message
         failures++
       }
       await this.library.commit()

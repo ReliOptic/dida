@@ -4,8 +4,8 @@ const {Drive}=require('./drive.cjs')
 const {Vault,GoogleAuth,googleClient}=require('./auth.cjs')
 
 function friendly(error){
-  if(error instanceof TypeError||error.name==='TimeoutError')return '인터넷 연결을 확인하고 다시 시도하세요.'
-  if(error.code)return '저장 위치의 파일과 권한을 확인하세요.'
+  if(error instanceof TypeError||error.name==='TimeoutError')return 'Check your internet connection and try again.'
+  if(error.code)return 'Check the archive folder and its permissions.'
   return error.message
 }
 
@@ -32,7 +32,7 @@ class Service {
     return this.library.status()
   }
   async disconnect(){
-    if(!this.library.account)throw Error('연결된 Drive가 없어요.')
+    if(!this.library.account)throw Error('Drive isn’t connected.')
     await this.auth.disconnect()
     return this.library.switchTo()
   }
@@ -61,10 +61,10 @@ class Service {
       }
     }
     const failed=library.items.filter(x=>x.error)
-    account.error=failed.length?failed.length+'개 전송 실패 · '+failed[0].error:''
+    account.error=failed.length?failed.length+' failed · '+failed[0].error:''
   }
   async brief(day,save=false,drive){
-    if(!validDay(day))throw Error('날짜를 확인하세요.')
+    if(!validDay(day))throw Error('Check the date.')
     const {library}=this
     const {account,items}=library
     if(account){

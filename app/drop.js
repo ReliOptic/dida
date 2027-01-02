@@ -59,7 +59,7 @@ export function connectDrop(pet,inbox,actor,accept,reject,available,share){
     if(hit!==pet&&hit!==inbox)return
     const transfer=event.dataTransfer
     if([...transfer.items].some(item=>item.webkitGetAsEntry?.()?.isDirectory)){
-      return reject(Error('폴더 안에서 파일을 선택해 주세요.'))
+      return reject(Error('Open the folder and drop the files inside it.'))
     }
     const files=Array.from(transfer.files)
     if(files.length)return accept(files)

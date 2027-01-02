@@ -1,7 +1,7 @@
 import {appearance} from './layout.js'
 import {couplePanel,bindAppearance} from './panel.js'
 import {connectDrop} from './drop.js'
-import {inside,plan,join,category} from './files.js'
+import {inside,plan,join,category,count} from './files.js'
 import {dayOf,briefFor,validDay,linkInfo} from './archive.js'
 import {captureDay} from './prepare.js'
 import {player} from './player.js'
@@ -21,8 +21,6 @@ if(mac){
 if(mac)bindPrompt()
 const dida=player($('character'),$('still'))
 const panel=couplePanel(mac,stage,pet,box,dida)
-$('quickDrive').prepend(icon(mac?'drive':'folder'))
-$('quickDrive').querySelector('span').textContent=mac?'Google Drive':'저장 폴더'
 mac?.onNearby((x,y)=>{if(!holding&&!pet.matches('[data-receiving],[data-anticipating]'))dida.point(x,y)})
 let state={items:[],label:''},parent='',page='home',busy=false
 let toastTimer,holding=false,demoTimer,sourceId,shortcut=false
@@ -42,7 +40,7 @@ function applySettings(save=false){
 }
 function saveSettings(){
   try{localStorage.setItem('dida-preferences',JSON.stringify(preferences))}
-  catch{message('이번 실행에만 적용돼요')}
+  catch{message('This only lasts until you quit')}
 }
 applySettings()
 bindAppearance(preferences,panel.preview,saveSettings)
@@ -65,7 +63,7 @@ function endDemo(){
 $('play').onclick=()=>{
   if(busy)return
   if(holding)releaseSigns()
-  if($('character').hidden)return message('3D 동작에는 WebGL 2가 필요해요')
+  if($('character').hidden)return message('Moves need WebGL 2')
   endDemo()
   $('play').classList.add('playing')
   const name=$('demo').value
@@ -93,7 +91,7 @@ function pendingFiles(){
 }
 function cloudStatus(){
   const pending=pendingFiles()
-  return pending?pending+'개 대기':state.cloud.rootId?'연결됨':'연결 중'
+  return pending?pending+' waiting':state.cloud.rootId?'Synced':'Connecting'
 }
 function shortLocation(){
   return state.external?state.label.split('/').slice(-2).map(x=>x.trim()).join(' / '):state.label
@@ -113,7 +111,7 @@ function error(e){
   if(e.name==='AbortError')return
   if(box.hidden)toggle(true)
   if(state.locked)render('drive')
-  $('issue').textContent=e.message||'저장할 수 없어요. 파일과 저장 위치를 확인해 주세요.'
+  $('issue').textContent=e.message||'Couldn’t save that. Check the file and where it’s kept.'
   $('issue').hidden=false
   $('issue').scrollIntoView({block:'nearest'})
 }
@@ -125,10 +123,10 @@ function item(tag,text,cls){
 }
 // A single path per task. Refreshing a view never navigates or resets a form.
 const titles={
-  preferences:'디다 설정',appearance:'크기와 투명도',drive:'저장 및 정리',behavior:'캐릭터',schedule:'브리프 예약',
-  connections:'자동 수집',connection:'수집 설정',sourceForm:'수집할 곳 추가',
-  shareForm:'링크 추가',brief:'데일리 브리프',make:'새 폴더',
-  migration:'폴더에 저장',account:'계정 관리',agents:'에이전트',answer:'답변'
+  preferences:'Settings',appearance:'Size and opacity',drive:'Storage',behavior:'Character',schedule:'Daily brief',
+  connections:'Auto-collect',connection:'Source',sourceForm:'Add a source',
+  shareForm:'Add a link',brief:'Daily brief',make:'New folder',
+  migration:'Keep in a folder',account:'Account',agents:'Agent',answer:'Answer'
 }
 const views=[...box.querySelectorAll('[data-page]')]
 const parents={
@@ -150,7 +148,8 @@ function back(){
   const [view,target]=dest||['home','pick']
   render(view)
   const focus=target?$(target):[...$('connectionsList').children].find(row=>row.dataset.source===sourceId)
-  focus?.focus({preventScroll:true})
+  const menu=focus?.closest('.menu')
+  ;(menu?openerOf(menu):focus)?.focus({preventScroll:true})
 }
 $('back').onclick=back
 function render(next='home'){
@@ -161,11 +160,12 @@ function render(next='home'){
   }
   page=next
   const home=page==='home'
-  const current=parent?parent.split('/').at(-1):'Dida'
+  const current=parent?parent.split('/').at(-1):'Today'
   $('heading').textContent=home?current:titles[page]
   $('back').hidden=home&&!parent
-  document.querySelector('.brand').hidden=!$('back').hidden
-  $('settings').hidden=$('metadata').hidden=!home
+  closeMenus()
+  $('add').hidden=$('metadata').hidden=!home
+  for(const el of $('moreMenu').querySelectorAll('[data-home]'))el.hidden=!home||!mac&&el.id!=='settings'
   $('repair').hidden=true
   for(const el of views)el.hidden=el.id!==page
   $('issue').hidden=true
@@ -176,8 +176,8 @@ function render(next='home'){
       const sources=state.sources||[],active=sources.filter(s=>!s.paused).length
       $('dest').textContent=state.cloud?'Google Drive':shortLocation()
       $('prefsStorage').title=state.label
-      $('sourceCount').textContent=active?active+'곳 수집 중':sources.length?'일시 정지':'사용 안 함'
-      $('scheduleTime').textContent=state.options?.at||''
+      $('sourceCount').textContent=active?active+' on':sources.length?'Paused':'Off'
+      $('scheduleTime').textContent=state.options?new Date('2000-01-01T'+state.options.at).toLocaleTimeString('en-US',{timeStyle:'short'}):''
       $('agentName').textContent=agents.presets.find(x=>x.id===agents.id)?.name||''
       $('rateName').textContent=$('frequency').selectedOptions[0].textContent
       break
@@ -185,7 +185,7 @@ function render(next='home'){
     case 'schedule':
       $('at').value=state.options.at
       $('notify').checked=state.options.notify
-      $('scheduleNote').textContent='모은 자료가 있는 날에만 '+shortLocation()+'에 브리프를 저장해요.'
+      $('scheduleNote').textContent='Saved to '+shortLocation()+' on days with something new.'
       break
     case 'drive':renderStorage();break
     case 'agents':renderAgents();break
@@ -198,7 +198,7 @@ function render(next='home'){
     case 'connections':renderSources();break
     case 'connection':renderConnection();break
     case 'sourceForm':
-      if(!state.sources?.length)$('heading').textContent='자동 수집'
+      if(!state.sources?.length)$('heading').textContent='Auto-collect'
       if(changed)$('sourceForm').reset()
       renderSourceForm()
       break
@@ -209,39 +209,99 @@ function render(next='home'){
   }
 }
 
+// Menus hold what is used now and then. The board itself shows the archive.
+const openerOf=menu=>box.querySelector('[aria-controls='+menu.id+']')
+function closeMenus(except){
+  for(const menu of box.querySelectorAll('.menu'))if(menu!==except){
+    menu.hidden=true
+    openerOf(menu).setAttribute('aria-expanded','false')
+  }
+}
+for(const menu of box.querySelectorAll('.menu')){
+  const opener=openerOf(menu)
+  const rows=()=>[...menu.querySelectorAll('button:not([hidden])')]
+  opener.onclick=e=>{
+    closeMenus(menu)
+    menu.hidden=!menu.hidden
+    opener.setAttribute('aria-expanded',String(!menu.hidden))
+    if(!menu.hidden&&e.detail===0)rows()[0].focus()
+  }
+  menu.addEventListener('click',()=>closeMenus())
+  menu.addEventListener('keydown',e=>{
+    const step={ArrowDown:1,ArrowUp:-1}[e.key]
+    if(!step)return
+    e.preventDefault()
+    const all=rows()
+    all.at((all.indexOf(document.activeElement)+step)%all.length).focus()
+  })
+}
+window.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu,[aria-haspopup=menu]'))closeMenus()})
+
+function renderWeek(){
+  const days=Array.from({length:7},(_,i)=>{
+    const date=new Date()
+    date.setHours(12)
+    date.setDate(date.getDate()-6+i)
+    const day=dayOf(date)
+    return {date,day,size:currentBrief(day).entries.length}
+  })
+  const most=Math.max(...days.map(x=>x.size),1)
+  $('week').replaceChildren(...days.map(({date,day,size},i)=>{
+    const button=item('button','')
+    const bar=item('i','')
+    bar.style.setProperty('--fill',size?.25+.75*size/most:0)
+    button.append(bar,item('span',date.toLocaleDateString('en-US',{weekday:'narrow'})))
+    button.title=date.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+(size?' · '+count(size,'item'):'')
+    button.setAttribute('aria-label',button.title)
+    button.classList.toggle('now',i===6)
+    button.onclick=()=>openBrief(day)
+    return button
+  }))
+}
+
 function renderHome(){
   const children=inside(state.items,parent)
-  const count=children.filter(f=>!f.folder).length
-  $('amount').hidden=!children.length
-  $('amount').textContent=[children.length-count?'폴더 '+(children.length-count)+'개':'',count?'파일 '+count+'개':''].filter(Boolean).join(' · ')
-  $('todayCount').textContent='오늘 '+currentBrief(dayOf()).entries.length+'개'
-  $('location').textContent=state.cloud?'Google Drive · '+cloudStatus():shortLocation()
-  $('location').title=state.label
+  const files=children.filter(f=>!f.folder).length,folders=children.length-files
+  const today=currentBrief(dayOf())
+  $('metadata').textContent=parent?[folders?count(folders,'folder'):'',files?count(files,'file'):''].filter(Boolean).join(', '):
+    new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
+  $('metadata').hidden=!$('metadata').textContent
+  $('today').hidden=!!parent
+  $('todayCount').textContent=today.entries.length
+  $('todaySummary').textContent=today.summary||'Nothing yet'
+  if(!parent)renderWeek()
   $('repair').hidden=!state.locked&&!state.cloud?.error
-  $('metadata').hidden=$('location').hidden=!$('repair').hidden
-  $('repair').textContent=state.locked?'폴더 권한 확인':'Drive 연결 확인'
+  $('repair').textContent=state.locked?'Allow folder access':'Check the Drive connection'
+  $('quickDrive').hidden=!$('repair').hidden
+  $('place').replaceChildren(icon(state.cloud?'drive':state.external?'folder':'disk'))
+  $('location').textContent=state.cloud?'Google Drive':shortLocation()
+  $('location').title=state.label
+  const synced=!!state.cloud?.rootId&&!pendingFiles()
+  $('driveAction').textContent=state.cloud?cloudStatus():mac?'Connect Drive':'Change'
+  if(synced)$('driveAction').prepend(icon('check'))
+  $('driveAction').classList.toggle('action',!state.cloud)
   const focused=document.activeElement?.dataset.file
   const jobs=plan(state.items,parent)
   const groups=new Map()
   for(const job of jobs)groups.set(job.to,1+(groups.get(job.to)||0))
-  $('sort').title=jobs.length?'현재 폴더에서 바로 정리 · '+[...groups].map(([name,n])=>name+' '+n+'개').join(', '):
-    state.cloud?'Drive 날짜별 보관 상태':'새 파일 정리 방식 선택'
-  $('quickDrive').title=mac?state.cloud?'Google Drive 관리':'Google Drive 연결':'저장 폴더 선택'
+  $('sort').hidden=!jobs.length
+  $('sort').lastElementChild.textContent='Tidy '+jobs.length
+  $('sort').title='Sort into '+[...groups].map(([name,n])=>name+' ('+n+')').join(', ')
+  $('shelf').hidden=!children.length||!!parent&&!jobs.length
+  $('shelf').querySelector('h2').hidden=!!parent
   const active=state.sources?.filter(s=>!s.paused).length||0
-  $('quickSources').title=active?active+'곳 자동 수집 중':'자동 수집 설정'
-  $('quickSources').classList.toggle('connected',active>0)
-  $('quickDrive').classList.toggle('connected',!!state.cloud?.rootId&&!state.cloud.error)
+  $('quickSources').querySelector('small').textContent=active?active+' on':''
   $('inbox').classList.toggle('populated',!!children.length)
   $('files').replaceChildren()
   for(const child of children){
     const row=item('button','','file')
     row.dataset.file=child.id
-    const fileAction=mac?'Finder에서 보기':'내려받기'
+    const fileAction=mac?'Show in Finder':'Download'
     row.title=child.name+(child.folder?'':' · '+fileAction)
-    row.append(icon(child.folder?'folder':'file'),item('span',child.name),
+    row.append(icon(child.folder?'folder':child.url?'link':category(child.name)==='Images'?'photo':'file'),item('span',child.name),
       icon(child.folder||mac?'next':'down'))
-    if(state.cloud&&!child.folder){
-      const badge=item('small',child.error?'재시도':child.remoteId?'Drive 확인':'대기 중')
+    if(state.cloud&&!child.folder&&(child.error||!child.remoteId)){
+      const badge=item('small',child.error?'Retry':'Waiting')
       badge.className=child.error?'failed':''
       row.insertBefore(badge,row.lastChild)
     }
@@ -261,38 +321,38 @@ function renderStorage(){
   $('storageIcon').replaceChildren(icon(cloud?'drive':external?'folder':'disk'))
   $('currentStorage').textContent=shortLocation()
   $('currentStorage').title=state.label
-  $('driveState').textContent=cloud?(cloud.error||cloudStatus()+' · 날짜별 보관'):
-    locked?'이 폴더에 쓰려면 권한이 필요해요.':external&&mac?state.label:''
+  $('driveState').textContent=cloud?(cloud.error||cloudStatus()+' · filed by date'):
+    locked?'Dida needs permission to save here.':external&&mac?state.label:''
   $('driveState').hidden=!$('driveState').textContent
   $('driveState').classList.toggle('failed',!!cloud?.error||!!locked)
   $('authorize').hidden=!locked
   $('filingOptions').hidden=!!cloud
   $('filing').value=isDaily()?'daily':preferences.auto?'category':'manual'
   $('filingHint').textContent={
-    manual:'직접 놓은 자료는 열어 둔 폴더에 저장해요.',
-    category:'직접 놓은 자료는 문서, 이미지 등으로 나눠요.',
-    daily:'사진은 촬영일, 나머지는 수집일에 따라 보관해요.'
+    manual:'Goes into whichever folder is open.',
+    category:'Sorted into Documents, Images and so on.',
+    daily:'Photos by date taken, the rest by date added.'
   }[$('filing').value]
   $('googleLogin').hidden=!mac||!!cloud
   $('syncDrive').hidden=!cloud||(!cloud.error&&!!cloud.rootId&&!pendingFiles())
   $('driveFolder').hidden=!cloud?.rootId
   $('manage').hidden=!cloud
   $('chooseFolder').hidden=!!cloud||!canPick
-  $('chooseFolder').querySelector('span').textContent=external?'다른 폴더 선택':'폴더에 저장'
+  $('chooseFolder').querySelector('span').textContent=external?'Choose another folder':'Keep in a folder'
   $('local').hidden=!external
-  $('local').querySelector('span').textContent=(mac?'이 Mac':'브라우저')+' 보관함으로 돌아가기'
+  $('local').querySelector('span').textContent='Move back to this '+(mac?'Mac':'browser')
   $('pickerHelp').hidden=canPick
   $('topwindow').hidden=canPick||window.self===window.top
   if(!$('topwindow').hidden)$('topwindow').href=location.href
 }
 
-const modeNames={papers:'사진과 문서',pdf:'PDF',photos:'사진',screenshots:'스크린샷',documents:'문서'}
+const modeNames={papers:'Photos and documents',pdf:'PDFs',photos:'Photos',screenshots:'Screenshots',documents:'Documents'}
 async function loginSetting(enabled){
   try{
     const result=await mac.command('launchAtLogin',{enabled})
     $('loginSetting').hidden=!result?.available
     $('launchAtLogin').checked=!!result?.enabled
-    if(typeof enabled==='boolean'&&result?.enabled!==enabled)message('시스템 설정의 로그인 항목을 확인하세요')
+    if(typeof enabled==='boolean'&&result?.enabled!==enabled)message('Check Login Items in System Settings')
   }catch(e){error(e)}
 }
 $('launchAtLogin').onchange=()=>loginSetting($('launchAtLogin').checked)
@@ -302,10 +362,10 @@ function sourceName(s){
   return s.kind==='Folder'?s.label+' · '+modeNames[s.mode]:s.kind+' · '+s.label
 }
 function sourceStatus(s){
-  if(s.paused)return '일시 정지 중'
+  if(s.paused)return 'Paused'
   if(s.error)return s.error
-  const when=s.lastRun?new Date(s.lastRun).toLocaleString('ko',{dateStyle:'short',timeStyle:'short'})+' 확인':'수집 대기'
-  return when+(s.pending?' · 대기 '+s.pending+'개':'')
+  const when=s.lastRun?'Checked '+new Date(s.lastRun).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'}):'Not checked yet'
+  return when+(s.pending?' · '+s.pending+' waiting':'')
 }
 function renderSources(){
   const sources=state.sources||[]
@@ -313,8 +373,8 @@ function renderSources(){
   const pending=active.reduce((sum,row)=>sum+(row.pending||0),0)
   const total=sources.reduce((sum,row)=>sum+(row.total||0),0)
   $('sourceSync').hidden=!active.length
-  $('watchTitle').textContent=active.length?active.length+'곳 살펴보는 중':'수집 일시 정지'
-  $('watchCount').textContent='누적 '+total+'개'+(pending?' · 대기 '+pending+'개':'')+' · '+shortLocation()
+  $('watchTitle').textContent=active.length?'Watching '+count(active.length,'place'):'Paused'
+  $('watchCount').textContent=total+' collected'+(pending?' · '+pending+' waiting':'')+' · '+shortLocation()
   const list=$('connectionsList')
   const focused=document.activeElement?.dataset.source
   list.replaceChildren()
@@ -344,16 +404,16 @@ function renderSourceForm(){
   $('watchFolder').hidden=!folder
   for(const id of ['sourceUrl','sourceToken'])$(id).hidden=$(id).disabled=local
   const notes={
-    Obsidian:'선택한 폴더 안의 .md 노트를 모두 복사해요. 숨김 폴더는 건너뜁니다.',
-    Notion:'연결에 공유한 페이지 한 건을 Markdown으로 가져와요. 하위 페이지는 별도로 연결하세요.',
-    Slack:'링크에 해당하는 메시지 한 건의 본문과 첨부 링크를 가져와요.',
-    Channel:'메시지 링크로 채널을 지정하세요. 지금부터 새로 올라오는 채널 본문과 첨부 링크를 수집해요.'
+    Obsidian:'Copies every .md note in the folder, except hidden folders.',
+    Notion:'Copies one page you’ve shared with the connection. Add subpages separately.',
+    Slack:'Copies one message and its attachment links.',
+    Channel:'Paste any message link from the channel. Dida collects posts from now on.'
   }
-  const scope=$('existing').checked?'기존 자료와 새 자료를':'새로 추가하거나 바꾼 자료를'
+  const scope=$('existing').checked?'Existing and new items are':'New and changed items are'
   $('scopeText').textContent=folder?
-    scope+' 1분마다 최대 3개씩 '+shortLocation()+'에 복사해요. 원본은 그대로 둬요.':
-    notes[kind]+' 15분마다 '+shortLocation()+'에 저장해요.'
-  $('addConnection').textContent=folder?'살펴볼 폴더 선택':local?'Obsidian 폴더 선택':'연결하고 수집'
+    scope+' copied to '+shortLocation()+', up to 3 a minute. Originals stay put.':
+    notes[kind]+' Checks every 15 minutes.'
+  $('addConnection').textContent=folder?'Choose folder':local?'Choose Obsidian folder':'Connect'
 }
 $('openSources').onclick=$('quickSources').onclick=e=>{
   parents.connections=[page,e.currentTarget.id]
@@ -388,32 +448,32 @@ function renderBrief(){
   $('briefDay').value=selectedDay
   $('briefDay').max=dayOf()
   $('later').disabled=selectedDay>=dayOf()
-  $('briefSummary').textContent=(summary||'보관한 자료가 없어요')+(pending?' · '+pending+'개 대기':'')
+  $('briefSummary').textContent=(summary||'Nothing saved')+(pending?' · '+pending+' waiting':'')
   const list=$('briefRows')
   list.replaceChildren()
   for(const section of sections){
-    list.append(item('h2',section.group+' · '+section.items.length))
+    list.append(item('h2',section.group))
     for(const entry of section.items){
       const row=item('div','','between')
       const button=item('button','','file')
-      button.append(icon(entry.url?'link':'file'),item('span',entry.name),item('small',entry.source||'Dida'))
-      button.title=entry.name+(mac?entry.remoteId?' · Drive에서 열기':' · Finder에서 보기':' · 내려받기')
+      button.append(icon(entry.url?'link':section.group==='Photos'?'photo':'file'),item('span',entry.name),item('small',entry.source||'Dida'))
+      button.title=entry.name+(mac?entry.remoteId?' · Open in Drive':' · Show in Finder':' · Download')
       button.onclick=()=>run(mac?'openEntry':'file',{id:entry.id})
       row.append(button)
       if(entry.url||entry.sourceId&&state.sources?.some(x=>x.id===entry.sourceId)){
         const open=item('button','','origin')
         open.append(icon('original'))
-        open.setAttribute('aria-label',entry.name+' 원본 열기')
-        open.title=entry.name+' 원본 열기'
+        open.setAttribute('aria-label','Open the original of '+entry.name)
+        open.title='Open the original of '+entry.name
         open.onclick=()=>mac?run('openEntry',{id:entry.id,origin:true}):window.open(entry.url,'_blank','noopener,noreferrer')
         row.append(open)
       }
       list.append(row)
     }
   }
-  if(!entries.length)list.append(item('p',pending?'Drive 확인 후 여기에 표시돼요.':'다른 날짜를 고르거나 자료를 놓아 보세요.','empty'))
+  if(!entries.length)list.append(item('p',pending?'Shows here once Drive has it':'Nothing from this day','empty'))
   $('saveReport').hidden=!entries.length
-  $('saveReport').textContent=mac?(state.cloud?'Drive에 브리프 저장':'날짜 폴더에 브리프 저장'):'브리프 내려받기 · MD'
+  $('saveReport').textContent=mac?(state.cloud?'Save brief to Drive':'Save brief'):'Download brief'
 }
 function openBrief(day){
   if(!validDay(day)||day>dayOf())return
@@ -441,7 +501,7 @@ mac?.onBrief(openBrief)
 
 function toggle(open){
   pet.setAttribute('aria-expanded',String(open))
-  pet.setAttribute('aria-label',open?'디다 보관함 닫기':'디다 보관함 열기')
+  pet.setAttribute('aria-label',open?'Close Dida':'Open Dida')
   mac?.widget('menu',open)
   stage.classList.toggle('open',open)
   box.hidden=!open
@@ -476,30 +536,30 @@ async function run(cmd,args={}){
     }
     if(['connect','local','authorize','disconnect'].includes(cmd)){
       parent=''
-      message('저장 위치 · '+shortLocation())
+      message('Keeping in '+shortLocation())
     }
-    if(cmd==='organize'){dida.act('dig');message('종류별로 정리했어요')}
+    if(cmd==='organize'){dida.act('dig');message('Tidied up')}
     if(cmd==='add'){
       const types=new Set(args.files.map(file=>category(file.name)))
       const where=args.auto&&types.size===1?[...types][0]:parent?parent.split('/').at(-1):shortLocation()
-      const count=args.files.length-(result.skipped||0)
-      if(!count)message('이미 보관한 파일이에요')
-      else if(state.cloud)message('기기 저장 · '+count+'개 전송 대기',2800,true)
-      else message(count+'개 저장 · '+(isDaily()?'날짜별 보관':where)+(result.skipped?' · 중복 '+result.skipped+'개 제외':''),2800,true)
+      const saved=args.files.length-(result.skipped||0)
+      if(!saved)message('You already have that')
+      else if(state.cloud)message('Saved · '+saved+' on the way to Drive',2800,true)
+      else message(saved+' saved'+(isDaily()?'':' to '+where)+(result.skipped?' · '+count(result.skipped,'duplicate')+' skipped':''),2800,true)
     }
-    if(cmd==='report')message(mac?(state.cloud?'Drive에 브리프 저장 완료':'브리프 저장 완료'):'브리프 내려받기')
+    if(cmd==='report')message(mac?(state.cloud?'Brief saved to Drive':'Brief saved'):'Brief downloaded')
     if(cmd==='share'){
-      message(result.skipped?'이미 보관한 링크예요':state.cloud?'링크 1개 저장 · Drive 전송 대기':'링크 1개 저장',2800,!result.skipped)
+      message(result.skipped?'You already have that link':state.cloud?'Link saved · on its way to Drive':'Link saved',2800,!result.skipped)
       $('shareForm').reset()
     }
-    if(cmd==='sourcePause')message(args.paused?'자동 수집을 멈췄어요':'다시 살펴볼게요')
+    if(cmd==='sourcePause')message(args.paused?'Auto-collect paused':'Watching again')
     if(cmd==='sourceRemove'){
       $('connectionsList').replaceChildren()
-      message('연결을 해제했어요')
+      message('Disconnected')
     }
     if(['sourceAdd','sourceSync'].includes(cmd)){
       if(cmd==='sourceAdd')$('sourceForm').reset()
-      message(result.failures?'연결 상태를 확인하세요':result.added?'새 자료 '+result.added+'개 보관':cmd==='sourceAdd'?'연결했어요. 새 자료를 살펴볼게요':'새 자료가 없어요')
+      message(result.failures?'Check the connection':result.added?count(result.added,'new item')+' saved':cmd==='sourceAdd'?'Connected. Watching for new items':'Nothing new')
     }
     if(cmd==='sourceAdd'||cmd==='sourceRemove')render(state.sources.length?'connections':parents.connections[0])
     else if(['mkdir','organize','share','connect','local','authorize','disconnect'].includes(cmd))render()
@@ -545,7 +605,7 @@ async function connectDrive(){
   if(first){
     connecting=true
     for(const el of buttons)el.classList.add('waiting')
-    message('브라우저에서 계정을 선택하세요',180000)
+    message('Choose your account in the browser',180000)
   }
   const result=await mac.command('google',{})
   if(!first)return
@@ -556,7 +616,7 @@ async function connectDrive(){
   if(!result)return
   state=result
   parent=''
-  message('Google Drive에 연결했어요',2800,true)
+  message('Google Drive connected',2800,true)
   if(!box.hidden)render(page==='account'?'drive':page)
 }
 
@@ -571,9 +631,9 @@ function renderAgents(){
     row.setAttribute('role','radio')
     row.setAttribute('aria-checked',String(selected))
     row.classList.toggle('waiting',working)
-    let note={missing:'설치','signed-out':'로그인'}[status]||''
-    if(id==='dida')note=!selected?'':status==='ready'?'공유 작품 연결됨':'공유 작품 연결'
-    if(working)note='취소'
+    let note={missing:'Install','signed-out':'Sign in'}[status]||''
+    if(id==='dida')note=!selected?'':status==='ready'?'Shared works on':'Add shared works'
+    if(working)note='Cancel'
     row.append(item('small',note))
     const mark=item('i','')
     mark.append(icon(working?'stop':selected?'check':status==='missing'?'down':status==='signed-out'&&id!=='dida'?'login':'next'))
@@ -634,18 +694,14 @@ $('chooseFolder').onclick=()=>{
 }
 $('connect').onclick=()=>run('connect',{include:$('include').checked})
 $('export').onclick=async()=>{
-  try{const name=await exportPreview();render();message(name+' 폴더에 복사했어요')}
+  try{const name=await exportPreview();render();message('Copied to '+name)}
   catch(e){error(e)}
 }
 $('pick').onclick=()=>$('input').click()
 $('close').onclick=()=>toggle(false)
 $('quit').onclick=()=>mac.widget('exit')
 $('folder').onclick=()=>render('make')
-$('sort').onclick=()=>{
-  if(plan(state.items,parent).length)return run('organize')
-  storage('sort')
-  if(!state.cloud)$('filing').focus()
-}
+$('sort').onclick=()=>run('organize')
 $('manage').onclick=()=>render('account')
 $('googleLogin').onclick=$('reconnect').onclick=connectDrive
 $('syncDrive').onclick=()=>run('sync')
@@ -654,8 +710,8 @@ $('disconnect').onclick=()=>run('disconnect')
 mac?.onError(error)
 mac?.onFound(({root,added,found,cloud})=>{
   if(root!==state.id||busy||holding||pet.hasAttribute('data-receiving'))return
-  const label=found.length===1?found[0].label:found.length+'곳'
-  message(label+'에서 '+added+'개 수집'+(cloud?' · 전송 대기':''),3800)
+  const label=found.length===1?found[0].label:count(found.length,'place')
+  message(added+' collected from '+label,3800)
   if(!box.hidden||preferences.frequency==='off')return
   dida.act('scout')
   const before=lastDrop
@@ -667,7 +723,7 @@ mac?.onUpdate(next=>{
   if(busy||state.id!==next.id)return
   const lastPending=state.cloud&&pendingFiles()
   state=next
-  if(lastPending&&next.cloud&&!next.cloud.error&&!pendingFiles())message('Drive에서 확인했어요')
+  if(lastPending&&next.cloud&&!next.cloud.error&&!pendingFiles())message('Everything is in Drive')
   // Keep typed names, pending copy choices, secrets and in-progress times intact.
   if(box.hidden)return
   if(['home','preferences','connections','connection','drive'].includes(page)||
@@ -685,7 +741,7 @@ function bindPrompt(){
   const form=$('prompt'),toggle=$('promptToggle'),field=$('promptText'),send=$('promptSend')
   form.hidden=false
   function expand(open){
-    const label=open?'입력창 접기':'입력창 펼치기'
+    const label=open?'Hide the field':'Ask Dida'
     toggle.replaceChildren(icon(open?'collapse':'prompt'))
     toggle.setAttribute('aria-expanded',String(open))
     toggle.setAttribute('aria-label',label)
@@ -704,7 +760,7 @@ function bindPrompt(){
     form.classList.toggle('waiting',on)
     field.readOnly=on
     send.replaceChildren(icon(on?'stop':'send'))
-    send.setAttribute('aria-label',on?'멈추기':'보내기')
+    send.setAttribute('aria-label',on?'Stop':'Send')
     clearInterval(search)
     if(!on)return dida.stop?.()
     // Dida looks around until the answer arrives.
@@ -747,6 +803,8 @@ window.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing)return
   if((e.metaKey||e.ctrlKey)&&e.key===','){e.preventDefault();settings()}
   if(e.key==='Escape'&&!box.hidden){
+    const open=box.querySelector('.menu:not([hidden])')
+    if(open){closeMenus();return openerOf(open).focus()}
     if(page==='home'||page==='preferences'&&shortcut)toggle(false)
     else back()
   }
@@ -825,7 +883,7 @@ async function displaySigns(groups,id){
     if(id!==lastDrop)return
     pet.dataset.sign=label
     pet.dataset.quantity=count
-    pet.setAttribute('aria-description',label+' '+count+'개 받는 중')
+    pet.setAttribute('aria-description','Receiving '+count+' × '+label)
     dida.receive(file,count,i>0)
     if($('character').hidden){
       const sign=$('fallbackSign')
@@ -833,7 +891,7 @@ async function displaySigns(groups,id){
       $('still').hidden=true
       $('grip').hidden=false
       paintSign(sign,label,count)
-      if(label==='사진'&&file.size<=48e6){
+      if(label==='Photo'&&file.size<=48e6){
         createImageBitmap(file,{resizeWidth:480}).then(bitmap=>{
           if(id===lastDrop&&pet.dataset.sign===label)paintSign(sign,label,count,bitmap)
           bitmap.close()
@@ -844,13 +902,13 @@ async function displaySigns(groups,id){
   }
 }
 const petHint=pet.getAttribute('aria-description')
-const fileReactions={사진:'wash',PDF:'cache',문서:'cache',동영상:'scout',링크:'scout'}
+const fileReactions={Photo:'wash',PDF:'cache',Doc:'cache',Video:'scout',Link:'scout'}
 async function accept(files){
   if(!files.length||busy)return
   const id=++lastDrop
   holding=true
   endDemo()
-  message(files.length+'개 저장 중…',60000)
+  message('Saving '+count(files.length,'item')+'…',60000)
   // Keep the whole batch together for storage. Only the placards are grouped.
   const groups=signs(files)
   const [saved]=await Promise.all([

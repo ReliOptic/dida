@@ -1,3 +1,4 @@
+import {press} from './menu.mjs'
 import {_electron as electron} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir,mkdtemp,rm,writeFile,readFile} from 'node:fs/promises'
@@ -52,7 +53,7 @@ try{
   await pet.click({button:'right'})
   await page.click('#openAppearance')
   await page.locator('#petScale').fill('1.3')
-  await page.click('#close')
+  await press(page,'close')
   await page.waitForFunction(w=>innerWidth===w,Math.round(petBase*1.3))
   await page.waitForTimeout(500)
   const rect=await pet.boundingBox()
@@ -67,8 +68,8 @@ try{
   assert.equal(await pet.getAttribute('data-receiving'),null)
   await page.waitForTimeout(380)
   await shot('near')
-  for(const [src,label,action] of [[pdf,'PDF','cache'],[picture,'사진','wash'],
-    [{mimeType:'text/uri-list',data:'https://example.org/dida'},'링크','scout']]){
+  for(const [src,label,action] of [[pdf,'PDF','cache'],[picture,'Photo','wash'],
+    [{mimeType:'text/uri-list',data:'https://example.org/dida'},'Link','scout']]){
     if(src!==pdf)await send('dragEnter',src)
     await send('dragOver',src)
     assert.equal(await pet.getAttribute('data-receiving'),'')
@@ -82,7 +83,7 @@ try{
     await send('drop',src)
     await page.waitForFunction(sign=>document.querySelector('#squirrel').dataset.sign===sign&&
       document.querySelector('#character').dataset.motion==='receive'&&document.querySelector('#notice .icon-acorn'),label)
-    assert.match(await page.textContent('#notice'),/1개 저장/)
+    assert.match(await page.textContent('#notice'),/1 saved|Link saved/)
     assert(await page.isHidden('#box'))
     assert.equal(await pet.getAttribute('data-receiving'),null)
     if(typeof src==='string')assert.deepEqual(await readFile(join(root,'Dida',src.split('/').at(-1))),await readFile(src))

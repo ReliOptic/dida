@@ -1,173 +1,177 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Dida · 다람쥐 파일 도우미</title>
+  <title>Dida · A squirrel for your files</title>
   <link rel="icon" href="assets/dida.png">
   <link rel="stylesheet" href="style.css">
   <script defer src="bundle.js"></script>
 </head>
 <body>
   <main id="stage">
-    <button id="squirrel" aria-label="디다 보관함 열기" aria-description="파일을 디다 위에 놓으세요. 우클릭하면 설정이 열려요. Shift 키를 누르고 드래그하면 회전합니다." aria-haspopup="dialog" aria-expanded="false">
+    <button id="squirrel" aria-label="Open Dida" aria-description="Drop files on Dida. Right-click for settings. Hold Shift and drag to turn." aria-haspopup="dialog" aria-expanded="false">
       <img id="still" draggable="false" alt="" src="assets/dida.png">
       <canvas id="character" hidden></canvas>
       <canvas id="fallbackSign" width="512" height="512" hidden></canvas>
       <img id="grip" draggable="false" alt="" src="assets/grip.png" hidden>
       <span id="notice" role="status" hidden></span>
     </button>
-    <form id="prompt" aria-label="디다에게 묻기" hidden>
+    <form id="prompt" aria-label="Ask Dida" hidden>
       <button type="button" id="promptToggle" aria-controls="promptText" aria-expanded="false"
-              aria-label="입력창 펼치기" title="입력창 펼치기 (⌘/)" data-icon="prompt"></button>
-      <input id="promptText" type="text" aria-label="디다에게 묻기" autocomplete="off"
-             maxlength="500" placeholder="디다에게 묻기" hidden>
-      <button type="submit" id="promptSend" aria-label="보내기" data-icon="send" disabled hidden></button>
+              aria-label="Ask Dida" title="Ask Dida (⌘/)" data-icon="prompt"></button>
+      <input id="promptText" type="text" aria-label="Ask Dida" autocomplete="off"
+             maxlength="500" placeholder="Ask Dida" hidden>
+      <button type="submit" id="promptSend" aria-label="Send" data-icon="send" disabled hidden></button>
     </form>
     <div id="popover">
     <section id="box" role="dialog" aria-labelledby="heading" hidden>
       <header>
-        <button id="back" aria-label="한 단계 위로" hidden data-icon="back"></button>
-        <div class="brand" data-icon="acorn"></div>
+        <button id="back" aria-label="Back" title="Back" hidden data-icon="back"></button>
         <div class="title">
-          <h1 id="heading" tabindex="-1">Dida</h1>
-          <small id="metadata"><span id="location"></span><span id="amount"></span></small>
-          <button id="repair" class="failed" hidden></button>
+          <h1 id="heading" tabindex="-1">Today</h1>
+          <small id="metadata"></small>
         </div>
-        <button id="settings" title="디다 설정 (⌘,)" aria-label="디다 설정" data-icon="settings"></button>
-        <button id="quit" data-icon="quit" aria-label="Dida 종료" title="Dida 종료 (⌘Q)" hidden></button>
-        <button id="close" aria-label="닫기" title="닫기" data-icon="close"></button>
+        <button id="add" class="round" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu" data-icon="plus"></button>
+        <button id="more" class="round" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" data-icon="more"></button>
+        <div id="addMenu" class="menu" role="menu" aria-label="Add" hidden>
+          <button id="pick" role="menuitem" data-icon="file">Files…</button>
+          <button id="oneLink" role="menuitem" data-icon="link">Link</button>
+          <button id="folder" role="menuitem" data-icon="new">New folder</button>
+        </div>
+        <div id="moreMenu" class="menu" role="menu" aria-label="More" hidden>
+          <button id="reveal" role="menuitem" data-icon="finder" data-home hidden>Show in Finder</button>
+          <button id="quickSources" role="menuitem" data-icon="stash" data-home hidden>Auto-collect<small></small></button>
+          <button id="settings" role="menuitem" data-icon="settings" data-home>Settings<kbd>⌘,</kbd></button>
+          <button id="close" role="menuitem" data-icon="close">Close<kbd>esc</kbd></button>
+          <button id="quit" role="menuitem" data-icon="quit" hidden>Quit Dida<kbd>⌘Q</kbd></button>
+        </div>
       </header>
       <div id="home" data-page>
         <div id="inbox">
-          <div id="files"></div>
-          <div id="dropzone" data-icon="pointer">
-            <span id="dropText">파일이나 링크를 디다 위에 놓으세요</span>
+          <div id="today">
+            <button id="readBrief" title="Open daily brief">
+              <strong id="todayCount"></strong><span id="todaySummary"></span><i data-icon="next"></i>
+            </button>
+            <div id="week" role="group" aria-label="Last 7 days"></div>
           </div>
+          <div id="shelf" class="between"><h2>Library</h2><button id="sort" data-icon="wand"><span></span></button></div>
+          <div id="files"></div>
+          <div id="dropzone" data-icon="acorn"><span id="dropText">Drop files or links on Dida</span></div>
         </div>
-        <div class="tools">
-          <button id="pick" class="solid" data-icon="plus">파일 추가</button>
-          <button id="folder" data-icon="new">새 폴더</button>
-          <button id="oneLink" data-icon="link">링크 추가</button>
-        </div>
-        <div class="shortcuts">
-          <button id="reveal" data-icon="finder" hidden>Finder 열기</button>
-          <button id="sort" data-icon="wand">자동 정리</button>
-          <button id="quickDrive"><span></span></button>
-          <button id="quickSources" data-icon="stash" hidden>자동 수집</button>
-        </div>
-        <button id="readBrief" class="row" data-icon="brief">데일리 브리프<small id="todayCount"></small><i data-icon="next"></i></button>
+        <button id="repair" class="failed" hidden></button>
+        <button id="quickDrive"><span id="place"></span><span id="location"></span><span id="driveAction"></span></button>
       </div>
       <div id="preferences" data-page hidden>
         <div class="group">
-          <button class="row" id="prefsStorage" data-icon="disk">저장 및 정리<small id="dest"></small><i data-icon="next"></i></button>
-          <button class="row" id="openSources" data-icon="stash" hidden>자동 수집<small id="sourceCount"></small><i data-icon="next"></i></button>
-          <button class="row" id="openSchedule" data-icon="clock" hidden>브리프 예약<small id="scheduleTime"></small><i data-icon="next"></i></button>
-          <button class="row" id="openAgents" data-icon="prompt" hidden>에이전트<small id="agentName"></small><i data-icon="next"></i></button>
-          <button class="row" id="openAppearance" data-icon="appearance">크기와 투명도<small id="scaleSummary"></small><i data-icon="next"></i></button>
-          <button class="row" id="openCharacter" data-icon="leaf">캐릭터<small id="rateName"></small><i data-icon="next"></i></button>
+          <button class="row" id="prefsStorage" data-icon="disk">Storage<small id="dest"></small><i data-icon="next"></i></button>
+          <button class="row" id="openSources" data-icon="stash" hidden>Auto-collect<small id="sourceCount"></small><i data-icon="next"></i></button>
+          <button class="row" id="openSchedule" data-icon="clock" hidden>Daily brief<small id="scheduleTime"></small><i data-icon="next"></i></button>
+          <button class="row" id="openAgents" data-icon="prompt" hidden>Agent<small id="agentName"></small><i data-icon="next"></i></button>
+          <button class="row" id="openAppearance" data-icon="appearance">Size and opacity<small id="scaleSummary"></small><i data-icon="next"></i></button>
+          <button class="row" id="openCharacter" data-icon="leaf">Character<small id="rateName"></small><i data-icon="next"></i></button>
         </div>
-        <label class="row" id="loginSetting" hidden>Mac 로그인 시 디다 열기<input type="checkbox" id="launchAtLogin" role="switch"></label>
+        <label class="row" id="loginSetting" hidden>Open at login<input type="checkbox" id="launchAtLogin" role="switch"></label>
       </div>
       <div id="appearance" data-page hidden>
         <fieldset class="group">
-          <legend>다람쥐</legend>
-          <label>크기<input type="range" id="petScale"><output for="petScale"></output></label>
-          <label>투명도<input type="range" id="petOpacity"><output for="petOpacity"></output></label>
+          <legend>Dida</legend>
+          <label>Size<input type="range" id="petScale"><output for="petScale"></output></label>
+          <label>Opacity<input type="range" id="petOpacity"><output for="petOpacity"></output></label>
         </fieldset>
         <fieldset class="group">
-          <legend>메뉴판</legend>
-          <label>크기<input type="range" id="panelScale"><output for="panelScale"></output></label>
-          <label>투명도<input type="range" id="panelOpacity"><output for="panelOpacity"></output></label>
+          <legend>Board</legend>
+          <label>Size<input type="range" id="panelScale"><output for="panelScale"></output></label>
+          <label>Opacity<input type="range" id="panelOpacity"><output for="panelOpacity"></output></label>
         </fieldset>
-        <button class="text" id="resetAppearance" data-icon="reset">기본값으로 되돌리기</button>
+        <button class="text" id="resetAppearance" data-icon="reset">Reset to defaults</button>
       </div>
       <div id="behavior" data-page hidden>
         <div class="group">
-          <label class="row">평소 움직임
+          <label class="row">Idle movement
             <select id="frequency">
-              <option value="off">쉬기</option>
-              <option value="normal">보통</option>
-              <option value="often">활발하게</option>
+              <option value="off">Still</option>
+              <option value="normal">Normal</option>
+              <option value="often">Lively</option>
             </select>
           </label>
-          <label class="row">저장 효과음<input type="checkbox" role="switch" id="feedbackSound"></label>
-          <label class="row">마우스 따라보기<input type="checkbox" role="switch" id="track"></label>
+          <label class="row">Sound when saved<input type="checkbox" role="switch" id="feedbackSound"></label>
+          <label class="row">Follow the pointer<input type="checkbox" role="switch" id="track"></label>
         </div>
-        <h2>동작 미리보기</h2>
+        <h2>Preview a move</h2>
         <div class="between">
-          <select id="demo" aria-label="미리 볼 동작">
-            <option value="scout">탐색</option>
-            <option value="wash">세수</option>
-            <option value="cache">숨기기</option>
-            <option value="snack">간식</option>
-            <option value="sleep">낮잠</option>
+          <select id="demo" aria-label="Move to preview">
+            <option value="scout">Scout</option>
+            <option value="wash">Wash</option>
+            <option value="cache">Cache</option>
+            <option value="snack">Snack</option>
+            <option value="sleep">Nap</option>
           </select>
-          <button id="play" class="solid" data-icon="play">재생</button>
+          <button id="play" class="solid" data-icon="play">Play</button>
         </div>
       </div>
       <div id="schedule" data-page hidden>
         <div class="group">
-          <label class="row">매일 저장할 시각<input id="at" type="time" required></label>
-          <label class="row">저장 후 알림<input id="notify" role="switch" type="checkbox"></label>
+          <label class="row">Save every day at<input id="at" type="time" required></label>
+          <label class="row">Notify me<input id="notify" role="switch" type="checkbox"></label>
         </div>
         <p id="scheduleNote"></p>
       </div>
       <form id="shareForm" data-page hidden>
-        <input id="url" placeholder="https:// 또는 Obsidian 링크" required aria-label="원본 링크" autocomplete="off" maxlength="4096">
-        <input id="linkName" placeholder="제목 (선택)" aria-label="링크 제목" maxlength="68">
-        <textarea id="memo" rows="3" placeholder="메모 (선택)" aria-label="메모" maxlength="10000"></textarea>
-        <button class="solid">링크 보관</button>
+        <input id="url" placeholder="https:// or Obsidian link" required aria-label="Link" autocomplete="off" maxlength="4096">
+        <input id="linkName" placeholder="Title (optional)" aria-label="Link title" maxlength="68">
+        <textarea id="memo" rows="3" placeholder="Note (optional)" aria-label="Note" maxlength="10000"></textarea>
+        <button class="solid">Save link</button>
       </form>
       <section id="connections" data-page hidden>
         <div id="collectionState" class="rhythm">
-          <div class="between"><span data-icon="leaf"></span><strong id="watchTitle"></strong><button id="sourceSync">지금 수집</button></div>
+          <div class="between"><span data-icon="leaf"></span><strong id="watchTitle"></strong><button id="sourceSync">Check now</button></div>
           <small id="watchCount"></small>
         </div>
         <div id="connectionsList"></div>
-        <button id="another" class="soft" data-icon="plus">수집할 곳 추가</button>
+        <button id="another" class="soft" data-icon="plus">Add a source</button>
       </section>
       <section id="connection" data-page hidden>
         <div class="card"><strong id="sourceTitle"></strong><small id="sourceInfo"></small></div>
-        <label class="row">자동 수집<input id="sourceActive" role="switch" type="checkbox"></label>
-        <p>연결을 해제해도 원본과 보관한 사본은 남아요. 아직 가져오지 않은 대기 목록은 지워져요.</p>
-        <button id="removeSource" class="danger">연결 해제</button>
+        <label class="row">Auto-collect<input id="sourceActive" role="switch" type="checkbox"></label>
+        <p>Disconnecting keeps the originals and your saved copies. Items still waiting are cleared.</p>
+        <button id="removeSource" class="danger">Disconnect</button>
       </section>
       <form id="sourceForm" data-page autocomplete="off" hidden>
-        <label>수집할 곳
+        <label>Source
           <select id="sourceKind">
-            <option value="Folder">Mac 폴더</option>
+            <option value="Folder">Mac folder</option>
             <option>Obsidian</option>
-            <option value="Notion">Notion · 한 페이지</option>
-            <option value="Slack">Slack · 한 메시지</option>
-            <option value="Channel">Slack · 채널 새 글</option>
+            <option value="Notion">Notion · one page</option>
+            <option value="Slack">Slack · one message</option>
+            <option value="Channel">Slack · new channel posts</option>
           </select>
         </label>
         <div id="watchFolder">
-          <label>가져올 자료
+          <label>Collect
             <select id="fileMode">
-              <option value="papers">사진과 문서</option>
-              <option value="photos">사진과 이미지</option>
-              <option value="screenshots">스크린샷만</option>
-              <option value="documents">문서 · 표 · 발표 자료</option>
-              <option value="pdf">PDF만</option>
+              <option value="papers">Photos and documents</option>
+              <option value="photos">Photos and images</option>
+              <option value="screenshots">Screenshots only</option>
+              <option value="documents">Documents, sheets, slides</option>
+              <option value="pdf">PDFs only</option>
             </select>
           </label>
-          <label class="check"><input id="subfolders" type="checkbox">하위 폴더 포함</label>
-          <label class="check"><input id="existing" type="checkbox">기존 자료도 가져오기</label>
+          <label class="check"><input id="subfolders" type="checkbox">Include subfolders</label>
+          <label class="check"><input id="existing" type="checkbox">Include existing items</label>
         </div>
-        <input id="sourceUrl" placeholder="페이지 또는 메시지 링크" aria-label="수집할 원본 주소" type="url" required maxlength="4096">
-        <input id="sourceToken" placeholder="읽기 권한 토큰" type="password" aria-label="서비스 토큰" required autocomplete="new-password">
+        <input id="sourceUrl" placeholder="Page or message link" aria-label="Source link" type="url" required maxlength="4096">
+        <input id="sourceToken" placeholder="Read-access token" type="password" aria-label="Service token" required autocomplete="new-password">
         <p id="scopeText"></p>
-        <button class="solid" id="addConnection">연결하기</button>
+        <button class="solid" id="addConnection">Connect</button>
       </form>
       <section id="brief" data-page hidden>
         <div class="rhythm">
           <div class="between">
-            <button id="earlier" data-icon="back" aria-label="전날"></button>
-            <input id="briefDay" type="date" aria-label="브리프 날짜">
-            <button id="later" data-icon="next" aria-label="다음 날"></button>
+            <button id="earlier" data-icon="back" aria-label="Previous day"></button>
+            <input id="briefDay" type="date" aria-label="Brief date">
+            <button id="later" data-icon="next" aria-label="Next day"></button>
           </div>
           <div id="briefSummary"></div>
         </div>
@@ -179,45 +183,45 @@
           <div class="between"><span id="storageIcon"></span><strong id="currentStorage"></strong></div>
           <small id="driveState"></small>
         </div>
-        <button id="authorize" class="solid" hidden>폴더 권한 다시 허용</button>
+        <button id="authorize" class="solid" hidden>Allow folder access</button>
         <div id="filingOptions">
-          <label class="row">새 파일 정리
+          <label class="row">File new items
             <select id="filing">
-              <option value="manual">현재 폴더에 저장</option>
-              <option value="category">파일 종류별</option>
-              <option value="daily">날짜별 · 중복 제외</option>
+              <option value="manual">In the open folder</option>
+              <option value="category">By type</option>
+              <option value="daily">By date, no duplicates</option>
             </select>
           </label>
           <small id="filingHint"></small>
         </div>
         <div class="group">
           <button id="chooseFolder" class="row" data-icon="folder"><span></span><i data-icon="next"></i></button>
-          <button id="googleLogin" class="row" data-icon="drive" hidden>Google Drive 연결<i data-icon="next"></i></button>
-          <button id="syncDrive" class="row" data-icon="sync" hidden>다시 동기화</button>
-          <button id="driveFolder" class="row" data-icon="open" hidden>Drive 폴더 열기</button>
-          <button id="manage" class="row" data-icon="settings" hidden>계정 관리<i data-icon="next"></i></button>
+          <button id="googleLogin" class="row" data-icon="drive" hidden>Connect Google Drive<i data-icon="next"></i></button>
+          <button id="syncDrive" class="row" data-icon="sync" hidden>Sync again</button>
+          <button id="driveFolder" class="row" data-icon="open" hidden>Open in Drive</button>
+          <button id="manage" class="row" data-icon="settings" hidden>Account<i data-icon="next"></i></button>
           <button id="local" class="row" data-icon="disk" hidden><span></span></button>
         </div>
-        <p id="pickerHelp" hidden>폴더 연결은 Mac 앱이나 Chrome, Edge의 새 창에서 사용할 수 있어요.</p>
-        <a id="topwindow" target="_blank" rel="noopener" hidden>새 창에서 폴더 연결</a>
+        <p id="pickerHelp" hidden>Connecting a folder works in the Mac app, or in a new Chrome or Edge window.</p>
+        <a id="topwindow" target="_blank" rel="noopener" hidden>Connect a folder in a new window</a>
       </section>
       <section id="migration" data-page hidden>
-        <p>선택한 폴더 안에 Dida 보관함을 만들어요. 기존 보관함은 그대로 남아요.</p>
-        <label class="check"><input type="checkbox" id="include">기존 자료도 함께 복사</label>
-        <button id="connect" class="solid">저장 폴더 선택</button>
-        <button id="export" class="text" hidden>저장 위치 변경 없이 사본만 내보내기</button>
+        <p>Dida creates its archive inside the folder you choose. Your current archive stays where it is.</p>
+        <label class="check"><input type="checkbox" id="include">Copy existing items too</label>
+        <button id="connect" class="solid">Choose folder</button>
+        <button id="export" class="text" hidden>Export a copy instead</button>
       </section>
       <section id="account" data-page hidden>
-        <div class="card"><strong id="email"></strong><small>이 기기에서 연결을 해제하면 동기화가 멈춰요. Drive 파일과 Mac에 저장한 사본은 남아요.</small></div>
-        <button id="reconnect" class="row" data-icon="drive">Google 계정 다시 연결<i data-icon="next"></i></button>
-        <button id="disconnect" class="danger">이 기기에서 연결 해제</button>
+        <div class="card"><strong id="email"></strong><small>Disconnecting stops syncing on this device. Files in Drive and copies on this Mac stay.</small></div>
+        <button id="reconnect" class="row" data-icon="drive">Reconnect Google account<i data-icon="next"></i></button>
+        <button id="disconnect" class="danger">Disconnect this device</button>
       </section>
       <section id="agents" data-page hidden>
-        <div id="agentRows" class="group" role="radiogroup" aria-label="질문에 답할 곳"></div>
+        <div id="agentRows" class="group" role="radiogroup" aria-label="Who answers"></div>
         <div class="group">
-          <label class="row">보관한 자료 읽기<input type="checkbox" role="switch" id="agentRead"></label>
-          <label class="row">웹 검색<input type="checkbox" role="switch" id="agentWeb"></label>
-          <label class="row">만든 파일 보관<input type="checkbox" role="switch" id="agentFiles"></label>
+          <label class="row">Read my archive<input type="checkbox" role="switch" id="agentRead"></label>
+          <label class="row">Search the web<input type="checkbox" role="switch" id="agentWeb"></label>
+          <label class="row">Keep files it makes<input type="checkbox" role="switch" id="agentFiles"></label>
         </div>
       </section>
       <section id="answer" data-page hidden>
@@ -225,8 +229,8 @@
         <div id="answerRows"></div>
       </section>
       <form id="make" data-page hidden>
-        <input id="name" required autocomplete="off" maxlength="100" placeholder="폴더 이름" aria-label="폴더 이름">
-        <button type="submit" class="solid">만들고 열기</button>
+        <input id="name" required autocomplete="off" maxlength="100" placeholder="Folder name" aria-label="Folder name">
+        <button type="submit" class="solid">Create folder</button>
       </form>
       <div id="issue" role="alert" hidden></div>
     </section>

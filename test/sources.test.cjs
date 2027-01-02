@@ -46,7 +46,7 @@ test('Obsidian imports only selected notes, with incremental versions and no rec
   assert.equal(notes.length,2)
   assert(!notes[0].url.includes(home))
   assert.equal(linkInfo(notes[0].url).source,'Obsidian')
-  assert.match(notes[0].parent,/노트와 링크$/)
+  assert.match(notes[0].parent,/Notes and links$/)
   assert.equal(await fs.readFile(await library.location(notes[0].id),'utf8'),'first')
   await sources.remove(state.sources[0].id)
   assert.equal(library.prefs.sources.length,0)

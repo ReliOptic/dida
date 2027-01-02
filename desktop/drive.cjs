@@ -11,9 +11,9 @@ const property=(key,value)=>'properties has { key='+quote(key)+' and value='+quo
 const idPath=id=>encodeURIComponent(id)
 
 function problem(response){
-  if([401,403].includes(response.status))return Error('Google Drive 권한과 저장 공간을 확인하세요.')
-  if(response.status===429)return Error('Drive 요청이 많아요. 잠시 후 다시 시도합니다.')
-  return Error('Drive 전송을 마치지 못했어요. 다시 시도하세요. ('+response.status+')')
+  if([401,403].includes(response.status))return Error('Check Google Drive access and storage.')
+  if(response.status===429)return Error('Drive is busy. Dida will try again shortly.')
+  return Error('The Drive upload didn’t finish. Try again. ('+response.status+')')
 }
 
 class Drive {
@@ -85,20 +85,20 @@ class Drive {
     })
     if(!response.ok)throw problem(response)
     const session=response.headers.get('location')
-    if(!session)throw Error('Drive에서 업로드 주소를 받지 못했어요.')
+    if(!session)throw Error('Drive didn’t return an upload address.')
     const result=await this.send(session,{method:'PUT',headers:{'Content-Type':blob.type||'application/octet-stream'},body:blob})
     if(!result.ok)throw problem(result)
   }
   async put(library,entry){
     const file=await library.location(entry.id)
-    if(await hashFile(file)!==entry.digest)throw Error('저장 후 파일이 바뀌었어요. 파일을 다시 놓아 주세요.')
+    if(await hashFile(file)!==entry.digest)throw Error('The file changed after it was saved. Drop it again.')
     const role=entry.data?'briefData':entry.report?'brief':'item'
     const unique=entry.report?property('didaDay',entry.day):property('didaKey',entry.digest)
     const candidates=await this.list(property('didaRole',role)+' and '+unique)
     const previous=candidates[0]||(entry.uploadId?await this.get(entry.uploadId):null)
     if(previous&&previous.sha256Checksum!==entry.digest&&!entry.data&&
       (!entry.report||previous.sha256Checksum!==previous.properties?.didaKey))
-      throw Error('Drive의 사본이 변경됐어요. 원본을 확인하세요.')
+      throw Error('The copy in Drive was changed. Check the original.')
     const blob=await openAsBlob(file,{type:entry.data?'application/json':entry.name.endsWith('.md')?'text/markdown':''})
     let id=previous?.id
     if(!previous||previous.sha256Checksum!==entry.digest){
@@ -121,7 +121,7 @@ class Drive {
     }
     const verified=await this.get(id)
     if(!verified||Number(verified.size)!==blob.size||verified.sha256Checksum!==entry.digest||
-      verified.properties?.didaRole!==role)throw Error('Drive에서 파일 크기와 내용을 확인하지 못했어요.')
+      verified.properties?.didaRole!==role)throw Error('Drive couldn’t confirm the file’s size and contents.')
     entry.remoteId=id
     entry.day=verified.properties.didaDay
     delete entry.error

@@ -1,3 +1,4 @@
+import {press} from './menu.mjs'
 import {_electron as electron} from 'playwright'
 import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
 import {resolve,join} from 'node:path'
@@ -19,7 +20,7 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   const ready=()=>page.waitForSelector('#stage:not([data-busy])')
-  const click=async id=>{await page.click('#'+id);await ready()}
+  const click=async id=>{await press(page,id);await ready()}
   const session=await page.context().newCDPSession(page)
   const drag=async(data,record=false)=>{
     const box=await page.locator('#inbox').boundingBox()
@@ -54,15 +55,15 @@ try{
   const entries=()=>page.locator('#files button span').allTextContents()
   assert.deepEqual((await entries()).filter(name=>!/^\d{4}$/.test(name)).sort(),['리서치.pdf','example.org.md'].sort())
   await click('sort')
-  assert.equal(await readFile(join(root,'Dida','문서','리서치.pdf'),'utf8'),'research')
+  assert.equal(await readFile(join(root,'Dida','Documents','리서치.pdf'),'utf8'),'research')
   assert.equal(await readFile(pdf,'utf8'),'research')
   const picking=page.waitForEvent('filechooser')
   await click('pick')
   const picker=await picking
   await picker.setFiles(resolve('app/assets/dida.png'))
   await ready()
-  assert.equal(await page.getAttribute('#squirrel','data-sign'),'사진')
-  assert.deepEqual((await entries()).filter(name=>!/^\d{4}$/.test(name)).sort(),['문서','dida.png'].sort())
+  assert.equal(await page.getAttribute('#squirrel','data-sign'),'Photo')
+  assert.deepEqual((await entries()).filter(name=>!/^\d{4}$/.test(name)).sort(),['Documents','dida.png'].sort())
   await click('folder')
   assert(await page.isVisible('#name'))
   await page.keyboard.press('Escape')

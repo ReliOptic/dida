@@ -8,7 +8,7 @@
       attributes = { LastUpgradeCheck = 1600; };
       buildConfigurationList = 100000000000000000000010;
       compatibilityVersion = "Xcode 16.0";
-      developmentRegion = ko;
+      developmentRegion = en;
       knownRegions = (ko, en, Base);
       mainGroup = 100000000000000000000002;
       productRefGroup = 100000000000000000000003;

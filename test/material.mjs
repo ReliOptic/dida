@@ -1,3 +1,4 @@
+import {press} from './menu.mjs'
 import {_electron as electron} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises'
@@ -55,7 +56,7 @@ async function launch(restart=false){
         matchMedia('(prefers-color-scheme: '+s+')').matches,[scheme,value])
     }
     await media()
-    const click=id=>page.locator('#'+id).click()
+    const click=id=>press(page,id)
     async function check(label,prefs=defaults){
       const pet=Math.round(petBase*prefs.petScale),width=panelBase*prefs.panelScale
       await page.waitForFunction(([s,w])=>{
@@ -146,13 +147,13 @@ async function launch(restart=false){
     assert(await field.evaluate(el=>el===document.activeElement))
     await field.fill('  ')
     assert(await page.isDisabled('#promptSend'))
-    await field.fill('오늘 모인 자료')
+    await field.fill('What did I save today?')
     await field.press('Enter')
     await page.waitForSelector('#notice:visible')
     // With no agent connected, Dida answers from its own archive.
-    await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('찾지 못했어요'))
+    await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Nothing matched'))
     assert.equal(await field.inputValue(),'')
-    await field.fill('오늘 모인 자료')
+    await field.fill('What did I save today?')
     assert(await page.isHidden('#box'))
     await field.press('Escape')
     await page.waitForFunction(h=>innerHeight===h,idleHeight)
@@ -161,7 +162,7 @@ async function launch(restart=false){
     assert.equal(home.right,false)
     await captures('home')
     await click('promptToggle')
-    assert.equal(await field.inputValue(),'오늘 모인 자료')
+    assert.equal(await field.inputValue(),'What did I save today?')
     const expanded=await check('prompt + menu')
     assert.deepEqual(expanded.bounds,home.bounds)
     await captures('prompt')

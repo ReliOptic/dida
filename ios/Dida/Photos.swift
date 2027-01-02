@@ -29,32 +29,32 @@ enum Today {
 }
 
 struct TodayPhotosIntent: AppIntent {
-    static let title: LocalizedStringResource = "오늘 사진 확인"
-    static let description = IntentDescription("오늘 찍은 사진이 있으면 Dida에서 고를 수 있도록 알립니다.")
+    static let title: LocalizedStringResource = "Check today’s photos"
+    static let description = IntentDescription("Lets you know when there are photos from today to choose from.")
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard Today.allowed else { return .result(dialog: "먼저 Dida에서 사진 접근을 허용하세요.") }
+        guard Today.allowed else { return .result(dialog: "Allow photo access in Dida first.") }
         let count = Today.images().count
-        guard count > 0 else { return .result(dialog: "오늘 찍은 사진이 없어요.") }
+        guard count > 0 else { return .result(dialog: "No photos from today.") }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard [.authorized, .provisional].contains(settings.authorizationStatus) else {
-            return .result(dialog: "Dida에서 단축어 알림을 허용하세요.")
+            return .result(dialog: "Allow notifications in Dida.")
         }
         let note = UNMutableNotificationContent()
-        note.title = "오늘 담을 사진을 골라 보세요"
-        note.body = "사진 \(count)장 중 남길 사진만 Drive에 보관할 수 있어요."
+        note.title = "Pick today’s keepers"
+        note.body = "\(count == 1 ? "1 photo" : "\(count) photos") from today. Only the ones you pick go to Drive."
         note.sound = .default
         note.userInfo = ["route": "photos"]
         try await center.add(UNNotificationRequest(identifier: "today-photos", content: note, trigger: nil))
-        return .result(dialog: "오늘 사진을 확인했어요.")
+        return .result(dialog: "Checked today’s photos.")
     }
 }
 
 struct DidaShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: TodayPhotosIntent(), phrases: ["\(.applicationName) 오늘 사진 확인"],
-                    shortTitle: "오늘 사진 확인", systemImageName: "photo.on.rectangle.angled")
+        AppShortcut(intent: TodayPhotosIntent(), phrases: ["Check today’s photos in \(.applicationName)"],
+                    shortTitle: "Check today’s photos", systemImageName: "photo.on.rectangle.angled")
     }
 }
 

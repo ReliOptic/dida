@@ -33,7 +33,7 @@ function resize(open=panelOpen,prompt=promptOpen){
 async function run(command,payload){
   const parent=payload?.parent||''
   if(payload?.libraryId&&payload.libraryId!==library.root&&command!=='status')
-    throw Error('보관함이 바뀌었어요. 저장 위치를 확인하세요.')
+    throw Error('The archive changed. Check where it’s saved.')
   switch(command){
     case 'disconnect':return service.disconnect()
     case 'options':return service.configure(payload)
@@ -42,13 +42,13 @@ async function run(command,payload){
     case 'report':{
       try{
         const brief=await service.brief(payload.day,command==='report')
-        if(command==='report'&&!brief.entries.length)throw Error('이 날짜에 저장이 확인된 자료가 없어요.')
+        if(command==='report'&&!brief.entries.length)throw Error('Nothing is confirmed as saved for that day.')
       }catch(e){throw Error(friendly(e))}
       break
     }
     case 'openEntry':{
       const entry=[...library.items,...library.remoteItems].find(x=>x.id===payload.id&&!x.folder)
-      if(!entry)throw Error('이 항목을 찾을 수 없어요.')
+      if(!entry)throw Error('That item can’t be found.')
       if(payload.origin&&entry.sourceId){
         const source=library.prefs.sources.find(x=>x.id===entry.sourceId)
         shell.showItemInFolder(await original(source,entry.originalPath))
@@ -78,18 +78,18 @@ async function run(command,payload){
       let dir
       if(kind==='Folder'){
         const answer=await dialog.showOpenDialog(win,{
-          title:'디다가 살펴볼 Mac 폴더',
-          message:(payload.include?'기존 자료와 새 자료를':'연결 후 추가하거나 바꾼 자료만')+
-            (payload.recursive?' 하위 폴더까지 포함해 ':' 이 폴더에서 ')+library.status().label+'에 복사해요. 원본은 그대로 둡니다.',
-          buttonLabel:'이 폴더에서 모으기',properties:['openDirectory']
+          title:'Choose a folder for Dida to watch',
+          message:'Dida copies '+(payload.include?'existing and new items':'items added or changed from now on')+
+            (payload.recursive?', subfolders included,':'')+' to '+library.status().label+'. Originals stay where they are.',
+          buttonLabel:'Watch Folder',properties:['openDirectory']
         })
         if(answer.canceled)return null
         dir=answer.filePaths[0]
       }else if(kind==='Obsidian'){
         const answer=await dialog.showOpenDialog(win,{
-          title:'Obsidian 보관함 또는 하위 폴더 선택',
-          message:'선택한 폴더 아래의 모든 Markdown 노트를 현재 저장 위치로 복사합니다. 변경된 노트는 새 사본으로 보관해요.',
-          buttonLabel:'이 폴더 연결',properties:['openDirectory']
+          title:'Choose an Obsidian vault or folder',
+          message:'Dida copies every Markdown note in this folder to your archive. Edited notes are kept as new copies.',
+          buttonLabel:'Connect Folder',properties:['openDirectory']
         })
         if(answer.canceled)return null
         dir=answer.filePaths[0]
@@ -106,22 +106,22 @@ async function run(command,payload){
     case 'local':return library.switchTo()
     case 'reveal':{
       const err=await shell.openPath(await library.directory(parent))
-      if(err)throw Error('폴더를 열 수 없어요.')
+      if(err)throw Error('The folder couldn’t be opened.')
       break
     }
     case 'file':shell.showItemInFolder(await library.location(payload.id)); break
     case 'connect':{
       const location=path.join(app.getPath('home'),'Library','CloudStorage')
       const answer=await dialog.showOpenDialog(win,{
-        title:'보관함을 만들 폴더 선택',
-        message:'선택한 위치에 Dida 폴더를 만들어요. 데스크톱용 Google Drive 폴더도 선택할 수 있어요.',
+        title:'Choose where to keep your archive',
+        message:'Dida creates its folder here. A Google Drive for desktop folder works too.',
         defaultPath:await driveStart(location),
-        properties:['openDirectory','createDirectory'],buttonLabel:'여기에 보관'
+        properties:['openDirectory','createDirectory'],buttonLabel:'Keep Here'
       })
       if(!answer.canceled)return library.switchTo(answer.filePaths[0],payload.include===true)
       return null
     }
-    default: throw Error('지원하지 않는 작업이에요.')
+    default: throw Error('That action isn’t supported.')
   }
   return library.status()
 }
@@ -207,7 +207,7 @@ function initWindow(){
       const now=new Date()
       if(now.toTimeString().slice(0,5)>=library.prefs.at)enrich(dayOf(now))
     }).catch(()=>{
-      if(!win.isDestroyed())win.webContents.send('library-error','자동 저장을 완료하지 못했어요. 저장 위치와 권한을 확인하세요.')
+      if(!win.isDestroyed())win.webContents.send('library-error','Autosave didn’t finish. Check the archive folder and its permissions.')
     }).finally(()=>{
       if(!win.isDestroyed())win.webContents.send('library-updated',library.status())
     })
@@ -215,15 +215,15 @@ function initWindow(){
   setInterval(schedule,60000).unref()
   win.webContents.once('did-finish-load',schedule)
   ipcMain.handle('library',(e,cmd,payload)=>{
-    if(!trusted(e))throw Error('접근할 수 없어요.')
+    if(!trusted(e))throw Error('Access denied.')
     const task=Object.hasOwn(independent,cmd)?Promise.resolve().then(()=>independent[cmd](payload)):
       enqueue(()=>run(cmd,payload))
     if(cmd==='google'||cmd==='ask')task.then(schedule,()=>{})
     if(cmd==='report')task.then(()=>enrich(payload.day),()=>{})
     if(['add','share','sourceAdd','sourceSync','local','connect','organize','options'].includes(cmd))schedule()
     return task.catch(error=>error.name==='AbortError'?null:({error:
-      Object.hasOwn(independent,cmd)?friendly(error):error.code==='EEXIST'?'같은 이름이 이미 있어요.':
-      error.code?'저장 폴더의 연결과 권한을 확인해 주세요.':error.message}))
+      Object.hasOwn(independent,cmd)?friendly(error):error.code==='EEXIST'?'That name is already taken.':
+      error.code?'Check the archive folder and its permissions.':error.message}))
   })
   ipcMain.on('widget',(e,cmd,data)=>{
     if(!trusted(e))return
@@ -282,8 +282,8 @@ app.whenReady().then(async()=>{
     if(win&&!win.isDestroyed())win.webContents.send('agents',agents.status())
   }
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {label:'Dida',submenu:[{role:'quit',label:'Dida 종료'}]},
-    {label:'편집',submenu:[{role:'undo'},{role:'redo'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]}
+    {label:'Dida',submenu:[{role:'quit',label:'Quit Dida'}]},
+    {label:'Edit',submenu:[{role:'undo'},{role:'redo'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]}
   ]))
   initWindow()
   win.webContents.once('did-finish-load',()=>agents.detect())
@@ -294,7 +294,7 @@ app.whenReady().then(async()=>{
     const {Notification}=require('electron')
     if(!Notification.isSupported())return
     const root=library.root
-    const note=new Notification({title:'Dida · '+day+' 브리프',body:summary})
+    const note=new Notification({title:'Your daily brief is ready',body:summary})
     note.on('click',()=>{
       if(win.isDestroyed()||library.root!==root)return
       win.show()

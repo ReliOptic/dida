@@ -40,8 +40,8 @@ struct BriefWidgetView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 16) {
-                    Link(destination: DidaRoute.briefURL) { figure(entry.brief?.items.count, "브리프") }
-                    Link(destination: DidaRoute.photosURL) { figure(entry.photos, "사진") }
+                    Link(destination: DidaRoute.briefURL) { figure(entry.brief?.items.count, "Brief") }
+                    Link(destination: DidaRoute.photosURL) { figure(entry.photos, "Photos") }
                 }
                 Spacer(minLength: 8)
                 if let brief = entry.brief {
@@ -81,7 +81,7 @@ struct BriefWidgetView: View {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: BriefCache.widgetKind, provider: BriefProvider()) { BriefWidgetView(entry: $0) }
             .configurationDisplayName("Dida")
-            .description("오늘 모인 자료를 확인하고 원본을 엽니다.")
+            .description("See what you saved today and open the original.")
             .supportedFamilies([.systemMedium])
     }
 }

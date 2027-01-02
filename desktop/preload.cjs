@@ -3,7 +3,7 @@ contextBridge.exposeInMainWorld('mac',{
   command:(name,payload)=>{
     if(name==='add'){
       const sources=payload.files.map(file=>webUtils.getPathForFile(file))
-      if(sources.some(path=>!path))throw Error('Finder에서 파일을 선택해 주세요.')
+      if(sources.some(path=>!path))throw Error('Choose the files in Finder.')
       payload={parent:payload.parent,libraryId:payload.libraryId,sources,auto:payload.auto===true,photoDays:payload.photoDays}
     }
     return ipcRenderer.invoke('library',name,payload)

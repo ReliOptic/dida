@@ -5,24 +5,24 @@ const {category,valid}=require('../app/files.js')
 const {validDay}=require('../app/archive.js')
 
 const modes=new Set(['papers','photos','documents','pdf','screenshots'])
-const papers=new Set(['문서','프레젠테이션','스프레드시트'])
+const papers=new Set(['Documents','Presentations','Spreadsheets'])
 const stamp=stat=>[stat.ino,stat.size,stat.mtimeMs,stat.ctimeMs].join(':')
 const inside=(dir,file)=>{
   const relative=path.relative(dir,file)
   return relative===''||relative!=='..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative)
 }
 function accepts(name,mode){
-  if(!valid(name)||name.startsWith('~')||/^(?:브리프(?: \(\d+\))?|desktop)\.md$/i.test(name))return false
+  if(!valid(name)||name.startsWith('~')||/^(?:(?:daily brief|브리프)(?: \(\d+\))?|desktop)\.md$/i.test(name))return false
   const type=category(name)
   if(mode==='pdf')return /\.pdf$/i.test(name)
   if(mode==='documents')return papers.has(type)
-  if(mode==='screenshots')return type==='이미지'&&/^(screen[ _-]?(shot|capture)|스크린샷|화면 캡처)/i.test(name.normalize('NFC'))
-  if(mode==='photos')return type==='이미지'
-  return mode==='papers'&&(papers.has(type)||type==='이미지')
+  if(mode==='screenshots')return type==='Images'&&/^(screen[ _-]?(shot|capture)|스크린샷|화면 캡처)/i.test(name.normalize('NFC'))
+  if(mode==='photos')return type==='Images'
+  return mode==='papers'&&(papers.has(type)||type==='Images')
 }
 
 async function photoDay(filename){
-  if(category(filename)!=='이미지')return
+  if(category(filename)!=='Images')return
   try{
     const exifr=process.versions.electron?require('../dist/exif.cjs'):require('exifr')
     const data=await exifr.parse(filename,{pick:['DateTimeOriginal'],reviveValues:false})
@@ -34,13 +34,13 @@ async function photoDay(filename){
 async function roots(source,library){
   const root=await fs.realpath(source.dir)
   const stat=await fs.stat(root)
-  if(!stat.isDirectory()||root!==source.dir||!modes.has(source.mode))throw Error('폴더와 수집 범위를 다시 선택하세요.')
+  if(!stat.isDirectory()||root!==source.dir||!modes.has(source.mode))throw Error('Choose the folder and what to collect again.')
   // A different directory or disk at the same path needs its own opt-in.
-  if(source.folderId&&source.folderId!==String(stat.ino))throw Error('원래 선택한 폴더가 바뀌었어요. 다시 연결하세요.')
+  if(source.folderId&&source.folderId!==String(stat.ino))throw Error('The folder you chose has changed. Connect it again.')
   source.folderId=String(stat.ino)
   const archives=await Promise.all([library.home,...Object.keys(library.data.collections)]
     .map(p=>fs.realpath(p).catch(()=>p)))
-  if(archives.some(p=>inside(p,root)))throw Error('Dida가 저장하는 폴더는 수집할 수 없어요.')
+  if(archives.some(p=>inside(p,root)))throw Error('Dida can’t collect from its own archive.')
   return {root,archives}
 }
 
@@ -66,11 +66,11 @@ async function scan(source,library){
 }
 
 async function original(source,name){
-  if(!source||source.kind!=='Folder'||typeof name!=='string')throw Error('수집 폴더의 연결을 확인하세요.')
+  if(!source||source.kind!=='Folder'||typeof name!=='string')throw Error('Check the connection to that folder.')
   const file=path.resolve(source.dir,name)
   const stat=await fs.lstat(file)
   if(!inside(source.dir,file)||await fs.realpath(file)!==file||!stat.isFile())
-    throw Error('원본 파일이 이동했어요.')
+    throw Error('The original file has moved.')
   return file
 }
 
@@ -115,7 +115,7 @@ async function forage(source,library,limit,manual){
   source.queue=pending
   source.pending=Object.keys(pending).length
   source.retry=failures
-  source.problem=failures.length?failures.length+'개를 읽지 못했어요. 파일 권한을 확인하세요.':''
+  source.problem=failures.length?'Couldn’t read '+failures.length+(failures.length===1?' file':' files')+'. Check permissions.':''
   return added
 }
 module.exports={forage,original,accepts,photoDay}

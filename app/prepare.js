@@ -5,7 +5,7 @@ import {category} from './files.js'
 import {recordInfo} from './archive.js'
 
 export async function captureDay(file){
-  if(category(file.name)!=='이미지')return
+  if(category(file.name)!=='Images')return
   try{
     const tags=await parse(file,{pick:['DateTimeOriginal'],reviveValues:false})
     return tags?.DateTimeOriginal?.slice(0,10).replaceAll(':','-')
@@ -28,7 +28,7 @@ export async function fingerprint(file){
 export async function prepareBatch(files,daily,share){
   const batch=[]
   for(const file of files){
-    const info=recordInfo(file.name,await captureDay(file),share?.source||'웹')
+    const info=recordInfo(file.name,await captureDay(file),share?.source||'Web')
     if(share?.url)info.url=share.url
     if(daily||share)info.digest=await fingerprint(file)
     batch.push(info)

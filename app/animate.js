@@ -26,7 +26,7 @@ function parcel(parent){
     const id=++stamp,label=kind(file)
     paintSign(surface,label,count)
     print.needsUpdate=true
-    if(label!=='사진'||file.size>48e6)return
+    if(label!=='Photo'||file.size>48e6)return
     try{
       const bitmap=await createImageBitmap(file,{resizeWidth:640})
       if(id===stamp){

@@ -19,18 +19,18 @@ test('Duplicate imports, folder navigation, collision-safe filing, restart',asyn
   const {lib,source,home}=await setup(t)
   await lib.mkdir('','자료')
   await lib.add('자료',[source,source])
-  await lib.mkdir('자료','이미지')
-  await fs.writeFile(path.join(lib.root,'자료/이미지/나무.PNG'),'foreign')
+  await lib.mkdir('자료','Images')
+  await fs.writeFile(path.join(lib.root,'자료/Images/나무.PNG'),'foreign')
   await lib.organize('자료')
   const restored=await new Library(home).init()
   assert.equal(restored.items.length,4)
-  assert.equal(plan(restored.items,'자료/이미지').length,0)
+  assert.equal(plan(restored.items,'자료/Images').length,0)
   for(const item of restored.items.filter(f=>!f.folder)){
-    assert.equal(item.parent,'자료/이미지')
+    assert.equal(item.parent,'자료/Images')
     assert.equal(await fs.readFile(await restored.location(item.id),'utf8'),'oak')
   }
   assert.equal(await fs.readFile(source,'utf8'),'oak')
-  assert.equal(await fs.readFile(path.join(lib.root,'자료/이미지/나무.PNG'),'utf8'),'foreign')
+  assert.equal(await fs.readFile(path.join(lib.root,'자료/Images/나무.PNG'),'utf8'),'foreign')
 })
 test('Only the selected library receives new files. Existing Drive folders stay separate.',async t=>{
   const {lib,source,tmp,home}=await setup(t)
@@ -59,8 +59,8 @@ test('External changes, symlinks and path traversal rejected',async t=>{
   await fs.symlink(tmp,path.join(lib.root,'safe'))
   await assert.rejects(()=>lib.add('safe',[source]))
   for(const name of ['','.','..','a/b','a\\b','a:b','.hidden','  '])assert.equal(valid(name),false)
-  assert.equal(category('a.key'),'프레젠테이션')
-  assert.equal(category('README'),'기타')
+  assert.equal(category('a.key'),'Presentations')
+  assert.equal(category('README'),'Other')
 })
 test('Carry the local tree over, then sort new arrivals and keep the originals',async t=>{
   const {tmp,home,lib,source}=await setup(t)
@@ -74,11 +74,11 @@ test('Carry the local tree over, then sort new arrivals and keep the originals',
   await lib.switchTo(drive,true)
   assert.equal(await fs.readFile(path.join(drive,'Dida/여름/원본/나무.PNG'),'utf8'),'oak')
   await lib.add('여름',[source,pdf,pdf],true)
-  await lib.add('여름/문서',[pdf],true)
+  await lib.add('여름/Documents',[pdf],true)
   const again=await new Library(home).init()
   assert.equal(again.status().external,true)
-  assert.equal(await fs.readFile(path.join(again.root,'여름/문서/note (3).PDF'),'utf8'),'private document')
-  assert.equal(await fs.readFile(path.join(again.root,'여름/이미지/나무.PNG'),'utf8'),'oak')
+  assert.equal(await fs.readFile(path.join(again.root,'여름/Documents/note (3).PDF'),'utf8'),'private document')
+  assert.equal(await fs.readFile(path.join(again.root,'여름/Images/나무.PNG'),'utf8'),'oak')
   assert.equal(await fs.readFile(pdf,'utf8'),'private document')
   await again.switchTo()
   assert.equal(again.items.length,3)
@@ -88,6 +88,19 @@ test('Carry the local tree over, then sort new arrivals and keep the originals',
 test('Signs group by file type, not just the first extension',()=>{
   const {kind,signs}=require('../app/sign.js')
   const files=[{name:'a.pdf'},{name:'B.heic'},{name:'c',type:'image/jpeg'},{name:'d',type:'application/pdf'},{name:'e.m4a'}]
-  assert.equal(kind({name:'PHOTO.JPG'}),'사진')
-  assert.deepEqual(signs(files).map(x=>[x.label,x.count]),[['PDF',2],['사진',2],['오디오',1]])
+  assert.equal(kind({name:'PHOTO.JPG'}),'Photo')
+  assert.deepEqual(signs(files).map(x=>[x.label,x.count]),[['PDF',2],['Photo',2],['Audio',1]])
+})
+
+test('Archives from before 0.7 keep their Korean folders',async()=>{
+  const {plan,destination}=await import('../app/files.js')
+  const {briefFor,groupOf}=await import('../app/archive.js')
+  const folder={name:'문서',parent:'',folder:true},file={name:'new.pdf',parent:'',folder:false}
+  assert.equal(await destination([folder],'','new.pdf',true,()=>assert.fail('made a second folder')),'문서')
+  assert.equal(plan([folder,file],'')[0].to,'문서')
+  assert.equal(plan([{...file,parent:'문서'}],'문서').length,0)
+  assert.equal(plan([{...file,parent:'2026/01/02/파일'}],'2026/01/02/파일').length,0)
+  assert.equal(groupOf({name:'a.pdf',group:'파일'}),'Files')
+  const old=[{name:'a.jpg',group:'사진',day:'2026-01-02'},{name:'b.jpg',group:'Photos',day:'2026-01-02'}]
+  assert.equal(briefFor(old,'2026-01-02').summary,'2 photos')
 })

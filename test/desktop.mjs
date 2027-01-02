@@ -1,3 +1,4 @@
+import {press} from './menu.mjs'
 import {petBase} from '../app/layout.js'
 import {_electron as electron} from 'playwright'
 import {resolve} from 'node:path'
@@ -32,7 +33,7 @@ try{
   await page.getByText('direct.txt').waitFor()
   await page.waitForTimeout(360)
   await page.screenshot({path:'test-results/native.png',omitBackground:true})
-  await page.locator('#folder').click()
+  await press(page,'folder')
   await page.fill('#name','디다')
   await page.locator('#make button').click()
   await page.getByRole('heading',{name:'디다'}).waitFor()
@@ -41,12 +42,12 @@ try{
   await page.setInputFiles('#input',input)
   await page.getByText('상수리.pdf').waitFor()
   await page.locator('#sort').click()
-  // The review panel also says 문서 while the disk operation is pending.
+  // The review panel also says Documents while the disk operation is pending.
   // Wait for the destination folder in the refreshed library, not its preview.
-  await page.locator('#files').getByText('문서',{exact:true}).waitFor()
-  assert.equal(await readFile(resolve(testHome,'Dida/디다/문서/상수리.pdf'),'utf8'),'a small acorn')
+  await page.locator('#files').getByText('Documents',{exact:true}).waitFor()
+  assert.equal(await readFile(resolve(testHome,'Dida/디다/Documents/상수리.pdf'),'utf8'),'a small acorn')
   assert.equal(await readFile(input,'utf8'),'a small acorn')
-  await page.locator('#close').click()
+  await press(page,'close')
   await page.waitForTimeout(320)
   await page.screenshot({path:'test-results/native-closed.png',omitBackground:true})
   // Use a test directory in place of the native panel. Exercise the actual
@@ -72,20 +73,20 @@ try{
   await page.check('#include')
   await page.locator('#connect').click()
   await page.getByText('Sync / Dida',{exact:true}).filter({visible:true}).waitFor()
-  assert.equal(await readFile(resolve(sync,'Dida/디다/문서/상수리.pdf'),'utf8'),'a small acorn')
-  await page.locator('#close').click()
+  assert.equal(await readFile(resolve(sync,'Dida/디다/Documents/상수리.pdf'),'utf8'),'a small acorn')
+  await press(page,'close')
   await page.waitForTimeout(400)
   assert(await drop(page,input,.4,.35))
   await page.waitForFunction(()=>!document.querySelector('#stage').hasAttribute('data-busy'))
   assert.equal(await pet.getAttribute('data-sign'),'PDF')
-  assert.equal(await readFile(resolve(sync,'Dida/문서/상수리.pdf'),'utf8'),'a small acorn')
+  assert.equal(await readFile(resolve(sync,'Dida/Documents/상수리.pdf'),'utf8'),'a small acorn')
   await page.waitForTimeout(550)
   await page.screenshot({path:'test-results/native-pdf.png',omitBackground:true})
   const png=resolve('app/assets/dida.png')
   assert(await drop(page,png,.4,.35))
   await page.waitForFunction(()=>!document.querySelector('#stage').hasAttribute('data-busy'))
-  assert.equal(await pet.getAttribute('data-sign'),'사진')
-  assert.deepEqual(await readFile(resolve(sync,'Dida/이미지/dida.png')),await readFile(png))
+  assert.equal(await pet.getAttribute('data-sign'),'Photo')
+  assert.deepEqual(await readFile(resolve(sync,'Dida/Images/dida.png')),await readFile(png))
   await page.waitForTimeout(550)
   await page.screenshot({path:'test-results/native-photo.png',omitBackground:true})
   await page.reload()

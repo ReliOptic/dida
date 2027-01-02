@@ -15,21 +15,21 @@ class Tiffin {
   }
   async json(url,init={}){
     for(let hops=0;hops<4;hops++){
-      if(!trusted(url))throw Error('연결할 주소를 확인할 수 없어요.')
+      if(!trusted(url))throw Error('The address couldn’t be verified.')
       const response=await this.request(url,{...init,redirect:'manual',signal:AbortSignal.timeout(20000)})
       const next=response.headers.get('location')
       if(response.status>=300&&response.status<400&&next&&!init.method){url=new URL(next,url).href;continue}
       const data=await response.json().catch(()=>({}))
-      if(!response.ok)throw Object.assign(Error('연결을 마치지 못했어요. 잠시 후 다시 시도하세요.'),{status:response.status})
+      if(!response.ok)throw Object.assign(Error('The connection didn’t finish. Try again in a moment.'),{status:response.status})
       return data
     }
-    throw Error('연결할 주소를 확인할 수 없어요.')
+    throw Error('The address couldn’t be verified.')
   }
   async discover(){
     const {resource,authorization_servers:[issuer]}=await this.json(home+'/.well-known/oauth-protected-resource')
     const meta=await this.json(new URL('/.well-known/oauth-authorization-server',issuer).href)
     const urls={resource,authorize:meta.authorization_endpoint,token:meta.token_endpoint,register:meta.registration_endpoint}
-    if(!Object.values(urls).every(trusted))throw Error('연결할 주소를 확인할 수 없어요.')
+    if(!Object.values(urls).every(trusted))throw Error('The address couldn’t be verified.')
     return urls
   }
   async login(open,signal){
@@ -48,7 +48,7 @@ class Tiffin {
     return this.json(urls.token,{method:'POST',body:new URLSearchParams({...params,resource:urls.resource})})
   }
   async store(urls,client_id,{access_token,refresh_token,expires_in=3600},previous){
-    if(!access_token||!(refresh_token||previous))throw Error('연결이 승인되지 않았어요. 다시 연결하세요.')
+    if(!access_token||!(refresh_token||previous))throw Error('The connection wasn’t approved. Connect again.')
     const tiffin={urls,client_id,access:access_token,refresh:refresh_token||previous,until:Date.now()+(expires_in-60)*1000}
     await this.vault.set('tiffin',tiffin)
     return tiffin
@@ -59,14 +59,14 @@ class Tiffin {
   // the connection. Share a single refresh between callers.
   async access(force){
     const {tiffin}=await this.vault.read()
-    if(!tiffin)throw Error('먼저 연결하세요.')
+    if(!tiffin)throw Error('Connect first.')
     if(!force&&Date.now()<tiffin.until)return tiffin
     this.refreshing??=this.token(tiffin.urls,{grant_type:'refresh_token',refresh_token:tiffin.refresh,client_id:tiffin.client_id})
       .then(data=>this.store(tiffin.urls,tiffin.client_id,data,tiffin.refresh))
       .catch(async e=>{
         if([400,401].includes(e.status)){
           await this.disconnect()
-          throw Error('연결이 만료됐어요. 다시 연결하세요.')
+          throw Error('The connection expired. Connect again.')
         }
         throw e
       }).finally(()=>{this.refreshing=null})
@@ -76,18 +76,18 @@ class Tiffin {
     const body=JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})
     for(const force of [false,true]){
       const {access,urls}=await this.access(force)
-      if(!trusted(urls.resource))throw Error('연결할 주소를 확인할 수 없어요.')
+      if(!trusted(urls.resource))throw Error('The address couldn’t be verified.')
       const limit=AbortSignal.timeout(45000)
       const response=await this.request(urls.resource,{method:'POST',body,redirect:'error',
         signal:signal?AbortSignal.any([signal,limit]):limit,
         headers:{Authorization:'Bearer '+access,'Content-Type':'application/json',Accept:'application/json, text/event-stream'}})
       if(response.status===401&&!force)continue
-      if(!response.ok)throw Error('답을 가져오지 못했어요. 잠시 후 다시 시도하세요.')
+      if(!response.ok)throw Error('Couldn’t get an answer. Try again in a moment.')
       const raw=await response.text()
       const messages=response.headers.get('content-type')?.includes('event-stream')?
         raw.split(/\r?\n/).filter(x=>x.startsWith('data:')).map(x=>JSON.parse(x.slice(5))):[JSON.parse(raw)]
       const reply=messages.find(x=>x.id===1)
-      if(!reply?.result||reply.result.isError)throw Error('답을 가져오지 못했어요. 잠시 후 다시 시도하세요.')
+      if(!reply?.result||reply.result.isError)throw Error('Couldn’t get an answer. Try again in a moment.')
       return reply.result.content.filter(x=>x.type==='text').map(x=>x.text)
     }
   }

@@ -52,7 +52,7 @@ class Library {
   }
   status(){
     const account=this.account
-    const label=account?'Google Drive / Dida':this.root===this.local?'이 Mac':this.root
+    const label=account?'Google Drive / Dida':this.root===this.local?'This Mac':this.root
     const {daily,notify,at,sources}=this.prefs
     return {items:this.items,remoteItems:this.remoteItems,label,id:this.root,external:this.root!==this.local,
       cloud:account?{email:account.email,rootId:account.rootId,error:account.error}:null,
@@ -84,7 +84,7 @@ class Library {
       else for(let i=0;;i++){
         target=path.join(parent,nextName('Dida',i))
         if(this.data.collections[target]){
-          if(!(await statOrNull(target)))throw Error('기존 Dida 폴더를 찾을 수 없어요.')
+          if(!(await statOrNull(target)))throw Error('The existing Dida folder can’t be found.')
           break
         }
         try{await fs.mkdir(target);break}
@@ -104,30 +104,30 @@ class Library {
       }catch(e){
         this.data.root=previous
         await this.commit()
-        throw Error("일부 항목을 복사하지 못했어요. 기존 보관함을 유지합니다. 선택한 폴더도 확인해 주세요.")
+        throw Error("Some items couldn’t be copied, so your archive stays where it is. Check the folder you chose.")
       }
     }
     return this.commit()
   }
   async directory(rel){
-    if(typeof rel!=='string')throw Error('폴더를 찾을 수 없어요.')
+    if(typeof rel!=='string')throw Error('The folder can’t be found.')
     let dest=this.root, parent=''
     const root=await statOrNull(dest)
-    if(!root?.isDirectory())throw Error('저장 폴더가 없어요. Drive 연결을 확인해 주세요.')
+    if(!root?.isDirectory())throw Error('The archive folder is missing. Check that its drive is connected.')
     for(const name of rel?rel.split('/'):[]){
       if(!valid(name)||!this.items.some(f=>f.folder&&f.parent===parent&&f.name===name))
-        throw Error('보관함의 폴더가 아니에요.')
+        throw Error('That folder isn’t in the archive.')
       dest=path.join(dest,name)
       const stat=await statOrNull(dest)
-      if(!stat?.isDirectory())throw Error('폴더가 이동했거나 연결이 끊겼어요.')
+      if(!stat?.isDirectory())throw Error('The folder moved or was disconnected.')
       parent=join(parent,name)
     }
     return dest
   }
   async mkdir(parent,name){
-    if(!valid(name))throw Error('이 폴더 이름은 쓸 수 없어요.')
+    if(!valid(name))throw Error('That folder name can’t be used.')
     const dir=await this.directory(parent)
-    if(this.items.some(x=>x.parent===parent&&x.name===name))throw Error('이미 같은 이름이 있어요.')
+    if(this.items.some(x=>x.parent===parent&&x.name===name))throw Error('That name is already taken.')
     await fs.mkdir(path.join(dir,name))
     this.items.push({id:randomUUID(),parent,name,folder:true})
     return this.commit()
@@ -136,7 +136,7 @@ class Library {
     const dir=await this.directory(parent)
     const basename=original||path.basename(source)
     const originalStat=await fs.lstat(source)
-    if(!valid(basename)||!originalStat.isFile())throw Error('일반 파일만 넣을 수 있어요.')
+    if(!valid(basename)||!originalStat.isFile())throw Error('Dida can only keep regular files.')
     for(let i=0;i<10000;i++){
       const name=nextName(basename,i)
       if(this.items.some(x=>x.parent===parent&&x.name===name))continue
@@ -144,11 +144,11 @@ class Library {
       try{await fs.copyFile(source,target,constants.COPYFILE_EXCL)}
       catch(e){if(e.code==='EEXIST')continue;throw e}
       const stat=await fs.lstat(target)
-      if(!stat.isFile()||stat.size!==originalStat.size)throw Error('저장된 파일 크기가 달라요. 연결을 확인해 주세요.')
+      if(!stat.isFile()||stat.size!==originalStat.size)throw Error('The saved file is a different size. Check the connection.')
       const {day,source:origin,group,collectedAt,digest,url,excerpt,remoteId,uploadId,syncedDigest,sourceId,originalPath}=info
       if(digest&&await hashFile(target)!==digest){
         await fs.unlink(target)
-        throw Error('복사하는 동안 파일이 변경됐어요. 원본을 다시 확인하세요.')
+        throw Error('The file changed while it was being copied. Check the original.')
       }
       const record={id:randomUUID(),name,parent,size:stat.size,modified:stat.mtimeMs,folder:false,
         day,source:origin,group,collectedAt,digest,url,excerpt,remoteId,uploadId,syncedDigest,sourceId,originalPath}
@@ -156,12 +156,12 @@ class Library {
       await this.commit()
       return record
     }
-    throw Error('같은 이름의 파일이 너무 많아요.')
+    throw Error('Too many files share that name.')
   }
   async ingest(parent,source,auto,options={}){
     const name=options.name||path.basename(source)
     const stat=await fs.lstat(source)
-    if(!stat.isFile()||!valid(name))throw Error('파일과 이름을 확인해 주세요.')
+    if(!stat.isFile()||!valid(name))throw Error('Check the file and its name.')
     const info=recordInfo(name,options.photoDay,options.source,options.now)
     if(options.url)info.url=options.url
     if(options.excerpt)info.excerpt=options.excerpt
@@ -199,7 +199,7 @@ class Library {
   async writeReport(brief){
     const parent=await ensurePath(this.items,dayPath(brief.day),this.mkdir.bind(this))
     const dir=await this.directory(parent)
-    return this.saveReport(brief.day,'브리프.md',markdown(brief),parent,dir)
+    return this.saveReport(brief.day,'Daily brief.md',markdown(brief),parent,dir)
   }
   // The same facts as data. updatedAt only moves when something else did, so
   // an unchanged brief is never uploaded again.
@@ -248,9 +248,9 @@ class Library {
   }
   async location(id){
     const entry=this.items.find(x=>x.id===id)
-    if(!entry||entry.folder)throw Error('파일을 찾을 수 없어요.')
+    if(!entry||entry.folder)throw Error('The file can’t be found.')
     const source=path.join(await this.directory(entry.parent),entry.name)
-    if(!(await statOrNull(source))?.isFile())throw Error('파일이 이동했거나 연결이 끊겼어요.')
+    if(!(await statOrNull(source))?.isFile())throw Error('The file moved or was disconnected.')
     return source
   }
   async organize(parent){
@@ -259,7 +259,7 @@ class Library {
       const unmodified=async()=>{
         const stat=await fs.lstat(source)
         if(!stat.isFile()||stat.size!==job.size||stat.mtimeMs!==job.modified)
-          throw Error('외부에서 바뀐 파일은 이동하지 않았어요.')
+          throw Error('A file changed outside Dida, so it wasn’t moved.')
       }
       await unmodified()
       if(!this.items.some(x=>x.parent===parent&&x.folder&&x.name===job.to))

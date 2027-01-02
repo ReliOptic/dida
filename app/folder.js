@@ -21,7 +21,7 @@ async function fresh(dir,name,reserved=new Set()){
     const candidate=nextName(name,i)
     if(!reserved.has(candidate)&&!await exists(dir,candidate))return candidate
   }
-  throw Error('같은 이름의 파일이 너무 많아요.')
+  throw Error('Too many files share that name.')
 }
 
 // A binding is kept in IndexedDB as structured data. It contains a directory
@@ -60,15 +60,15 @@ export class DiskFolder {
     return {items,label:base.name+' / '+root.name,external:true,id,locked:!await permitted(root)}
   }
   async ensure(){
-    if(!await permitted(this.root))throw Error('폴더 권한을 다시 연결해 주세요.')
+    if(!await permitted(this.root))throw Error('Allow access to the folder again.')
     const actual=await this.binding.base.getDirectoryHandle(this.root.name)
-    if(!await this.root.isSameEntry(actual))throw Error('저장 폴더가 바뀌었어요. 저장 위치를 다시 선택하세요.')
+    if(!await this.root.isSameEntry(actual))throw Error('The archive folder changed. Choose it again.')
   }
   async dir(path){
     let out=this.root,p=''
     if(path)for(const name of path.split('/')){
       if(!valid(name)||!this.items.some(x=>x.folder&&x.parent===p&&x.name===name))
-        throw Error('보관함의 폴더가 아니에요.')
+        throw Error('That folder isn’t in the archive.')
       out=await out.getDirectoryHandle(name)
       p=join(p,name)
     }
@@ -77,20 +77,20 @@ export class DiskFolder {
   async mkdir(parent,name){
     const dir=await this.dir(parent)
     if(!valid(name)||this.items.some(x=>x.parent===parent&&x.name===name)||await exists(dir,name))
-      throw Error('이미 있는 이름이거나 사용할 수 없는 폴더 이름이에요.')
+      throw Error('That folder name is taken or can’t be used.')
     await dir.getDirectoryHandle(name,{create:true})
     this.items.push({id:crypto.randomUUID(),folder:true,parent,name})
     await this.save()
   }
   async write(parent,blob,original,info={}){
-    if(!valid(original))throw Error('파일 이름을 확인해 주세요.')
+    if(!valid(original))throw Error('Check the file name.')
     const dir=await this.dir(parent)
     const reserved=new Set(this.items.filter(e=>e.parent===parent).map(e=>e.name))
     const name=await fresh(dir,original,reserved)
     const handle=await dir.getFileHandle(name,{create:true})
     const stream=await handle.createWritable({mode:'exclusive',keepExistingData:true})
     try{
-      if((await handle.getFile()).size)throw Error('같은 이름의 파일이 생겼어요. 다시 시도하세요.')
+      if((await handle.getFile()).size)throw Error('A file with that name just appeared. Try again.')
       await stream.write(blob)
       await stream.close()
     }catch(e){
@@ -98,20 +98,20 @@ export class DiskFolder {
       throw e
     }
     const disk=await handle.getFile()
-    if(disk.size!==blob.size)throw Error('저장된 파일 크기가 달라요. 연결을 확인해 주세요.')
+    if(disk.size!==blob.size)throw Error('The saved file is a different size. Check the connection.')
     const {day,source,group,collectedAt,digest,url}=info
     this.items.push({id:crypto.randomUUID(),parent,name,size:disk.size,modified:disk.lastModified,folder:false,
       day,source,group,collectedAt,digest,url})
     await this.save()
   }
   async file(entry){
-    if(!entry||entry.folder)throw Error('파일을 찾을 수 없어요.')
+    if(!entry||entry.folder)throw Error('The file can’t be found.')
     return (await (await this.dir(entry.parent)).getFileHandle(entry.name)).getFile()
   }
   async command(name,{parent='',files,id,auto,name:folderName,batch,daily},download){
     if(name==='status')return this.status()
     if(name==='authorize'){
-      if(await this.root.requestPermission(writeAccess)!=='granted')throw Error('폴더에 저장하려면 읽기와 쓰기 권한이 필요해요.')
+      if(await this.root.requestPermission(writeAccess)!=='granted')throw Error('Dida needs permission to read and save in that folder.')
     }
     await this.ensure()
     if(name==='mkdir')await this.mkdir(parent,folderName)
@@ -141,7 +141,7 @@ export class DiskFolder {
         const original=async()=>{
           const blob=await this.file(job)
           if(blob.size!==job.size||blob.lastModified!==job.modified)
-            throw Error('외부에서 변경된 파일은 이동하지 않았어요.')
+            throw Error('A file changed outside Dida, so it wasn’t moved.')
           return blob
         }
         const blob=await original()

@@ -17,17 +17,17 @@ struct GoogleDrive {
     @MainActor static func login() async throws -> GIDGoogleUser {
         guard let id = Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String,
               !id.hasPrefix("configure-") else {
-            throw Message("이 빌드에는 Google 연결 정보가 없어요")
+            throw Message("Google sign-in isn’t set up in this build")
         }
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive }),
               let root = scene.keyWindow?.rootViewController else {
-            throw Message("화면을 다시 열어 주세요.")
+            throw Message("Open Dida again.")
         }
         let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: root, hint: nil, additionalScopes: [scope])
         guard result.user.grantedScopes?.contains(scope) == true else {
             GIDSignIn.sharedInstance.signOut()
-            throw Message("Drive 파일 권한이 필요해요.")
+            throw Message("Dida needs permission to save to Drive.")
         }
         return result.user
     }
@@ -45,7 +45,7 @@ struct GoogleDrive {
         req.setValue("Bearer " + current.accessToken.tokenString, forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: req)
         guard let result = response as? HTTPURLResponse, (200..<300).contains(result.statusCode) else {
-            throw Message("Drive 연결과 권한을 확인하고 다시 시도하세요.")
+            throw Message("Check the Drive connection and try again.")
         }
         return (data, result)
     }
@@ -57,7 +57,7 @@ struct GoogleDrive {
         repeat {
             let (data, _) = try await request(files, query: query)
             guard let result = try JSONSerialization.jsonObject(with: data) as? Object,
-                  let batch = result["files"] as? [Object] else { throw Message("Drive 목록을 읽지 못했어요.") }
+                  let batch = result["files"] as? [Object] else { throw Message("Couldn’t read your Drive.") }
             rows.append(contentsOf: batch)
             query["pageToken"] = result["nextPageToken"] as? String
         } while query["pageToken"] != nil
@@ -67,7 +67,7 @@ struct GoogleDrive {
     func destination(day: String) async throws -> String {
         let folder = "application/vnd.google-apps.folder"
         var parent = "root"
-        for name in ["Dida"] + day.components(separatedBy: "-") + ["사진"] {
+        for name in ["Dida"] + day.components(separatedBy: "-") + ["Photos"] {
             let root = parent == "root"
             let match = root ? "properties has { key='didaRoot' and value='1' }" : "name='\(name)'"
             let found = try await find("'\(parent)' in parents and mimeType='\(folder)' and \(match)")
@@ -78,7 +78,7 @@ struct GoogleDrive {
                 if root { meta["properties"] = ["didaRoot": "1"] }
                 let (data, _) = try await request(files, query: ["fields": "id"], body: meta)
                 guard let file = try JSONSerialization.jsonObject(with: data) as? Object,
-                      let id = file["id"] as? String else { throw Message("폴더를 만들지 못했어요.") }
+                      let id = file["id"] as? String else { throw Message("Couldn’t create the folder.") }
                 parent = id
             }
         }
@@ -87,7 +87,7 @@ struct GoogleDrive {
 
     func upload(_ photo: PHAsset, day: String, parent: String) async throws -> Bool {
         guard let resource = PHAssetResource.assetResources(for: photo).first(where: { $0.type == .photo }) else {
-            throw Message("원본 사진을 찾지 못했어요.")
+            throw Message("Couldn’t find the original photo.")
         }
         let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: local) }
@@ -109,7 +109,7 @@ struct GoogleDrive {
         let (_, start) = try await request("https://www.googleapis.com/upload/drive/v3/files",
             query: ["uploadType": "resumable", "fields": "id,size,sha256Checksum"], body: meta)
         guard let location = start.value(forHTTPHeaderField: "Location"), let url = URL(string: location),
-              url.scheme == "https", url.host == "www.googleapis.com" else { throw Message("Drive 주소를 확인하지 못했어요.") }
+              url.scheme == "https", url.host == "www.googleapis.com" else { throw Message("The Drive address couldn’t be verified.") }
         var req = URLRequest(url: url)
         req.httpMethod = "PUT"
         req.setValue(UTType(resource.uniformTypeIdentifier)?.preferredMIMEType ?? "application/octet-stream",
@@ -118,7 +118,7 @@ struct GoogleDrive {
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               let file = try JSONSerialization.jsonObject(with: data) as? Object,
               file["sha256Checksum"] as? String == key, file["size"] as? String == String(bytes.count) else {
-            throw Message("사진의 전송을 확인하지 못했어요. 다시 시도하세요.")
+            throw Message("Couldn’t confirm the upload. Try again.")
         }
         return true
     }

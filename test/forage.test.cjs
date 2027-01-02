@@ -57,7 +57,7 @@ test('A watched folder ignores its baseline, waits for stable changes and resume
   await minute(next)
   const copies=restored.items.filter(f=>!f.folder&&!f.report)
   assert.equal(copies.length,1)
-  assert.equal(copies[0].parent,dayPath(dayOf())+'/파일')
+  assert.equal(copies[0].parent,dayPath(dayOf())+'/Files')
   assert.equal(copies[0].source,'Mac · Inbox')
   assert.equal(await original(restored.prefs.sources[0],copies[0].originalPath),incoming)
   assert.equal(await fs.readFile(await restored.location(copies[0].id),'utf8'),'finished content')

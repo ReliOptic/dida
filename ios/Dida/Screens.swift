@@ -12,9 +12,9 @@ struct LibraryScreen: View {
     var body: some View {
         TabView(selection: $tab) {
             PhotosScreen(library: library)
-                .tabItem { Label("오늘 사진", systemImage: "photo.on.rectangle.angled") }.tag(Tab.photos)
+                .tabItem { Label("Photos", systemImage: "photo.on.rectangle.angled") }.tag(Tab.photos)
             BriefScreen(library: library)
-                .tabItem { Label("데일리 브리프", systemImage: "newspaper") }.tag(Tab.brief)
+                .tabItem { Label("Brief", systemImage: "newspaper") }.tag(Tab.brief)
         }
         .quietTabBar()
         .task {
@@ -105,17 +105,17 @@ struct AccountMenu: View {
     var body: some View {
         Menu {
             if let email = library.user?.profile?.email {
-                Section(email) { Button("Google 로그아웃", systemImage: "rectangle.portrait.and.arrow.right") { library.disconnect() } }
+                Section(email) { Button("Sign out of Google", systemImage: "rectangle.portrait.and.arrow.right") { library.disconnect() } }
             } else {
-                Button("Google Drive 연결", systemImage: "externaldrive.badge.icloud") { Task { await library.connect(readingBrief: false) } }
+                Button("Connect Google Drive", systemImage: "externaldrive.badge.icloud") { Task { await library.connect(readingBrief: false) } }
             }
-            Button("단축어 알림 허용", systemImage: "bell") { Task { await library.allowNotifications() } }
-            Link(destination: URL(string: UIApplication.openSettingsURLString)!) { Label("사진 및 알림 설정", systemImage: "gear") }
+            Button("Allow notifications", systemImage: "bell") { Task { await library.allowNotifications() } }
+            Link(destination: URL(string: UIApplication.openSettingsURLString)!) { Label("Photo and notification settings", systemImage: "gear") }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Color.moss)
                 .frame(width: 44, height: 44).contentShape(Circle()).glass(in: Circle())
         }
-        .accessibilityLabel("메뉴")
+        .accessibilityLabel("Menu")
         .padding(.trailing, 20).padding(.top, 4)
     }
 }
@@ -168,14 +168,14 @@ struct PhotosScreen: View {
     private var welcome: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 72)
-            Image("Dida").resizable().scaledToFit().frame(maxHeight: 440).accessibilityLabel("도토리를 든 디다")
+            Image("Dida").resizable().scaledToFit().frame(maxHeight: 440).accessibilityLabel("Dida holding an acorn")
                 .padding(.bottom, -6).zIndex(1)
             VStack(spacing: 20) {
                 VStack(spacing: 8) {
-                    Text("오늘 찍은 사진, 고른 것만").font(.title2.weight(.semibold))
-                    Text("내 Google Drive에 날짜별로 보관").font(.body).foregroundStyle(.secondary)
+                    Text("Keep today’s best photos").font(.title2.weight(.semibold))
+                    Text("Filed by date in your own Google Drive").font(.body).foregroundStyle(.secondary)
                 }
-                ActionBar(library: library, title: "사진 접근 허용") { await library.allowPhotos() }
+                ActionBar(library: library, title: "Allow photo access") { await library.allowPhotos() }
             }
             .padding(.top, 32).frame(maxWidth: .infinity)
             .background {
@@ -187,17 +187,17 @@ struct PhotosScreen: View {
     }
 
     private var review: some View {
-        Stage(figure: library.chosen.count, unit: "장") {
+        Stage(figure: library.chosen.count, unit: library.chosen.count == 1 ? "photo" : "photos") {
             Text(Date(), format: .dateTime.month().day().weekday(.wide)).font(.headline)
         } content: {
             if library.photos.isEmpty {
-                Text("오늘 찍은 사진이 여기에 모여요").foregroundStyle(.secondary).padding(.top, 96)
+                Text("Photos you take today appear here").foregroundStyle(.secondary).padding(.top, 96)
             } else {
                 VStack(spacing: 12) {
                     HStack {
-                        Text("오늘 사진").font(.headline)
+                        Text("Today").font(.headline)
                         Spacer()
-                        Button(library.chosen.isEmpty ? "전체 선택" : "모두 해제") {
+                        Button(library.chosen.isEmpty ? "Select all" : "Deselect all") {
                             withAnimation(.easeOut(duration: 0.16)) {
                                 library.excluded = library.chosen.isEmpty ? [] : Set(library.photos.map(\.localIdentifier))
                             }
@@ -213,9 +213,9 @@ struct PhotosScreen: View {
         .refreshable { library.refresh() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if library.user == nil {
-                ActionBar(library: library, title: "Google Drive 연결") { await library.connect(readingBrief: false) }
+                ActionBar(library: library, title: "Connect Google Drive") { await library.connect(readingBrief: false) }
             } else {
-                ActionBar(library: library, title: library.photos.isEmpty ? nil : "\(library.chosen.count)장 보관",
+                ActionBar(library: library, title: library.photos.isEmpty ? nil : library.chosen.count == 1 ? "Save 1 photo" : "Save \(library.chosen.count) photos",
                           enabled: !library.chosen.isEmpty) { await library.send() }
             }
         }
@@ -234,8 +234,8 @@ struct PhotosScreen: View {
                 } label: { Tile(asset: asset, included: included) }
                 .buttonStyle(.plain)
                 .allowsHitTesting(!library.busy)
-                .accessibilityLabel("사진 \(asset.creationDate?.formatted(date: .omitted, time: .shortened) ?? "")")
-                .accessibilityValue(included ? "선택" : "제외")
+                .accessibilityLabel("Photo \(asset.creationDate?.formatted(date: .omitted, time: .shortened) ?? "")")
+                .accessibilityValue(included ? "Selected" : "Not selected")
             }
         }
         .sensoryFeedback(.selection, trigger: library.excluded)
@@ -246,8 +246,8 @@ struct BriefScreen: View {
     @Bindable var library: Library
 
     var body: some View {
-        Stage(figure: library.brief?.items.count ?? 0, unit: "건") {
-            DatePicker("보관 날짜", selection: $library.day, in: ...Date(), displayedComponents: .date)
+        Stage(figure: library.brief?.items.count ?? 0, unit: library.brief?.items.count == 1 ? "item" : "items") {
+            DatePicker("Date", selection: $library.day, in: ...Date(), displayedComponents: .date)
                 .labelsHidden().padding(.leading, -4)
                 .onChange(of: library.day) { _, _ in Task { await library.showBrief() } }
         } content: {
@@ -260,14 +260,14 @@ struct BriefScreen: View {
             } else if !library.markdown.isEmpty {
                 earlier.padding(24)
             } else {
-                Text("아직 모은 자료가 없어요").foregroundStyle(.secondary).padding(.top, 96)
+                Text("Nothing saved yet").foregroundStyle(.secondary).padding(.top, 96)
                     .opacity(library.busy ? 0 : 1)
             }
         }
         .refreshable { await library.showBrief() }
         .overlay(alignment: .topTrailing) { AccountMenu(library: library) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ActionBar(library: library, title: library.user == nil ? "Google Drive 연결" : nil) {
+            ActionBar(library: library, title: library.user == nil ? "Connect Google Drive" : nil) {
                 await library.connect(readingBrief: true)
             }
         }

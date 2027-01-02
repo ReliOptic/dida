@@ -8,8 +8,8 @@ final class ReviewTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
-        let allow = app.buttons["사진 접근 허용"]
-        let clear = app.buttons["모두 해제"]
+        let allow = app.buttons["Allow photo access"]
+        let clear = app.buttons["Deselect all"]
         if allow.waitForExistence(timeout: 20) {
             capture("Permission")
             allow.tap()
@@ -22,15 +22,15 @@ final class ReviewTests: XCTestCase {
             XCTFail(app.debugDescription)
             return
         }
-        XCTAssertTrue(app.buttons["Google Drive 연결"].exists)
+        XCTAssertTrue(app.buttons["Connect Google Drive"].exists)
         sleep(1)
         both("Today")
         clear.tap()
-        XCTAssertTrue(app.buttons["전체 선택"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Select all"].waitForExistence(timeout: 5))
         capture("Excluded")
-        app.buttons["전체 선택"].tap()
+        app.buttons["Select all"].tap()
         XCTAssertTrue(clear.waitForExistence(timeout: 5))
-        app.buttons["데일리 브리프"].firstMatch.tap()
+        app.buttons["Brief"].firstMatch.tap()
         XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 8))
         capture("Brief empty")
         // app.open relaunches Dida, like a widget tap after iOS has closed it.
@@ -47,17 +47,17 @@ final class ReviewTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-DidaSample"]
         app.launch()
-        XCTAssertTrue(app.buttons["데일리 브리프"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Brief"].firstMatch.waitForExistence(timeout: 20))
         XCUIDevice.shared.press(.home)
         addWidget()
         app.terminate()
 
-        let widget = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '도토리 저장법 비교'")).firstMatch
+        let widget = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'How squirrels store acorns'")).firstMatch
         XCTAssertTrue(widget.waitForExistence(timeout: 20), home.debugDescription)
         both("Widget")
-        home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '브리프'")).firstMatch.tap()
+        home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Brief'")).firstMatch.tap()
         XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
-        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '도토리 저장법 비교'")).firstMatch
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'How squirrels store acorns'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
         both("Tap 1 brief")
         row.tap()
@@ -138,8 +138,8 @@ extension ReviewTests {
         defer { try? FileManager.default.removeItem(at: url) }
         XCTAssertNil(BriefCache.load(from: url))
         let brief = DailyBrief(day: "2026-12-31", updatedAt: "2026-12-31T22:00:00+09:00",
-                               summary: "링크 1개", counts: ["photos": 0, "files": 0, "links": 1],
-                               items: [.init(id: "1", title: "링크", kind: "local", excerpt: "",
+                               summary: "1 link", counts: ["photos": 0, "files": 0, "links": 1],
+                               items: [.init(id: "1", title: "Link", kind: "local", excerpt: "",
                                              platformLabel: "Web", launchUrl: target)])
         try BriefCache.save(brief, to: url)
         XCTAssertEqual(BriefCache.load(from: url)?.items.first?.launchUrl, target)

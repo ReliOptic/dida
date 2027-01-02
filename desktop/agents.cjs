@@ -32,9 +32,9 @@ function execute(file,args,{cwd,env,input='',signal,timeout=120000,limit=4e6}={}
       setTimeout(()=>kill('SIGKILL'),1500).unref()
     }
     const abort=()=>stop(new DOMException('Cancelled','AbortError'))
-    const timer=setTimeout(()=>stop(Object.assign(Error('시간 안에 끝나지 않았어요. 다시 시도하세요.'),{late:true})),timeout)
+    const timer=setTimeout(()=>stop(Object.assign(Error('That took too long. Try again.'),{late:true})),timeout)
     signal?.addEventListener('abort',abort)
-    child.stdout.setEncoding('utf8').on('data',x=>{stdout+=x;if(stdout.length>limit)stop(Error('답이 너무 길어요.'))})
+    child.stdout.setEncoding('utf8').on('data',x=>{stdout+=x;if(stdout.length>limit)stop(Error('The answer was too long.'))})
     child.stderr.setEncoding('utf8').on('data',x=>{stderr=(stderr+x).slice(-20000)})
     child.stdin.on('error',()=>{})
     child.stdin.end(input)
@@ -102,7 +102,7 @@ const presets={
     login:{args:['--skip-trust','-p','Reply with OK','--output-format','json'],input:'y\n'},
     request({read,web},cwd,policy){
       const allow=[...(read?['read_file','read_many_files','list_directory','glob','search_file_content','grep_search']:[]),...(web?['google_web_search']:[])]
-      return {args:['--skip-trust','--output-format','json','--policy',policy,'-p','위 요청에 답하세요.'],
+      return {args:['--skip-trust','--output-format','json','--policy',policy,'-p','Answer the request above.'],
         policy:['[[rule]]','toolName = "*"','decision = "deny"','priority = 100',
           ...allow.flatMap(name=>['[[rule]]','toolName = "'+name+'"','decision = "allow"','priority = 200'])].join('\n')}
     },
@@ -144,7 +144,7 @@ class Agents {
   }
   status(){
     const {id,read,web,files}=this.settings
-    const rows=[{id:'dida',name:'Dida 기본',state:this.states.dida||'signed-out'},
+    const rows=[{id:'dida',name:'Dida',state:this.states.dida||'signed-out'},
       ...Object.entries(presets).map(([id,p])=>({id,name:p.name,state:this.states[id]||'checking'}))]
     return {id,read,web,files,asking:this.jobs.has('ask'),
       presets:rows.map(x=>({...x,busy:this.jobs.has(x.id)}))}
@@ -208,7 +208,7 @@ class Agents {
   }
   // One button: install when missing, sign in when needed, then use it.
   connect(id){
-    if(id!=='dida'&&!Object.hasOwn(presets,id))throw Error('지원하지 않는 에이전트예요.')
+    if(id!=='dida'&&!Object.hasOwn(presets,id))throw Error('That agent isn’t supported.')
     return this.job(id,async signal=>{
       if(id==='dida')await this.tiffin.login(this.open,signal)
       else{
@@ -220,22 +220,22 @@ class Agents {
         this.changed?.()
         if(this.states[id]!=='ready'){
           const tool=await this.find(id)
-          if(!tool)throw Error('설치를 마치지 못했어요. 다시 시도하세요.')
+          if(!tool)throw Error('The install didn’t finish. Try again.')
           const {args,input}=presets[id].login
           await execute(tool.file,[...tool.args,...args],{env:tool.env,cwd:home,input,signal,timeout:300000})
         }
       }
       await this.check(id)
-      if(this.states[id]!=='ready')throw Error('로그인을 확인하지 못했어요. 다시 시도하세요.')
+      if(this.states[id]!=='ready')throw Error('Couldn’t confirm the sign-in. Try again.')
       await this.configure({id})
     })
   }
   async download(url,hosts,signal,max){
     const response=await this.request(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(240000)])})
     const final=new URL(response.url||url)
-    if(!response.ok||final.protocol!=='https:'||!hosts.includes(final.hostname))throw Error('설치 파일을 받지 못했어요. 인터넷 연결을 확인하세요.')
+    if(!response.ok||final.protocol!=='https:'||!hosts.includes(final.hostname))throw Error('Couldn’t download the installer. Check your internet connection.')
     const data=Buffer.from(await response.arrayBuffer())
-    if(data.length>max)throw Error('설치 파일을 확인할 수 없어요.')
+    if(data.length>max)throw Error('The installer couldn’t be verified.')
     return data
   }
   // The publisher's own installer, or for an npm-only tool its signed package
@@ -247,21 +247,21 @@ class Agents {
       if(preset.script){
         const file=path.join(dir,'install.sh')
         const script=await this.download(preset.script,preset.hosts,signal,1e6)
-        if(!script.toString('utf8',0,2).startsWith('#!'))throw Error('설치 파일을 확인할 수 없어요.')
+        if(!script.toString('utf8',0,2).startsWith('#!'))throw Error('The installer couldn’t be verified.')
         await fs.writeFile(file,script,{mode:0o600})
         const {code}=await execute('/bin/bash',[file],{cwd:dir,env:{...env,...preset.installEnv},signal,timeout:300000})
-        if(code!==0)throw Error('설치를 마치지 못했어요. 다시 시도하세요.')
+        if(code!==0)throw Error('The install didn’t finish. Try again.')
         return
       }
       const registry='registry.npmjs.org'
       const {dist}=JSON.parse(await this.download('https://'+registry+'/'+preset.npm+'/latest',[registry],signal,2e6))
       const archive=await this.download(dist.tarball,[registry],signal,2e8)
-      if('sha512-'+createHash('sha512').update(archive).digest('base64')!==dist.integrity)throw Error('설치 파일을 확인할 수 없어요.')
+      if('sha512-'+createHash('sha512').update(archive).digest('base64')!==dist.integrity)throw Error('The installer couldn’t be verified.')
       const file=path.join(dir,'tool.tgz'),target=path.join(this.tools,id),fresh=target+'.'+randomUUID()
       await fs.writeFile(file,archive)
       await fs.mkdir(fresh,{recursive:true})
       const {code}=await execute('/usr/bin/tar',['-xzf',file,'-C',fresh],{env,signal,timeout:120000})
-      if(code!==0)throw Error('설치를 마치지 못했어요. 다시 시도하세요.')
+      if(code!==0)throw Error('The install didn’t finish. Try again.')
       await fs.rm(target,{recursive:true,force:true})
       await fs.rename(fresh,target)
     }finally{await fs.rm(dir,{recursive:true,force:true})}
@@ -278,7 +278,7 @@ class Agents {
       const tool=await this.find(id)
       if(!tool){
         this.states[id]='missing'
-        throw Error(preset.name+' 연결을 확인하세요.')
+        throw Error('Check the connection to '+preset.name+'.')
       }
       const cwd=read?this.library.root:dir
       const policy=path.join(dir,'policy.toml'),text=path.join(dir,'prompt.txt')
@@ -294,8 +294,8 @@ class Agents {
       const {text:answer,error}=preset.reply(result.stdout)
       if(typeof answer==='string'&&answer.trim())return answer.trim()
       await this.check(id)
-      if(this.states[id]!=='ready')throw Error(preset.name+' 로그인이 만료됐어요. 다시 연결하세요.')
-      throw Error(preset.name+': '+mask(error||'답을 받지 못했어요.').slice(0,160))
+      if(this.states[id]!=='ready')throw Error('Your '+preset.name+' sign-in expired. Connect it again.')
+      throw Error(preset.name+': '+mask(error||'No answer came back.').slice(0,160))
     }finally{
       await fs.rm(dir,{recursive:true,force:true})
       release()

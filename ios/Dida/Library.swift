@@ -45,14 +45,14 @@ import UserNotifications
         await perform { [self] in
             _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
             refresh()
-            if !authorized { status = "설정에서 사진 접근을 허용할 수 있어요" }
+            if !authorized { status = "You can allow photo access in Settings" }
         }
     }
 
     func allowNotifications() async {
         await perform { [self] in
             let ok = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-            status = ok ? "단축어 앱에서 ‘오늘 사진 확인’을 자동화하세요" : "설정에서 알림을 허용하세요"
+            status = ok ? "Automate “Check today’s photos” in Shortcuts" : "Allow notifications in Settings"
         }
     }
 
@@ -104,7 +104,7 @@ import UserNotifications
         let today = Today.key(Date())
         guard selection.allSatisfy({ $0.creationDate.map(Today.key) == today }) else {
             refresh()
-            status = "날짜가 바뀌었어요. 사진을 다시 확인해 주세요"
+            status = "It’s a new day. Check your photos again"
             return
         }
         await perform { [self] in
@@ -118,7 +118,7 @@ import UserNotifications
                 progress = (index + 1, selection.count)
             }
             let known = selection.count - saved
-            status = "\(saved)장 보관" + (known > 0 ? " · \(known)장은 이미 있어요" : "")
+            status = "\(saved) saved" + (known > 0 ? " · \(known) already in Drive" : "")
         }
     }
 }

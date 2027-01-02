@@ -42,14 +42,14 @@ async function local(name,payload={}){
     return nextName(n,i)
   }
   function folder(n,dir=parent){
-    if(!valid(n))throw Error('사용할 수 없는 이름이에요.')
-    if(has(dir,n))throw Error('이미 같은 이름이 있어요.')
+    if(!valid(n))throw Error('That name can’t be used.')
+    if(has(dir,n))throw Error('That name is already taken.')
     put({id:crypto.randomUUID(),folder:true,name:n,parent:dir})
   }
   if(name==='mkdir')folder(payload.name)
   let skipped=0
   if(name==='add'){
-    if(payload.files.some(f=>!valid(f.name)))throw Error('파일 이름을 확인해 주세요.')
+    if(payload.files.some(f=>!valid(f.name)))throw Error('Check the file name.')
     for(const [i,blob] of payload.files.entries()){
       const info=payload.batch[i]
       if(info.digest&&items.some(f=>f.digest===info.digest)){
@@ -65,7 +65,7 @@ async function local(name,payload={}){
   if(name==='organize'){
     const jobs=plan(items,parent)
     for(const {to} of jobs){
-      if(items.some(f=>f.parent===parent&&!f.folder&&f.name===to))throw Error('분류 폴더와 같은 이름의 파일이 있어요.')
+      if(items.some(f=>f.parent===parent&&!f.folder&&f.name===to))throw Error('A file has the same name as a folder Dida needs.')
     }
     for(const {id,to} of jobs){
       if(!has(parent,to))folder(to)
@@ -81,7 +81,7 @@ async function local(name,payload={}){
     const entry=items.find(f=>f.id===payload.id)
     download(entry.blob,entry.name)
   }
-  return {items:items.map(({blob,...entry})=>entry),label:'이 브라우저',id:'local',skipped}
+  return {items:items.map(({blob,...entry})=>entry),label:'This browser',id:'local',skipped}
 }
 
 // A deliberate one-time export. No background write access is retained.
@@ -143,7 +143,7 @@ export async function preview(name,payload={}){
     const get=()=>db.transaction('destinations').objectStore('destinations')
     const active=(await result(get().get('active')))?.value||'local'
     if(payload.libraryId&&payload.libraryId!==active&&name!=='status')
-      throw Error('다른 창에서 보관함이 바뀌었어요. 저장 위치를 확인해 주세요.')
+      throw Error('The archive changed in another window. Check where it’s saved.')
     if(name==='local'){
       await saveRecord({id:'active',value:'local'})
       return local('status')
@@ -160,21 +160,21 @@ export async function preview(name,payload={}){
     if(name==='report'){
       const state=active==='local'?await local('status'):await new DiskFolder(await result(get().get(active)),saveRecord).status()
       const brief=briefFor(state.items,payload.day)
-      download(new Blob([markdown(brief)],{type:'text/markdown'}),brief.day+' 브리프.md')
+      download(new Blob([markdown(brief)],{type:'text/markdown'}),brief.day+' brief.md')
       return state
     }
     if(active==='local')return local(name,payload)
     const binding=await result(get().get(active))
-    if(!binding)throw Error('저장 폴더를 다시 선택해 주세요.')
+    if(!binding)throw Error('Choose the archive folder again.')
     return new DiskFolder(binding,saveRecord).command(name,payload,download)
   }
   try{
     if(name==='connect')chosen=await window.showDirectoryPicker({mode:'readwrite',id:'dida-library'})
     return navigator.locks?await navigator.locks.request('dida-write',execute):await execute()
   }catch(e){
-    if(e.name==='NotFoundError')throw Error('파일이나 폴더가 이동했어요. 저장 위치를 다시 선택하세요.')
-    if(e.name==='NotAllowedError')throw Error('폴더를 열어 쓰기 권한을 다시 허용하세요.')
-    if(e.name==='QuotaExceededError')throw Error('저장 공간이 부족해요.')
+    if(e.name==='NotFoundError')throw Error('A file or folder moved. Choose the archive folder again.')
+    if(e.name==='NotAllowedError')throw Error('Open the folder and allow Dida to save there again.')
+    if(e.name==='QuotaExceededError')throw Error('There isn’t enough storage space.')
     throw e
   }
 }
